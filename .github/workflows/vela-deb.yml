@@ -4,6 +4,11 @@ name: Vela package
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Release to make, e.g. vela-1.24.3b-1 (leave empty to build only)"
+        required: false
+        default: ""
   push:
     tags:
       - "vela-*"
@@ -31,13 +36,19 @@ jobs:
           name: vela-deb
           path: dist/*.deb
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/vela-')
+        if: startsWith(github.ref, 'refs/tags/vela-') || inputs.release != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        # A release drafted on GitHub's own page makes the tag first, so the package is added to it; else it is made here.
+          NAME: ${{ inputs.release || github.ref_name }}
+        # A release drafted on GitHub's own page, or one made from Run workflow, gets the package; the tag is made on
+        # the commit this run built.
         run: |
-          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" dist/*.deb --clobber
+          case "$NAME" in vela-*) ;; *) echo "A release name starts with vela-." >&2; exit 1 ;; esac
+          echo "$NAME" | grep -Eq '^vela-[A-Za-z0-9.+~-]+$' || { echo "Letters, digits and . + ~ - only." >&2; exit 1; }
+          deb=$(ls dist/*.deb)
+          if gh release view "$NAME" >/dev/null 2>&1; then
+            gh release upload "$NAME" "$deb" --clobber
           else
-            gh release create "$GITHUB_REF_NAME" dist/*.deb --title "Vela ${GITHUB_REF_NAME#vela-}" --notes "Vela for ProairetOS and Ubuntu (amd64). Install with: sudo apt install ./$(basename dist/*.deb)"
+            gh release create "$NAME" "$deb" --target "$GITHUB_SHA" --title "Vela ${NAME#vela-}" \
+              --notes "Vela for ProairetOS and Ubuntu (amd64). Install with: sudo apt install ./$(basename "$deb")"
           fi
