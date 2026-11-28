@@ -34,4 +34,10 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/vela-')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/*.deb --title "Vela ${GITHUB_REF_NAME#vela-}" --notes "Vela for ProairetOS and Ubuntu (amd64). Install with: sudo apt install ./$(basename dist/*.deb)"
+        # A release drafted on GitHub's own page makes the tag first, so the package is added to it; else it is made here.
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/*.deb --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/*.deb --title "Vela ${GITHUB_REF_NAME#vela-}" --notes "Vela for ProairetOS and Ubuntu (amd64). Install with: sudo apt install ./$(basename dist/*.deb)"
+          fi
