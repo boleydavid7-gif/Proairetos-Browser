@@ -37,55 +37,15 @@ rm -rf "$omni"; mkdir -p "$omni"
 (cd "$omni" && unzip -q "$work/omni-$version.ja" 2>/dev/null) || true
 test -f "$omni/chrome/browser/content/browser/browser.xhtml" || { echo "Could not read Zen's app archive." >&2; exit 1; }
 python3 "$root/scripts/build-vela-home.py" "$work/vela-home.css"
-python3 - "$root" "$omni" "$work/vela-home.css" <<'PY'
-import re, shutil, sys
-from pathlib import Path
-root, omni, home = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3])
-content = omni / "chrome/browser/content/browser"
-(content / "vela-icons").mkdir(exist_ok=True)
-for icon in (root / "scripts/vela-icons").glob("*.svg"):
-    shutil.copyfile(icon, content / "vela-icons" / icon.name)
-(content / "fonts").mkdir(exist_ok=True)
-shutil.copyfile(root / "scripts/fonts/eb-garamond-500.woff2", content / "fonts/eb-garamond-500.woff2")
-shutil.copyfile(root / "scripts/vela.svg", content / "vela-logo.svg")
-shutil.copyfile(root / "scripts/vela-native.js", content / "vela-native.js")
-(content / "vela-styles.css").write_bytes((root / "scripts/vela-chrome.css").read_bytes() + b"\n" +
-                                          (root / "scripts/vela-curated-mods.css").read_bytes())
-xhtml = content / "browser.xhtml"
-s = xhtml.read_text()
-anchors = list(re.finditer(r'<script\b[^>]*src="chrome://browser/content/browser-main\.js"[^>]*(?:/>|>\s*</script>)', s))
-if len(anchors) != 1:
-    raise SystemExit("Browser script anchor not found in this Zen release.")
-s = s[:anchors[0].end()] + ('\n  <link rel="stylesheet" href="chrome://browser/content/vela-styles.css" />'
-                           '\n  <script src="chrome://browser/content/vela-native.js"></script>') + s[anchors[0].end():]
-xhtml.write_text(s)
-for sheet in (omni / "chrome/browser/builtin-addons/newtab").rglob("activity-stream.css"):
-    sheet.write_text(sheet.read_text() + "\n" + home.read_text())
-PY
+python3 "$root/scripts/vela-overlay.py" window "$omni" "$work/vela-home.css"
+python3 "$root/scripts/vela-overlay.py" brand "$omni"
 rm -f "$work/zen-$version/browser/omni.ja"
 (cd "$omni" && zip -q -r -0 "$work/zen-$version/browser/omni.ja" .)
 
 # Vela's settings, which the build compiles in from prefs/: here they go into the preview profile.
 profile="$work/profile"
 mkdir -p "$profile"
-python3 - "$root" "$profile/user.js" <<'PY'
-import json, re, sys
-from pathlib import Path
-root, out = Path(sys.argv[1]), Path(sys.argv[2])
-names = {"zen.urlbar.replace-newtab", "zen.view.use-single-toolbar", "zen.view.sidebar-expanded", "zen.view.show-newtab-button-top",
-         "zen.urlbar.behavior", "zen.welcome-screen.seen", "browser.newtabpage.activity-stream.feeds.topsites"}
-lines = ['user_pref("browser.shell.checkDefaultBrowser", false);']
-for path in sorted((root / "prefs").rglob("*.yaml")):
-    for name, value in re.findall(r"- name: (\S+)\n(?:  (?!value)\w+: .*\n)*  value: (.*)", path.read_text()):
-        if name.startswith("vela.") or name in names or path.name == "vela.yaml":
-            value = value.strip()
-            if value[:1] == "'" and value[-1:] == "'":
-                value = json.dumps(value[1:-1])
-            elif not (value in ("true", "false") or re.fullmatch(r"-?\d+", value) or value[:1] == '"'):
-                value = json.dumps(value)
-            lines.append(f'user_pref("{name}", {value});')
-out.write_text("\n".join(lines) + "\n")
-PY
+python3 "$root/scripts/vela-overlay.py" prefs "$profile/user.js" user
 
 if [ -z "$shot" ]; then
   exec "$work/zen-$version/zen" --no-remote --profile "$profile" "about:home"

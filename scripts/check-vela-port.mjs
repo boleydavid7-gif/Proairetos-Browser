@@ -20,7 +20,9 @@ const notices = read('scripts/VELA_MODS_NOTICES.md');
 const brand = read('scripts/apply-vela-branding.sh');
 const brandLocale = read('scripts/brand-vela-ui.py');
 const installer = read('scripts/apply-vela-native.sh');
-const preview = read('scripts/vela-preview.sh');
+// The preview and the .deb both put Vela in through vela-overlay.py.
+const preview = read('scripts/vela-preview.sh') + read('scripts/vela-overlay.py');
+const deb = read('scripts/package-vela-deb.sh');
 const velaPrefs = read('prefs/zen/vela.yaml');
 
 // The window script parses, and keeps Firefox's tabs where Zen keeps them.
@@ -65,6 +67,8 @@ for (const text of [installer, preview]) {
     'stylesheet, script and icons are packaged under chrome://browser/content/');
   assert.ok(text.includes('browser-main') && text.includes('activity-stream.css'), 'browser.xhtml and the new tab sheet');
 }
+assert.ok(deb.includes('vela-overlay.py window') && deb.includes('vela-overlay.py brand') && deb.includes('DisableAppUpdate'),
+  'the .deb puts Vela in like the preview, brands it and turns the release\'s updater off');
 assert.ok(installer.includes('vela-home begin'), 'the new tab sheet is replaced, not added again, on a second run');
 assert.ok(installer.includes('vela-curated-mods.css'), 'curated mods are embedded with the base stylesheet');
 

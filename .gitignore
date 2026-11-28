@@ -40,3 +40,7 @@ bloat-dump.log
 # scripts/vela-preview.sh downloads and profile
 .vela-preview/
 vtmp/
+
+# scripts/package-vela-deb.sh work folder and packages
+.vela-package/
+dist/

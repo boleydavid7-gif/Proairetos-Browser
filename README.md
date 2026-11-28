@@ -58,6 +58,21 @@ The preview downloads the official Zen release Vela is based on (1.24.3b; `ZEN_V
 Vela's settings in its own profile. Use it to check a change to the look in seconds; the full build is still the
 real thing.
 
+## Install on ProairetOS or Ubuntu
+
+```bash
+scripts/package-vela-deb.sh              # makes dist/vela_<zen version>+vela<n>_amd64.deb in about two minutes
+sudo apt install ./dist/vela_*_amd64.deb
+```
+
+The package is the official Zen release Vela is based on (`scripts/vela-release.json` pins its version and SHA-256),
+with Vela put in by `scripts/vela-overlay.py` the same way the preview does: the window and new tab page, Vela's
+settings, the Vela name in English and Vela's icons. It installs to `/opt/vela` with `vela` on the path, a launcher
+in the application menu and the system's browser choices, and has no updater of its own: a newer package brings the
+update. The code changes that only a source build carries (Settings without the mods store link, Share entries
+hidden) are covered by settings that point those services at addresses that never resolve. The **Vela package**
+workflow builds it from the Actions tab; a `vela-<version>` tag attaches it to a release.
+
 ## Build on Ubuntu
 
 This repository expects the Zen/Firefox engine checkout in `engine/` and its build dependencies (and
