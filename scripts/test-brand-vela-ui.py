@@ -16,6 +16,30 @@ SPEC.loader.exec_module(brand)
 
 
 class VelaBrandingTests(unittest.TestCase):
+    def test_firefox_names_become_vela_or_the_service(self):
+        sample = (
+            "fileNotFound=Firefox can’t find the file at %S.\n"
+            "-monitor-brand-name = Firefox Monitor\n"
+            "-relay-brand-name = Firefox Relay\n"
+            "-zen-engine-name = Firefox\n"
+            "heading = Mozilla Firefox\n"
+            "promo = Download Firefox for <img/> <a>Android</a>\n"
+            "link = See https://www.mozilla.org/firefox/ and { -brand-short-name }\n"
+            "# Firefox in a comment stays\n"
+        )
+        expected = (
+            "fileNotFound=Vela can’t find the file at %S.\n"
+            "-monitor-brand-name = Mozilla Monitor\n"
+            "-relay-brand-name = Relay\n"
+            "-zen-engine-name = Gecko\n"
+            "heading = Vela\n"
+            "promo = Download the browser for <img/> <a>Android</a>\n"
+            "link = See https://www.mozilla.org/firefox/ and { -brand-short-name }\n"
+            "# Firefox in a comment stays\n"
+        )
+        self.assertEqual(brand.convert_firefox(sample), expected)
+        self.assertEqual(brand.convert_firefox(expected), expected)
+
     def test_settings_keys_never_join(self):
         original = (
             "zen-settings-window-pane-shortcuts = Shortcuts\n"

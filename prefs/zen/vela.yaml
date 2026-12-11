@@ -61,3 +61,42 @@
 # DisableFirefoxAccounts does the same and cannot be undone by a profile). Sign-in through ProairetOS comes later.
 - name: identity.fxaccounts.enabled
   value: false
+
+# First run and updates open nothing from Zen's or Mozilla's websites: no welcome, privacy, what's new or release
+# notes tabs, no Firefox onboarding (about:welcome) or feature tours with the fox, and no Zen update notice with its
+# donate link. The defaults these replace are emptied in the release too (vela-overlay.py debrand).
+- name: startup.homepage_welcome_url
+  value: ""
+
+- name: startup.homepage_welcome_url.additional
+  value: ""
+
+- name: startup.homepage_override_url
+  value: ""
+
+- name: browser.startup.homepage_override.mstone
+  value: "ignore"
+
+- name: datareporting.policy.firstRunURL
+  value: ""
+
+- name: app.releaseNotesURL
+  value: ""
+
+- name: app.releaseNotesURL.aboutDialog
+  value: ""
+
+- name: app.releaseNotesURL.prompt
+  value: ""
+
+- name: browser.aboutwelcome.enabled
+  value: false
+
+- name: browser.newtabpage.activity-stream.asrouter.userprefs.cfr.addons
+  value: false
+
+- name: browser.newtabpage.activity-stream.asrouter.userprefs.cfr.features
+  value: false
+
+- name: zen.updates.show-update-notification
+  value: false

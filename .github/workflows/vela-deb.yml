@@ -45,7 +45,8 @@ jobs:
       - name: Install check
         run: |
           sudo apt-get install -y -q ./dist/vela_*_amd64.deb
-          test -x /opt/vela/zen
+          test -x /opt/vela/vela
+          test ! -e /opt/vela/zen
           unzip -p /opt/vela/browser/omni.ja localization/en-US/branding/brand.ftl | grep -q "brand-short-name = Vela"
           unzip -p /opt/vela/browser/omni.ja chrome/browser/content/browser/browser.xhtml | grep -q vela-native.js
       - name: Browser launch check

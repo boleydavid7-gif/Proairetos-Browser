@@ -8,6 +8,8 @@ unpacked app archive (omni.ja) or on the release folder:
   vela-overlay.py brand   <omni dir>                    English strings and brand names read Vela (keys untouched)
   vela-overlay.py prefs   <out file> [user|default]     Vela's settings as user.js or a defaults file
   vela-overlay.py icons   <release dir>                 The window icons drawn from vela.svg (needs rsvg-convert)
+  vela-overlay.py debrand <omni dir>                    Zen's and Firefox's logos, fox pictures and links taken out
+  vela-overlay.py check   <release dir>                 Fails when a Zen or Firefox name, logo or link is left
 """
 from __future__ import annotations
 
@@ -136,7 +138,7 @@ def brand(omni: Path) -> None:
     files = [p for p in omni.rglob("*") if p.is_file() and p.suffix in (".ftl", ".properties") and "en-US" in p.parts]
     for path in files:
         original = path.read_bytes().decode("utf-8")
-        updated = module.convert_locale(original)
+        updated = module.convert_firefox(module.convert_locale(original))
         if path.name == "brand.ftl":
             for key in module.BRAND_KEYS:
                 updated = re.sub(r"(?m)^(-" + re.escape(key) + r"[ \t]*=)[^\r\n]*", r"\1 Vela", updated)
@@ -203,6 +205,133 @@ def icons(release: Path) -> None:
         subprocess.run(["rsvg-convert", "-w", size, "-h", size, str(ROOT / "scripts/vela.svg"), "-o", str(file)], check=True)
 
 
+# Pictures that show Firefox's logo, Mozilla's fox (Kit) or Zen's logo, by file name. Each is replaced with Vela's
+# mark at the same size. Checked by eye against Zen 1.24.3b: every fox and Firefox or Zen logo in both archives.
+LOGO_PICTURE = re.compile(
+    r"(fox|mascot|(^|[-_/])kit-|pbm-logo|wordmark|splash-logo|about-logo|^about\.png$|^icon\d+\.png$|"
+    r"^document\.ico$|no-connection|security-error|fenix|^lockwise\\.svg$|^monitor\.svg$|^send\.svg$|"
+    r"mr-rtamo|person-typing|desktop-to-mobile|windows-guidance|aurora|nightly|^line\.svg$|share-firefox)",
+    re.IGNORECASE)
+PICTURE = (".svg", ".png", ".webp", ".ico", ".jpg", ".jpeg", ".gif", ".avif")
+# Zen's own links: its website, documentation, donations, issues and community. Vela has none of these.
+ZEN_SITE = re.compile(r"https?://(?:[\w-]+\.)*zen-browser\.app[^\"'\s)<>]*|https://github\.com/zen-browser/[^\"'\s)<>]*")
+
+
+def is_logo_picture(path: Path) -> bool:
+    if path.suffix.lower() not in PICTURE:
+        return False
+    if path.name == "tab-groups.svg":
+        return "illustrations" in path.parts
+    return bool(LOGO_PICTURE.search(path.name)) or "branding" in path.parts
+
+
+def _png_size(data: bytes) -> tuple[int, int] | None:
+    if data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) > 24:
+        return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+    return None
+
+
+def _vela_picture(path: Path) -> None:
+    mark = ROOT / ("scripts/vela-wordmark.svg" if "wordmark" in path.name else "scripts/vela.svg")
+    if path.suffix.lower() == ".svg":
+        shutil.copyfile(mark, path)
+        return
+    width, height = _png_size(path.read_bytes()) or (256, 256)
+    side = max(16, min(width, height))
+    # Gecko reads a picture by its contents, so a PNG under the old name (.ico, .webp) shows as before.
+    subprocess.run(["rsvg-convert", "-w", str(side), "-h", str(side), str(mark), "-o", str(path)], check=True)
+
+
+def debrand(omni: Path) -> None:
+    if not shutil.which("rsvg-convert"):
+        raise SystemExit("rsvg-convert is needed for the pictures (librsvg2-bin).")
+    pictures = [p for p in omni.rglob("*") if p.is_file() and is_logo_picture(p)]
+    for path in pictures:
+        _vela_picture(path)
+    # Zen's defaults that open its website (the first-run welcome and privacy tabs, what's new, release notes).
+    for defaults in omni.glob("defaults/preferences/*.js"):
+        text = defaults.read_text()
+        # Pages to open are emptied. Zen's own settings (the mods store, sharing) keep their shape on a name that
+        # never resolves: an empty pattern in the locked zen.injections.match-urls stops the browser at start.
+        updated = re.sub(r'(pref\("(?!zen\.)[^"]+",\s*)"[^"]*zen-browser\.app[^"]*"', r'\1""', text)
+        updated = re.sub(r'https?://(?:[\w-]+\.)*zen-browser\.app', "https://vela.invalid", updated)
+        if updated != text:
+            defaults.write_text(updated)
+    about = omni / "chrome/browser/content/browser/zen-components/windows/zen-about.xhtml"
+    if about.is_file():
+        text = about.read_text()
+        text = re.sub(r'\s*<html:p id="zen-about-community"[\s\S]*?</html:p>', "", text)
+        text = re.sub(r'\s*<html:a id="zen-about-(?:release-notes|donate|issues)"[^>]*/>', "", text)
+        text = re.sub(r'\s*<html:a href="https://www\.zen-browser\.app/privacy-policy/"[^>]*/>', "", text)
+        about.write_text(text)
+    preferences = omni / "chrome/browser/content/browser/preferences/preferences.xhtml"
+    if preferences.is_file():
+        text = preferences.read_text()
+        preferences.write_text(re.sub(r'\s*<html:a id="zenThemeMarketplaceLink"[^>]*/>', "", text))
+    library = omni / "moz-src/zen/library/ZenLibrary.mjs"
+    if library.is_file():
+        text = library.read_text()
+        updated = re.sub(r'\n\s*\{\s*image: "chrome://browser/skin/zen-icons/heart-circle-fill\.svg",\s*'
+                         r'l10nId: "library-footer-donate-button",[\s\S]*?\n\s*\},', "", text)
+        if updated == text:
+            raise SystemExit("The Library's donate button was not found in this Zen release.")
+        library.write_text(updated)
+    for code in list(omni.rglob("*.mjs")) + list(omni.rglob("*.js")) + list(omni.rglob("*.xhtml")):
+        text = code.read_text(errors="ignore")
+        if "zen-browser.app" not in text and "github.com/zen-browser" not in text:
+            continue
+        if code.parent.name == "preferences" and code.parent.parent.name == "defaults":
+            continue
+        # An example address in a field reads example.com; a link left in code goes to Vela's settings instead.
+        text = text.replace('"zen-browser\\\\.app"', '"example\\\\.com"').replace('"zen-browser.app"', '"example.com"')
+        # Only quoted addresses: Zen's comments cite its issue tracker, which nobody sees.
+        code.write_text(re.sub(r"([\"'`])(" + ZEN_SITE.pattern + r")\1", r"\1about:preferences\1", text))
+    print(f"Vela debranding: {len(pictures)} pictures replaced.")
+
+
+def check(release: Path) -> None:
+    """Fails when a Zen or Firefox name, picture or link is left anywhere a person can see it."""
+    import tempfile, zipfile
+    module = _branding_module()
+    word = re.compile(r"(?<![\w./@-])(Firefox|Zen)(?![\w./@-])")
+    vela = {(ROOT / "scripts/vela.svg").read_bytes(), (ROOT / "scripts/vela-wordmark.svg").read_bytes()}
+    problems: list[str] = []
+    for archive in (release / "browser/omni.ja", release / "omni.ja"):
+        with tempfile.TemporaryDirectory() as folder:
+            try:
+                zipfile.ZipFile(archive).extractall(folder)
+            except zipfile.BadZipFile:
+                subprocess.run(["unzip", "-qo", str(archive), "-d", folder], check=False)
+            root = Path(folder)
+            for path in root.rglob("*"):
+                if not path.is_file():
+                    continue
+                name = path.relative_to(root).as_posix()
+                if path.suffix in (".ftl", ".properties") and "en-US" in path.parts:
+                    for line in path.read_text(errors="ignore").splitlines():
+                        body = line.strip()
+                        if not body or body.startswith("#"):
+                            continue
+                        value = body.split("=", 1)[1] if module.ASSIGN.match(body) else (body if line[:1] in " \t" else "")
+                        value = re.sub(r"https?://\S+", "", module.PLACEABLE.sub("", value))
+                        if word.search(value):
+                            problems.append(f"{name}: {body[:100]}")
+                elif is_logo_picture(path):
+                    data = path.read_bytes()
+                    if path.suffix == ".svg" and data not in vela:
+                        problems.append(f"{name}: a Zen or Firefox picture")
+                elif path.suffix in (".mjs", ".js", ".xhtml", ".html", ".json"):
+                    text = path.read_text(errors="ignore")
+                    if "zen-browser.app" in text and not (path.parent.name == "preferences" and "pref(" in text
+                                                         and not re.search(r'pref\("[^"]+",\s*"[^"]*zen-browser', text)):
+                        problems.append(f"{name}: a link to Zen's website")
+    for name in sorted(problems)[:60]:
+        print("  " + name)
+    if problems:
+        raise SystemExit(f"Vela check: {len(problems)} Zen or Firefox names, pictures or links are left.")
+    print("Vela check: no Zen or Firefox names, pictures or links left.")
+
+
 if __name__ == "__main__":
     command, *args = sys.argv[1:] or ["help"]
     if command == "window":
@@ -215,6 +344,10 @@ if __name__ == "__main__":
         prefs(Path(args[0]), args[1] if len(args) > 1 else "user")
     elif command == "icons":
         icons(Path(args[0]))
+    elif command == "debrand":
+        debrand(Path(args[0]))
+    elif command == "check":
+        check(Path(args[0]))
     else:
         print(__doc__)
         sys.exit(2)
