@@ -36,6 +36,8 @@ mkdir -p "$stage/opt"
 tar -xJf "$tarball" -C "$stage/opt"
 mv "$stage/opt/zen" "$stage/opt/vela"
 app="$stage/opt/vela"
+# The program runs under Vela's name (Task Manager and process lists); its helper processes are the same file.
+mv "$app/zen" "$app/vela"; mv "$app/zen-bin" "$app/vela-bin"
 
 # Both app archives: the browser's (window, new tab page, Zen's strings) and the toolkit's (Firefox's own strings).
 python3 scripts/build-vela-home.py "$work/vela-home.css"
@@ -47,11 +49,14 @@ for archive in "$app/browser/omni.ja" "$app/omni.ja"; do
     python3 scripts/vela-overlay.py window "$unpacked" "$work/vela-home.css"
   fi
   python3 scripts/vela-overlay.py brand "$unpacked"
+  python3 scripts/vela-overlay.py debrand "$unpacked"
   rm -f "$archive"
   (cd "$unpacked" && zip -q -r -0 -X "$archive" .)
 done
 rm -rf "$work/omni"
 python3 scripts/vela-overlay.py icons "$app"
+# The release's own description (read by about:support and crash reports) names Vela.
+sed -i -e 's/^Vendor=.*/Vendor=ProairetOS/' -e 's/^Name=.*/Name=Vela/' -e '/^SourceRepository=/d' -e '/^\[AppUpdate\]/,$d' "$app/application.ini"
 mkdir -p "$app/browser/defaults/preferences" "$app/distribution"
 python3 scripts/vela-overlay.py prefs "$app/browser/defaults/preferences/vela-prefs.js" default
 cat > "$app/distribution/policies.json" <<'JSON'
@@ -68,7 +73,7 @@ rm -rf "$app/updater" "$app/updater.ini" "$app/update-settings.ini" "$app/update
 mkdir -p "$stage/usr/bin" "$stage/usr/share/applications"
 cat > "$stage/usr/bin/vela" <<'SH'
 #!/bin/sh
-exec /opt/vela/zen "$@"
+exec /opt/vela/vela "$@"
 SH
 chmod 755 "$stage/usr/bin/vela"
 cat > "$stage/usr/share/applications/vela.desktop" <<'DESKTOP'
@@ -139,6 +144,7 @@ if [ "$1" = remove ] || [ "$1" = deconfigure ]; then
 fi
 SH
 chmod 755 "$stage/DEBIAN/postinst" "$stage/DEBIAN/prerm"
+python3 scripts/vela-overlay.py check "$app"
 deb="$out/vela_${version}_amd64.deb"
 dpkg-deb --root-owner-group -Zxz --build "$stage" "$deb" >/dev/null
 rm -rf "$stage"

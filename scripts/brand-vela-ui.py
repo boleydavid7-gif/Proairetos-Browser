@@ -53,6 +53,58 @@ def replace_text(value: str) -> str:
     return "".join(pieces)
 
 
+# Firefox's name, in what a person reads. Mozilla's web services keep a plain name (they are Mozilla's, not Vela's);
+# everything else that names the browser names Vela. Order matters: the longer phrases go first.
+FIREFOX_RULES = (
+    (re.compile(r"Mozilla Firefox"), "Vela"),
+    (re.compile(r"Firefox (Monitor)"), r"Mozilla \1"),
+    (re.compile(r"Firefox (Send|Relay|Profiler|Color|Lockwise)"), r"\1"),
+    (re.compile(r"Firefox (Data Documentation|Telemetry)"), r"\1"),
+    (re.compile(r"Firefox for (?=[<A-Za-z])"), "the browser for "),
+    (re.compile(r"Firefox on the Android device"), "the browser on the Android device"),
+    (re.compile(r"(?<![\w./@-])Firefox(?![\w./@-])"), "Vela"),
+)
+# Keys whose value names the engine underneath, not the browser.
+ENGINE_KEYS = {"-zen-engine-name": "Gecko"}
+
+
+def replace_firefox(value: str) -> str:
+    pieces = PLACEABLE.split(value)
+    for index in range(0, len(pieces), 2):
+        piece = pieces[index]
+        urls = re.split(r"(https?://\S+)", piece)
+        for part in range(0, len(urls), 2):
+            for pattern, replacement in FIREFOX_RULES:
+                urls[part] = pattern.sub(replacement, urls[part])
+        pieces[index] = "".join(urls)
+    return "".join(pieces)
+
+
+def convert_firefox(content: str) -> str:
+    """Firefox's name out of every message value; keys, comments, placeables and addresses untouched."""
+    lines = []
+    for line in content.splitlines(keepends=True):
+        body = line.rstrip("\r\n")
+        ending = line[len(body):]
+        if "Firefox" not in body or body.lstrip().startswith("#"):
+            lines.append(line)
+            continue
+        assignment = ASSIGN.match(body)
+        if assignment:
+            key = assignment.group(1).split("=")[0].strip()
+            value = ENGINE_KEYS.get(key)
+            changed = assignment.group(1) + (value if value else replace_firefox(assignment.group(2)))
+        elif body.startswith((" ", "\t")) and not body.lstrip().startswith(("{", "#")):
+            changed = replace_firefox(body)
+        else:
+            changed = body
+        lines.append(changed + ending)
+    result = "".join(lines)
+    if result.count("\n") != content.count("\n"):
+        raise ValueError("Vela branding must not change localization line endings")
+    return result
+
+
 def convert_locale(content: str) -> str:
     lines = []
     for line in content.splitlines(keepends=True):
@@ -163,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
         if path.suffix == ".ftl" and is_merged(original):
             clean = restore_damaged_locale(path, original, audit)
             repaired += 1
-        updated = convert_locale(clean)
+        updated = convert_firefox(convert_locale(clean))
         # "Zen Browser" is one user-facing product name, not "Vela Browser".
         # The four official brand.ftl terms are explicitly set to Vela.
         if path.name == "brand.ftl" and "en-US" in path.parts:
