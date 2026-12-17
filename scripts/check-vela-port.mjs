@@ -99,6 +99,11 @@ const previewPrefs = resolve(tmpdir(), 'vela-preview-user.js');
 execFileSync('python3', [resolve(root, 'scripts/vela-overlay.py'), 'prefs', previewPrefs, 'user']);
 assert.ok(readFileSync(previewPrefs, 'utf8').includes('user_pref("zen.welcome-screen.seen", true);'),
   'the preview profile receives the welcome-screen suppression preference');
+const generatedPrefs = readFileSync(previewPrefs, 'utf8');
+assert.ok(generatedPrefs.includes('user_pref("zen.welcome-screen.always-show", false);')
+  && generatedPrefs.includes('user_pref("browser.startup.homepage", "about:newtab");')
+  && generatedPrefs.includes('user_pref("browser.startup.page", 1);'),
+  'the preview profile opens Vela new-tab directly instead of Zen welcome');
 assert.ok(preview.includes('xdotool windowfocus') && preview.includes('ctrl+l') && preview.includes('key --clearmodifiers --delay 100 Return') && preview.includes('"about:newtab"'),
   'the preview navigates the visible Zen window directly to the Vela new-tab page');
 const built = resolve(tmpdir(), 'vela-home-check.css');
