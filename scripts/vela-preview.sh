@@ -68,10 +68,18 @@ if command -v xdotool >/dev/null; then
     [ -n "$window" ] && break
     sleep 0.5
   done
-  if [ -n "$window" ]; then
-    DISPLAY=":${display}" xdotool windowmove "$window" 0 0
-    DISPLAY=":${display}" xdotool windowsize "$window" "$width" "$height"
+  if [ -z "$window" ]; then
+    echo "Could not find the Zen preview window on display :${display}." >&2
+    exit 1
   fi
+  DISPLAY=":${display}" xdotool windowmove "$window" 0 0
+  DISPLAY=":${display}" xdotool windowsize "$window" "$width" "$height"
+  # Zen may open its hosted welcome page before honoring the requested startup URL.
+  # Navigate the visible window directly so the screenshot always tests Vela's real new-tab page.
+  DISPLAY=":${display}" xdotool windowfocus --sync "$window"
+  DISPLAY=":${display}" xdotool key --clearmodifiers ctrl+l
+  DISPLAY=":${display}" xdotool type --clearmodifiers --delay 15 "about:newtab"
+  DISPLAY=":${display}" xdotool key Return
 fi
 sleep 15
 DISPLAY=":${display}" import -window root "$shot"
