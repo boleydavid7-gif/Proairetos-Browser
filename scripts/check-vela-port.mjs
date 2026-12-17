@@ -104,7 +104,7 @@ assert.ok(generatedPrefs.includes('user_pref("zen.welcome-screen.always-show", f
   && generatedPrefs.includes('user_pref("browser.startup.homepage", "about:newtab");')
   && generatedPrefs.includes('user_pref("browser.startup.page", 1);'),
   'the preview profile opens Vela new-tab directly instead of Zen welcome');
-assert.ok(preview.includes('xdotool windowfocus') && preview.includes('ctrl+l') && preview.includes('key --clearmodifiers --delay 100 Return') && preview.includes('"about:newtab"'),
+assert.ok(preview.includes('xdotool windowfocus') && preview.includes('ctrl+t') && preview.includes('"about:newtab"'),
   'the preview navigates the visible Zen window directly to the Vela new-tab page');
 const built = resolve(tmpdir(), 'vela-home-check.css');
 execFileSync('python3', [resolve(root, 'scripts/build-vela-home.py'), built], { stdio: 'inherit' });
