@@ -23,8 +23,25 @@ jobs:
       - uses: actions/checkout@v4
       - name: Tools
         run: sudo apt-get update -q && sudo apt-get install -y -q librsvg2-bin zip unzip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check Vela source
+        run: node scripts/check-vela-port.mjs
       - name: Package
-        run: scripts/package-vela-deb.sh dist
+        env:
+          RELEASE_NAME: ${{ inputs.release || github.ref_name }}
+          IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/vela-') || inputs.release != '' }}
+        run: |
+          if [ "$IS_RELEASE" = true ]; then
+            zen=$(python3 -c 'import json; print(json.load(open("scripts/vela-release.json"))["zen"])')
+            prefix="vela-$zen-"
+            case "$RELEASE_NAME" in "$prefix"*) revision=${RELEASE_NAME#"$prefix"} ;; *) echo "Release must match pinned Zen version: $prefix" >&2; exit 1 ;; esac
+            [[ "$revision" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid package revision" >&2; exit 1; }
+            export VELA_REVISION="$revision"
+          fi
+          scripts/package-vela-deb.sh dist
+          dpkg-deb -f dist/*.deb Version
       - name: Install check
         run: |
           sudo apt-get install -y -q ./dist/vela_*_amd64.deb
@@ -61,6 +78,7 @@ jobs:
           echo "$NAME" | grep -Eq '^vela-[A-Za-z0-9.+~-]+$' || { echo "Letters, digits and . + ~ - only." >&2; exit 1; }
           deb=$(ls dist/*.deb)
           if gh release view "$NAME" >/dev/null 2>&1; then
+            test "$(gh release view "$NAME" --json isDraft --jq .isDraft)" = true || { echo "Published releases are immutable; use a new revision." >&2; exit 1; }
             gh release upload "$NAME" "$deb" "$deb.sig"
           else
             gh release create "$NAME" "$deb" "$deb.sig" --target "$GITHUB_SHA" --title "Vela ${NAME#vela-}" \
