@@ -41,7 +41,7 @@ jobs:
         run: |
           timeout 180s scripts/vela-preview.sh --shot "$RUNNER_TEMP/vela-preview-desktop.png"
           test -s "$RUNNER_TEMP/vela-preview-desktop.png"
-          VELA_PREVIEW_WIDTH=720 VELA_PREVIEW_HEIGHT=900 timeout 180s scripts/vela-preview.sh --shot "$RUNNER_TEMP/vela-preview-compact.png"
+          VELA_PREVIEW_WIDTH=720 VELA_PREVIEW_HEIGHT=900 VELA_PREVIEW_DISPLAY=88 timeout 180s scripts/vela-preview.sh --shot "$RUNNER_TEMP/vela-preview-compact.png"
           test -s "$RUNNER_TEMP/vela-preview-compact.png"
       - uses: actions/upload-artifact@v4
         with:
