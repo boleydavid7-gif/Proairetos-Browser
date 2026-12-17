@@ -81,8 +81,9 @@ assert.ok(existsSync(resolve(root, 'scripts/fonts/OFL-EB-Garamond.txt')), 'the f
 
 // The new tab page: its content rules allow images but no web fonts, so the serif is a drawing.
 assert.ok(!/@font-face/.test(home), 'the new tab page cannot load web fonts');
-assert.ok(home.includes('grid-template-columns: repeat(auto-fit') && home.includes('@media (max-width: 760px)') && home.includes('@media (max-width: 520px)'),
-  'the Vela start page adapts its shortcut grid and branding to compact windows');
+assert.ok(home.includes('flex-flow: row wrap') && home.includes('max-width: 480px') && home.includes('max-width: 360px')
+  && home.includes('@media (max-width: 760px)') && home.includes('@media (max-width: 520px)'),
+  'the Vela start page wraps fixed-width shortcut cards and scales branding in compact windows');
 assert.ok(home.includes('@media (prefers-reduced-motion: reduce)'),
   'start-page tile transitions respect reduced-motion preferences');
 assert.ok(preview.includes('VELA_PREVIEW_WIDTH') && preview.includes('VELA_PREVIEW_HEIGHT'),
