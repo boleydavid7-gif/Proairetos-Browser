@@ -54,7 +54,7 @@ mkdir -p "$profile"
 python3 "$root/scripts/vela-overlay.py" prefs "$profile/user.js" user
 
 if [ -z "$shot" ]; then
-  exec "$work/zen-$version/zen" --no-remote --profile "$profile" "about:home"
+  exec "$work/zen-$version/zen" --no-remote --profile "$profile" "about:newtab"
 fi
 command -v Xvfb >/dev/null && command -v import >/dev/null || { echo "--shot needs Xvfb and ImageMagick." >&2; exit 1; }
 Xvfb ":${display}" -screen 0 "${screen_width}x${screen_height}x24" >/dev/null 2>&1 & xvfb=$!
