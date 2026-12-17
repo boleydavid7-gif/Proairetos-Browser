@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -64,6 +65,54 @@ def window(omni: Path, home: Path) -> None:
         text = sheet.read_text()
         if "/* vela-home */" not in text:
             sheet.write_text(text + "\n/* vela-home */\n" + css)
+
+
+def _inject_home_css(text: str, css: str) -> str:
+    begin, end = "/* vela-home begin */", "/* vela-home end */"
+    text = re.sub(re.escape("\\n" + begin) + r".*?" + re.escape(end) + r"\\n?", "", text, flags=re.S)
+    return text.rstrip("\\n") + "\\n\\n" + begin + "\\n" + css + end + "\\n"
+
+
+def newtab(release: Path, home: Path) -> None:
+    """Patch the packaged Activity Stream new-tab XPI as well as any loose new-tab stylesheet."""
+    css = home.read_text()
+    patched: list[str] = []
+
+    # Firefox/Zen ships the real about:newtab implementation as a built-in XPI. The copy inside omni.ja
+    # is not necessarily the one the page loads, so update the packaged extension that backs chrome://newtab.
+    for archive in sorted(release.rglob("*.xpi")):
+        if not any(token in archive.name.lower() for token in ("activity-stream", "newtab")):
+            continue
+        temporary = archive.with_name(archive.name + ".vela-tmp")
+        try:
+            with zipfile.ZipFile(archive, "r") as source:
+                css_names = [name for name in source.namelist() if name.endswith("activity-stream.css")]
+                if not css_names:
+                    continue
+                with zipfile.ZipFile(temporary, "w") as output:
+                    for info in source.infolist():
+                        data = source.read(info.filename)
+                        if info.filename in css_names:
+                            data = _inject_home_css(data.decode("utf-8"), css).encode("utf-8")
+                            patched.append(f"{archive.relative_to(release)}!/{info.filename}")
+                        output.writestr(info, data)
+            temporary.replace(archive)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    # Some development or repacked builds ship the same file unpacked instead of in an XPI.
+    for sheet in sorted(release.rglob("activity-stream.css")):
+        if not sheet.is_file():
+            continue
+        text = sheet.read_text()
+        if "/* vela-home begin */" not in text:
+            sheet.write_text(_inject_home_css(text, css))
+            patched.append(str(sheet.relative_to(release)))
+
+    if patched:
+        print("Vela new-tab CSS patched: " + ", ".join(patched))
+    else:
+        print("No separate Activity Stream XPI found; relying on the browser archive's built-in new-tab stylesheet.")
 
 
 def _branding_module():
@@ -151,6 +200,8 @@ if __name__ == "__main__":
     command, *args = sys.argv[1:] or ["help"]
     if command == "window":
         window(Path(args[0]), Path(args[1]))
+    elif command == "newtab":
+        newtab(Path(args[0]), Path(args[1]))
     elif command == "brand":
         brand(Path(args[0]))
     elif command == "prefs":
