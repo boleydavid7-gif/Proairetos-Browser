@@ -53,3 +53,6 @@
 
 - name: app.update.url.details
   value: "https://github.com/boleydavid7-gif/Proairetos-Browser/releases"
+
+- name: vela.tabs.hoverPreview
+  value: true
