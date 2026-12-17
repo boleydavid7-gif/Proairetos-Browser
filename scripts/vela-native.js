@@ -125,11 +125,17 @@
       os.textContent = strings.os;
       byline.append(os);
       title.append(label, byline);
+      const audio = xul("toolbarbutton", { class: "vela-icon-button vela-tab-audio", tooltiptext: "Mute tab" });
+      audio.addEventListener("mousedown", event => event.stopPropagation());
+      audio.addEventListener("command", event => {
+        event.stopPropagation();
+        if (typeof window.gBrowser.toggleMuteAudio === "function") window.gBrowser.toggleMuteAudio(tab);
+      });
       const close = xul("toolbarbutton", { class: "vela-icon-button vela-tab-close", tooltiptext: "Close tab" });
       close.addEventListener("command", () => window.gBrowser.removeTab(tab, { animate: true }));
       close.addEventListener("mousedown", event => event.stopPropagation());
-      item.append(icon, glyph, title, close, xul("box", { class: "vela-tab-corner" }));
-      item.velaParts = { icon, glyph, label };
+      item.append(icon, glyph, title, audio, close, xul("box", { class: "vela-tab-corner" }));
+      item.velaParts = { icon, glyph, label, audio };
       item.addEventListener("mousedown", event => {
         if (event.button === 0 && !item.hasAttribute("vela-leaving")) window.gBrowser.selectedTab = tab;
       });
@@ -147,7 +153,7 @@
     }
 
     function updateItem(item, tab) {
-      const { icon, glyph, label } = item.velaParts;
+      const { icon, glyph, label, audio } = item.velaParts;
       const selected = tab === window.gBrowser.selectedTab;
       const home = isHome(tab);
       item.toggleAttribute("selected", selected);
@@ -156,6 +162,13 @@
       item.toggleAttribute("vela-home", home);
       item.toggleAttribute("pinned", tab.pinned);
       item.toggleAttribute("busy", tab.hasAttribute("busy"));
+      const playing = tab.hasAttribute("soundplaying");
+      const muted = tab.hasAttribute("muted");
+      audio.hidden = !playing && !muted;
+      audio.toggleAttribute("muted", muted);
+      audio.setAttribute("tooltiptext", muted ? "Unmute tab" : "Mute tab");
+      audio.setAttribute("aria-label", muted ? "Unmute tab" : "Mute tab");
+      item.toggleAttribute("vela-audible", playing || muted);
       const text = home ? strings.home : (tab.label || "New tab");
       if (label.getAttribute("value") !== text) label.setAttribute("value", text);
       item.setAttribute("tooltiptext", home ? "Vela" : (tab.label || "New tab"));
@@ -389,22 +402,72 @@
     });
     // The grid opens every tab as a list (Firefox's own list needs a button Zen hides).
     const allTabs = xul("panel", { id: "vela-all-tabs", type: "arrow", role: "dialog", "aria-label": "All tabs" });
+    const allTabsContent = xul("vbox", { id: "vela-all-tabs-content" });
+    const tabSearch = xul("textbox", { id: "vela-tab-search", type: "search", placeholder: "Search tabs", "aria-label": "Search open tabs" });
     const allTabsList = xul("vbox", { id: "vela-all-tabs-list", role: "listbox" });
-    allTabs.append(allTabsList);
+    const closedTabsList = xul("vbox", { id: "vela-closed-tabs-list" });
+    allTabsContent.append(tabSearch, allTabsList, closedTabsList);
+    allTabs.append(allTabsContent);
     (document.getElementById("mainPopupSet") || document.documentElement).append(allTabs);
     cleanups.push(() => allTabs.remove());
+
+    function tabSearchText(tab) {
+      try { return `${tab.label || ""} ${tab.linkedBrowser?.currentURI?.spec || ""}`.toLocaleLowerCase(); }
+      catch { return (tab.label || "").toLocaleLowerCase(); }
+    }
+    function filterTabRows() {
+      const query = tabSearch.value.trim().toLocaleLowerCase();
+      for (const row of allTabsList.querySelectorAll(".vela-all-tabs-row")) {
+        row.hidden = query && !row.getAttribute("data-search").includes(query);
+      }
+      for (const row of closedTabsList.querySelectorAll(".vela-closed-tab-row")) {
+        row.hidden = query && !row.getAttribute("data-search").includes(query);
+      }
+      const openMatch = [...allTabsList.querySelectorAll(".vela-all-tabs-row")].some(row => !row.hidden);
+      const closedMatch = [...closedTabsList.querySelectorAll(".vela-closed-tab-row")].some(row => !row.hidden);
+      allTabsList.toggleAttribute("data-empty", !openMatch);
+      closedTabsList.toggleAttribute("data-empty", !closedMatch);
+    }
+    tabSearch.addEventListener("input", filterTabRows);
+    tabSearch.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        const first = allTabsList.querySelector(".vela-all-tabs-row:not([hidden]) .vela-all-tabs-open");
+        if (first) first.doCommand();
+        else {
+          const restore = closedTabsList.querySelector(".vela-closed-tab-row:not([hidden]) .vela-closed-tab-open");
+          restore?.doCommand();
+        }
+      }
+      if (event.key === "Escape") {
+        if (tabSearch.value) { tabSearch.value = ""; filterTabRows(); }
+        else allTabs.hidePopup();
+      }
+    });
+
+    function closedTabData() {
+      try {
+        const store = window.SessionStore || ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs").SessionStore;
+        return store.getClosedTabData(window).slice(0, 8);
+      } catch (error) {
+        console.warn("Vela: recently closed tabs are unavailable", error);
+        return [];
+      }
+    }
     function fillAllTabs() {
       allTabsList.replaceChildren();
+      closedTabsList.replaceChildren();
       for (const tab of visibleTabs()) {
         const row = xul("hbox", { class: "vela-all-tabs-row", align: "center" });
         const open = xul("toolbarbutton", { class: "subviewbutton subviewbutton-iconic vela-all-tabs-open", role: "option", crop: "end" });
         const home = isHome(tab);
         const image = tab.getAttribute("image") || "";
-        open.setAttribute("label", home ? strings.home : (tab.label || "New tab"));
+        const title = home ? strings.home : (tab.label || "New tab");
+        open.setAttribute("label", title);
         open.setAttribute("image", home ? "chrome://browser/content/vela-logo.svg"
           : TRUSTED_ICON.test(image) ? image : "chrome://browser/content/vela-icons/page.svg");
         open.setAttribute("aria-selected", String(tab === window.gBrowser.selectedTab));
         if (tab === window.gBrowser.selectedTab) row.setAttribute("selected", "true");
+        row.setAttribute("data-search", tabSearchText(tab));
         open.addEventListener("command", () => { window.gBrowser.selectedTab = tab; allTabs.hidePopup(); });
         const close = xul("toolbarbutton", { class: "vela-icon-button vela-all-tabs-close", tooltiptext: "Close tab" });
         close.addEventListener("command", () => {
@@ -419,7 +482,34 @@
         image: "chrome://browser/content/vela-icons/plus.svg" });
       add.addEventListener("command", () => { allTabs.hidePopup(); newTab.doCommand(); });
       allTabsList.append(xul("toolbarseparator"), add);
+
+      const closed = closedTabData();
+      if (closed.length) {
+        closedTabsList.append(xul("label", { class: "vela-all-tabs-heading", value: "Recently closed" }));
+        closed.forEach((entry, index) => {
+          const last = entry.state?.entries?.at(-1);
+          const title = entry.title || last?.title || last?.url || "Closed tab";
+          const row = xul("hbox", { class: "vela-closed-tab-row", align: "center" });
+          row.setAttribute("data-search", `${title} ${last?.url || ""}`.toLocaleLowerCase());
+          const restore = xul("toolbarbutton", { class: "subviewbutton vela-closed-tab-open", label: title, crop: "end" });
+          restore.addEventListener("command", () => {
+            try {
+              const store = window.SessionStore || ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs").SessionStore;
+              store.undoCloseTab(window, index);
+              allTabs.hidePopup();
+            } catch (error) { console.warn("Vela: could not restore closed tab", error); }
+          });
+          row.append(restore);
+          closedTabsList.append(row);
+        });
+      }
+      filterTabRows();
     }
+    allTabs.addEventListener("popupshown", () => {
+      tabSearch.value = "";
+      filterTabRows();
+      window.setTimeout(() => tabSearch.focus(), 0);
+    });
     grid.addEventListener("command", () => {
       if (allTabs.state === "open" || allTabs.state === "showing") { allTabs.hidePopup(); return; }
       fillAllTabs();
