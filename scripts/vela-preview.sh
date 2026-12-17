@@ -45,9 +45,9 @@ test -f "$omni/chrome/browser/content/browser/browser.xhtml" || { echo "Could no
 python3 "$root/scripts/build-vela-home.py" "$work/vela-home.css"
 python3 "$root/scripts/vela-overlay.py" window "$omni" "$work/vela-home.css"
 python3 "$root/scripts/vela-overlay.py" brand "$omni"
-python3 "$root/scripts/vela-overlay.py" newtab "$work/zen-$version" "$work/vela-home.css"
 rm -f "$work/zen-$version/browser/omni.ja"
 (cd "$omni" && zip -q -r -0 "$work/zen-$version/browser/omni.ja" .)
+python3 "$root/scripts/vela-overlay.py" newtab "$work/zen-$version" "$work/vela-home.css"
 
 # Vela's settings, which the build compiles in from prefs/: here they go into the preview profile.
 profile="$work/profile-${width}x${height}"
