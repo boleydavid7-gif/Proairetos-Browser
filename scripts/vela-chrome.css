@@ -949,3 +949,76 @@
     transition: none !important;
   }
 }
+
+/* ---------- Phase 5: unified browser panels and menus ---------- */
+:root[vela] panel[type="arrow"] {
+  --panel-background: var(--vela-toolbar) !important;
+  --panel-color: var(--vela-text) !important;
+  --panel-border-color: var(--vela-border) !important;
+  --panel-border-radius: 12px !important;
+  background: var(--vela-toolbar) !important;
+  color: var(--vela-text) !important;
+  border: 1px solid var(--vela-border) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 14px 38px color-mix(in srgb, var(--vela-text) 16%, transparent) !important;
+}
+:root[vela] panelview {
+  background: transparent !important;
+  color: var(--vela-text) !important;
+}
+:root[vela] panel .subviewbutton {
+  min-height: 34px;
+  margin: 1px 4px;
+  padding: 6px 9px !important;
+  border-radius: 8px !important;
+  color: var(--vela-text) !important;
+}
+:root[vela] panel .subviewbutton:not([disabled]):is(:hover, [open]) {
+  background: var(--vela-hover) !important;
+}
+:root[vela] panel .subviewbutton[disabled] {
+  color: var(--vela-muted) !important;
+  opacity: .58;
+}
+:root[vela] menupopup {
+  --panel-background: var(--vela-toolbar) !important;
+  --panel-color: var(--vela-text) !important;
+  --panel-border-color: var(--vela-border) !important;
+  --panel-border-radius: 10px !important;
+  padding: 4px !important;
+  background: var(--vela-toolbar) !important;
+  color: var(--vela-text) !important;
+  border: 1px solid var(--vela-border) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--vela-text) 14%, transparent) !important;
+}
+:root[vela] menupopup > :is(menu, menuitem) {
+  min-height: 32px;
+  margin: 1px 3px !important;
+  padding-block: 5px !important;
+  border-radius: 7px !important;
+  color: var(--vela-text) !important;
+}
+:root[vela] menupopup > :is(menu, menuitem):is(:hover, [_moz-menuactive="true"]) {
+  background: var(--vela-hover) !important;
+  color: var(--vela-text) !important;
+}
+:root[vela] menupopup > :is(menu, menuitem)[disabled="true"] {
+  color: var(--vela-muted) !important;
+  opacity: .58;
+}
+:root[vela] menupopup > menuseparator {
+  margin: 5px 8px !important;
+  border-top: 1px solid var(--vela-border) !important;
+  border-bottom: 0 !important;
+}
+:root[vela] panel :is(button, checkbox, radio, textbox):focus-visible,
+:root[vela] menupopup > :is(menu, menuitem):focus-visible {
+  outline: 2px solid var(--vela-accent) !important;
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[vela] panel[type="arrow"] .subviewbutton {
+    transition: background-color var(--vela-fast) ease, color var(--vela-fast) ease;
+  }
+}
