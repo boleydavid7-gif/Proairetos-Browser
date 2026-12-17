@@ -1034,3 +1034,32 @@
 .vela-tab-hover-title { font-size: 14px; font-weight: 600; margin: 0; }
 .vela-tab-hover-host { font-size: 12px; color: var(--vela-muted); margin: 0; }
 .vela-tab-hover-status { font-size: 12px; color: var(--vela-accent); margin: 0; }
+
+/* Keep the toolbar usable in compact and split-screen windows. */
+#vela-tabs { min-inline-size: 0; }
+#vela-new-tab, #vela-window-controls, #vela-tabstrip-lead { flex-shrink: 0; }
+.vela-tab[pinned][vela-audible] {
+  flex-basis: 70px;
+  min-width: 70px;
+  max-width: 70px;
+  gap: 4px;
+}
+.vela-tab-audio[hidden] { display: none !important; }
+.vela-tab:focus-within .vela-tab-close { opacity: 1; pointer-events: auto; }
+:root[vela] #nav-bar-customization-target { min-width: 0; }
+:root[vela] #urlbar-container { min-width: 0 !important; }
+@media (max-width: 760px) {
+  :root[vela] #nav-bar { padding-inline: 4px !important; }
+  :root[vela] #nav-bar-customization-target { gap: 1px; }
+  :root[vela] #urlbar-container { margin-inline: 3px !important; }
+  #vela-toolbar-separator { margin-inline: 4px; }
+  #vela-grid-button { margin-right: 2px !important; }
+  .vela-tab[vela-home] .vela-tab-byline { display: none; }
+  .vela-tab[vela-home]:not([pinned]) { min-width: 106px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[vela] #nav-bar .toolbarbutton-1 > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack),
+  :root[vela] #urlbar .urlbar-background,
+  :root[vela] #urlbar-background { transition: none !important; }
+  #vela-menu-button:hover > .toolbarbutton-icon { transform: none; }
+}
