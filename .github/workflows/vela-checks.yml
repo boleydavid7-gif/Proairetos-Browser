@@ -1,0 +1,50 @@
+name: Vela source and UI checks
+on:
+  push:
+    branches:
+      - vela-upgrade
+  pull_request:
+    branches:
+      - proairetos
+permissions:
+  contents: read
+concurrency:
+  group: vela-source-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check JavaScript syntax and Vela source
+        run: node scripts/check-vela-port.mjs
+
+  preview:
+    needs: source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore pinned Zen preview
+        uses: actions/cache@v4
+        with:
+          path: |
+            .vela-preview/zen-1.24.3b
+            .vela-preview/omni-1.24.3b.ja
+          key: vela-preview-zen-1.24.3b-linux-x64
+      - name: Install preview dependencies
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb imagemagick xdotool strace zip unzip
+      - name: Launch Vela and capture compact UI
+        run: |
+          VELA_PREVIEW_WIDTH=720 VELA_PREVIEW_HEIGHT=900 VELA_PREVIEW_DISPLAY=88 timeout 180s scripts/vela-preview.sh --shot "$RUNNER_TEMP/vela-preview-compact.png"
+          test -s "$RUNNER_TEMP/vela-preview-compact.png"
+          test "$(stat -c%s "$RUNNER_TEMP/vela-preview-compact.png")" -gt 10000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vela-compact-ui-preview
+          path: ${{ runner.temp }}/vela-preview-compact.png
+          if-no-files-found: error
+          retention-days: 7

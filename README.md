@@ -17,7 +17,8 @@
 - **Sidebar rail**: Home, Bookmarks, History, Downloads and Extensions, with Settings at the foot. A highlight
   slides to the current place. The chevron at the top left hides or shows the rail.
 - **New tab page**: the Vela logo and wordmark, a search field, and shortcut tiles (YouTube, GitHub, Microsoft,
-  Wikipedia, Reddit, Add). The page's parts come in one after another.
+  Wikipedia, Reddit, Add). The page's parts come in one after another; the shortcut grid reflows for compact windows
+  instead of forcing a single wide row, and its transitions respect reduced-motion preferences.
 - **Colors**: the Vela button's menu offers **Vela colors** (charcoal and gold in dark, cream and gold in light)
   or **Match system colors** (the system's light or dark scheme and accent color). In the ProairetOS session,
   Match system colors uses the session's Lamplight palette.
@@ -91,7 +92,15 @@ and font, and adds the new tab stylesheet. It then brands the build (`apply-vela
 
 ## Settings
 
-Open `about:config`:
+Open the Vela button menu and choose **Appearance** to change colors, sidebar visibility and the three built-in refinements. Changes apply immediately across browser windows; Reset appearance restores the defaults. Firefox’s normal Settings page retains startup and privacy settings.
+
+The **All tabs** button now includes live tab search (title and address), recently closed tabs with Firefox session restore, and per-tab mute controls when audio is active. The rail's Workspaces button switches Zen workspaces through Zen's native workspace manager.
+
+The tab strip balances tab widths across the available space, then scrolls horizontally rather than compressing tabs past a readable minimum. Pinned tabs remain compact; the active tab has a restrained accent edge; close and audio controls have clear interaction and accessible states. Navigation controls share hover, pressed and keyboard-focus feedback.
+
+Native browser popovers, subviews and context menus use the same Vela surface, border, spacing, selection and focus treatment. This keeps Firefox's existing browser actions intact while bringing their presentation into the Vela design system.
+
+The underlying preferences are also available in `about:config`:
 
 | Preference | What it controls | Default |
 | --- | --- | --- |

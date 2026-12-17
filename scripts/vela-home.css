@@ -34,7 +34,7 @@
   }
 }
 
-body.activity-stream {
+html, body, body.activity-stream {
   --newtab-background-color: var(--vela-page);
   --newtab-text-primary-color: var(--vela-ink);
   --newtab-wordmark-color: var(--vela-ink);
@@ -49,6 +49,9 @@ body.activity-stream {
 }
 
 /* The logo and the wordmark: "Vela" in the serif, "by ProairetOS" under it. */
+.logo-and-wordmark-wrapper {
+  width: max-content !important;
+}
 .logo-and-wordmark {
   width: max-content !important;
   gap: 18px;
@@ -321,4 +324,104 @@ content-search-handoff-ui {
 }
 @keyframes vela-rise {
   from { opacity: 0; transform: translateY(14px); }
+}
+
+/* ---------- Responsive layout and accessibility ---------- */
+/* Size the actual grid tracks and tiles together; fixed-width children must
+ * never spill out of narrower tracks or overlap native shortcut menus. */
+.top-sites-list-wrapper {
+  grid-column: 1 / -1 !important;
+  justify-self: center !important;
+  width: min(100%, 892px) !important;
+  max-width: calc(100vw - 48px) !important;
+  margin-inline: auto !important;
+}
+.top-sites-list {
+  --vela-tile-size: 132px;
+  --vela-tile-gap: 16px;
+  --vela-tile-icon: 48px;
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), var(--vela-tile-size))) !important;
+  width: 100% !important;
+  margin-inline: auto !important;
+  justify-content: center !important;
+  align-items: stretch;
+  gap: var(--vela-tile-gap) !important;
+}
+.top-site-outer {
+  box-sizing: border-box;
+  width: 100% !important;
+  min-width: 0;
+  max-width: var(--vela-tile-size);
+  justify-self: center;
+}
+.top-site-outer .top-site-button {
+  box-sizing: border-box;
+  height: 100%;
+  min-width: 0;
+  border-radius: 14px !important;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--vela-ink) 7%, transparent);
+}
+.top-site-outer.add-button-tile {
+  border-radius: 14px;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--vela-ink) 7%, transparent);
+}
+.top-site-outer .tile,
+.top-site-outer .tile .icon-stack,
+.top-site-outer .tile .icon-wrapper,
+.top-site-outer .tile .top-site-icon {
+  width: var(--vela-tile-icon) !important;
+  height: var(--vela-tile-icon) !important;
+}
+.top-site-outer.add-button-tile moz-button.add-button::part(button) {
+  width: var(--vela-tile-icon) !important;
+  height: var(--vela-tile-icon) !important;
+}
+.top-site-outer.add-button-tile moz-button.add-button { --button-size-icon: var(--vela-tile-icon); }
+.top-site-outer.add-button-tile:focus-within,
+.top-site-outer .context-menu-button:focus-visible {
+  outline: 2px solid var(--vela-gold);
+  outline-offset: 2px;
+}
+.personalizeButtonWrapper moz-button:focus-visible::part(button) {
+  outline: 2px solid var(--vela-gold) !important;
+  outline-offset: 2px;
+}
+@media (max-width: 760px), (max-height: 620px) {
+  .logo-and-wordmark { gap: 12px; margin-block-end: 28px !important; }
+  .logo-and-wordmark .logo { width: 112px !important; height: 112px !important; }
+  .logo-and-wordmark .wordmark { height: 112px !important; font-size: 24px; }
+  .logo-and-wordmark .wordmark::before { width: 170px; height: 75px; }
+  .logo-and-wordmark .wordmark::after, .logo-and-wordmark::after { font-size: 24px; }
+  content-search-handoff-ui { height: 54px; }
+  .top-sites-list { --vela-tile-size: 112px; --vela-tile-gap: 12px; --vela-tile-icon: 44px; }
+  .top-site-outer .top-site-button { padding: 16px 6px 12px !important; }
+  .top-site-outer.add-button-tile { padding-top: 16px !important; }
+}
+@media (max-width: 520px), (max-height: 430px) {
+  .logo-and-wordmark { gap: 10px; margin-block-end: 20px !important; }
+  .logo-and-wordmark .logo { width: 80px !important; height: 80px !important; }
+  .logo-and-wordmark .wordmark { height: 80px !important; font-size: 17px; }
+  .logo-and-wordmark .wordmark::before { width: 120px; height: 54px; }
+  .logo-and-wordmark .wordmark::after, .logo-and-wordmark::after { font-size: 17px; }
+  .top-sites-list-wrapper { max-width: calc(100vw - 24px) !important; }
+  .top-sites-list { --vela-tile-size: 104px; --vela-tile-gap: 10px; --vela-tile-icon: 40px; }
+  .top-site-outer .top-site-button { gap: 8px; padding: 14px 6px 10px !important; }
+  .top-site-outer.add-button-tile { gap: 8px; padding-top: 14px !important; }
+  .top-site-outer .title, .top-site-outer.add-button-tile::after { font-size: 13px !important; }
+  content-search-handoff-ui { height: 50px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .top-site-outer .top-site-button,
+  .top-site-outer.add-button-tile,
+  .personalizeButtonWrapper moz-button {
+    transition: none !important;
+    animation: none !important;
+  }
+  .top-site-outer .top-site-button:is(:hover, :active),
+  .top-site-outer.add-button-tile:hover { transform: none; }
+}
+@media (forced-colors: active) {
+  .top-site-outer .top-site-button,
+  .top-site-outer.add-button-tile { border: 1px solid ButtonText !important; box-shadow: none; }
 }

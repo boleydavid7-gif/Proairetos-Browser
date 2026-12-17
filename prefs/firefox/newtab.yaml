@@ -5,6 +5,10 @@
 - name: browser.newtabpage.activity-stream.feeds.topsites
   value: true
 
+# Keep Vela's start-page layout stable instead of inheriting Firefox's changing Nova layout.
+- name: browser.newtabpage.activity-stream.nova.enabled
+  value: false
+
 - name: browser.newtabpage.activity-stream.feeds.section.topstories
   value: false
 

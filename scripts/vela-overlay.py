@@ -17,6 +17,7 @@ import re
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,8 +27,10 @@ LAYOUT = {
     "zen.urlbar.replace-newtab", "zen.view.use-single-toolbar", "zen.view.sidebar-expanded",
     "zen.view.show-newtab-button-top", "zen.urlbar.behavior", "zen.welcome-screen.seen",
     "browser.newtabpage.activity-stream.feeds.topsites",
+    "browser.newtabpage.activity-stream.nova.enabled",
     # Zen's online services: sharing and the mods store point at names that never resolve (see README).
     "zen.share.enabled", "zen.share.base-url", "zen.injections.match-urls",
+    "zen.welcome-screen.always-show", "browser.startup.homepage", "browser.startup.page",
 }
 
 
@@ -63,6 +66,59 @@ def window(omni: Path, home: Path) -> None:
         text = sheet.read_text()
         if "/* vela-home */" not in text:
             sheet.write_text(text + "\n/* vela-home */\n" + css)
+
+
+def _inject_home_css(text: str, css: str) -> str:
+    begin, end = "/* vela-home begin */", "/* vela-home end */"
+    text = re.sub(re.escape("\n" + begin) + r".*?" + re.escape(end) + r"\n?", "", text, flags=re.S)
+    return text.rstrip("\n") + "\n\n" + begin + "\n" + css + end + "\n"
+
+
+def newtab(release: Path, home: Path) -> None:
+    """Patch the packaged Activity Stream stylesheet in the browser archives."""
+    css = home.read_text()
+    patched: list[str] = []
+    archives = sorted([*release.rglob("*.xpi"), *release.rglob("*.ja")])
+
+    # The new-tab extension may be stored as an XPI or inside either omni.ja archive.
+    for archive in archives:
+        if archive.suffix == ".xpi" and not any(token in archive.name.lower() for token in ("activity-stream", "newtab")):
+            continue
+        temporary = archive.with_name(archive.name + ".vela-tmp")
+        try:
+            try:
+                source_context = zipfile.ZipFile(archive, "r")
+            except zipfile.BadZipFile:
+                print(f"Skipping non-ZIP browser archive: {archive.relative_to(release)}")
+                continue
+            with source_context as source:
+                css_names = [name for name in source.namelist() if name.endswith("activity-stream.css")]
+                if not css_names:
+                    continue
+                with zipfile.ZipFile(temporary, "w") as output:
+                    output.comment = source.comment
+                    for info in source.infolist():
+                        data = source.read(info.filename)
+                        if info.filename in css_names:
+                            data = _inject_home_css(data.decode("utf-8"), css).encode("utf-8")
+                            patched.append(f"{archive.relative_to(release)}!/{info.filename}")
+                        output.writestr(info, data)
+            temporary.replace(archive)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    # Some development builds ship the stylesheet unpacked instead of in an archive.
+    for sheet in sorted(release.rglob("activity-stream.css")):
+        if not sheet.is_file():
+            continue
+        text = sheet.read_text()
+        if "/* vela-home begin */" not in text:
+            sheet.write_text(_inject_home_css(text, css))
+            patched.append(str(sheet.relative_to(release)))
+
+    if not patched:
+        raise SystemExit("No packaged Activity Stream stylesheet found in the browser archives.")
+    print("Vela new-tab CSS patched: " + ", ".join(patched))
 
 
 def _branding_module():
@@ -150,6 +206,8 @@ if __name__ == "__main__":
     command, *args = sys.argv[1:] or ["help"]
     if command == "window":
         window(Path(args[0]), Path(args[1]))
+    elif command == "newtab":
+        newtab(Path(args[0]), Path(args[1]))
     elif command == "brand":
         brand(Path(args[0]))
     elif command == "prefs":
