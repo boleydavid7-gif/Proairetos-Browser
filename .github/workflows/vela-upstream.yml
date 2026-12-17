@@ -1,0 +1,28 @@
+name: Vela upstream release check
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 12 * * *'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: proairetos
+      - name: Compare pinned engine with upstream release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          pinned=$(python3 -c 'import json; print(json.load(open("scripts/vela-release.json"))["zen"])')
+          latest=$(gh api repos/zen-browser/desktop/releases/latest --jq .tag_name)
+          [[ "$latest" =~ ^[0-9][A-Za-z0-9.+~-]*$ ]] || { echo "Unexpected upstream tag" >&2; exit 1; }
+          printf 'Pinned Zen: %s\nLatest stable-channel Zen: %s\n' "$pinned" "$latest" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$pinned" != "$latest" ]; then
+            echo "::warning::Vela engine pin differs from upstream; review release notes and security fixes."
+            echo 'Review upstream changes, verify the archive checksum and run Vela compatibility tests before updating the pin.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
