@@ -721,3 +721,61 @@
 @media (prefers-reduced-motion: reduce) {
   #vela-tabstrip *, #vela-rail *, :root[vela] #navigator-toolbox { transition: none !important; animation: none !important; }
 }
+
+/* ---------- Vela appearance settings ---------- */
+#vela-appearance {
+  --panel-padding: 0;
+}
+.vela-appearance-body {
+  box-sizing: border-box;
+  width: 340px;
+  max-width: 90vw;
+  padding: 18px;
+  gap: 10px;
+  color: var(--vela-text);
+}
+.vela-appearance-heading {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+.vela-appearance-description {
+  margin: 0;
+  color: var(--vela-muted);
+  font-size: 13px;
+}
+.vela-appearance-section {
+  margin: 8px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--vela-border);
+  font-weight: 600;
+}
+.vela-appearance-body :is(checkbox, radio) {
+  margin: 0;
+  padding: 7px 5px;
+  border-radius: 8px;
+  color: var(--vela-text);
+}
+.vela-appearance-body :is(checkbox, radio):hover {
+  background: var(--vela-hover);
+}
+.vela-appearance-actions {
+  padding-top: 12px;
+  border-top: 1px solid var(--vela-border);
+  gap: 8px;
+}
+.vela-appearance-actions button {
+  appearance: none;
+  background: var(--vela-surface);
+  color: var(--vela-text);
+  border: 1px solid var(--vela-border);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.vela-appearance-actions button:hover {
+  background: var(--vela-raised);
+}
+.vela-appearance-body :is(button, checkbox, radio):focus-visible {
+  outline: 2px solid var(--vela-accent);
+  outline-offset: 2px;
+}
