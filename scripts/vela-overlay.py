@@ -80,8 +80,9 @@ def newtab(release: Path, home: Path) -> None:
 
     # Firefox/Zen ships the real about:newtab implementation as a built-in XPI. The copy inside omni.ja
     # is not necessarily the one the page loads, so update the packaged extension that backs chrome://newtab.
-    for archive in sorted(release.rglob("*.xpi")):
-        if not any(token in archive.name.lower() for token in ("activity-stream", "newtab")):
+    archives = sorted([*release.rglob("*.xpi"), *release.rglob("*.ja")])
+    for archive in archives:
+        if archive.suffix == ".xpi" and not any(token in archive.name.lower() for token in ("activity-stream", "newtab")):
             continue
         temporary = archive.with_name(archive.name + ".vela-tmp")
         try:
