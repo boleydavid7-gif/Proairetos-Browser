@@ -81,13 +81,15 @@ assert.ok(existsSync(resolve(root, 'scripts/fonts/OFL-EB-Garamond.txt')), 'the f
 
 // The new tab page: its content rules allow images but no web fonts, so the serif is a drawing.
 assert.ok(!/@font-face/.test(home), 'the new tab page cannot load web fonts');
-assert.ok(home.includes('flex-flow: row wrap') && home.includes('max-width: 480px') && home.includes('max-width: 360px')
+assert.ok(home.includes('.top-sites-list-wrapper') && home.includes('grid-template-columns: repeat(6')
+  && home.includes('grid-template-columns: repeat(3') && home.includes('grid-template-columns: repeat(2')
+  && home.includes('max-width: 480px') && home.includes('max-width: 360px')
   && home.includes('@media (max-width: 760px)') && home.includes('@media (max-width: 520px)'),
-  'the Vela start page wraps fixed-width shortcut cards and scales branding in compact windows');
+  'the Vela start page sets readable six-, three- and two-column shortcut layouts');
 assert.ok(home.includes('@media (prefers-reduced-motion: reduce)'),
   'start-page tile transitions respect reduced-motion preferences');
-assert.ok(preview.includes('VELA_PREVIEW_WIDTH') && preview.includes('VELA_PREVIEW_HEIGHT'),
-  'the real-browser preview supports compact viewport smoke tests');
+assert.ok(preview.includes('VELA_PREVIEW_WIDTH') && preview.includes('VELA_PREVIEW_HEIGHT') && preview.includes('VELA_PREVIEW_DISPLAY'),
+  'the real-browser preview supports isolated compact viewport smoke tests');
 const built = resolve(tmpdir(), 'vela-home-check.css');
 execFileSync('python3', [resolve(root, 'scripts/build-vela-home.py'), built], { stdio: 'inherit' });
 assert.ok(!readFileSync(built, 'utf8').includes('@VELA_'), 'every placeholder in vela-home.css is filled');
