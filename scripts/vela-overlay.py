@@ -69,8 +69,8 @@ def window(omni: Path, home: Path) -> None:
 
 def _inject_home_css(text: str, css: str) -> str:
     begin, end = "/* vela-home begin */", "/* vela-home end */"
-    text = re.sub(re.escape("\\n" + begin) + r".*?" + re.escape(end) + r"\\n?", "", text, flags=re.S)
-    return text.rstrip("\\n") + "\\n\\n" + begin + "\\n" + css + end + "\\n"
+    text = re.sub(re.escape("\n" + begin) + r".*?" + re.escape(end) + r"\n?", "", text, flags=re.S)
+    return text.rstrip("\n") + "\\n\\n" + begin + "\n" + css + end + "\n"
 
 
 def newtab(release: Path, home: Path) -> None:
