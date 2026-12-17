@@ -1,0 +1,23 @@
+name: Vela source checks
+on:
+  push:
+    branches:
+      - vela-upgrade
+  pull_request:
+    branches:
+      - proairetos
+permissions:
+  contents: read
+concurrency:
+  group: vela-source-checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check JavaScript syntax and Vela source
+        run: node scripts/check-vela-port.mjs
