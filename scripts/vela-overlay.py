@@ -113,7 +113,7 @@ def newtab(release: Path, home: Path) -> None:
     if patched:
         print("Vela new-tab CSS patched: " + ", ".join(patched))
     else:
-        print("No separate Activity Stream XPI found; relying on the browser archive's built-in new-tab stylesheet.")
+        raise SystemExit("No packaged Activity Stream stylesheet found in the browser archives.")
 
 
 def _branding_module():
