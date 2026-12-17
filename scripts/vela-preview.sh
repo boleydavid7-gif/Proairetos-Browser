@@ -80,5 +80,5 @@ if command -v xdotool >/dev/null; then
 fi
 sleep 15
 DISPLAY=":${display}" import -window root "$shot"
-grep -E 'omni\\.ja|browser\\.xhtml|activity-stream\\.css' "$work/vela-open.log" | tail -n 40 || true
+grep -E 'omni\.ja|browser\.xhtml|activity-stream\.css' "$work/vela-open.log" | tail -n 40 || true
 echo "Saved $shot"
