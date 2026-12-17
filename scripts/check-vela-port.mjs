@@ -95,6 +95,12 @@ assert.ok(preview.includes('DISPLAY=":${display}" setsid') && preview.includes('
   'the preview browser starts the real new-tab page in its own X session');
 assert.ok(welcomePrefs.includes('zen.welcome-screen.seen') && welcomePrefs.includes('value: true'),
   'Vela skips Zen first-run welcome so the start page is visible');
+const previewPrefs = resolve(tmpdir(), 'vela-preview-user.js');
+execFileSync('python3', [resolve(root, 'scripts/vela-overlay.py'), 'prefs', previewPrefs, 'user']);
+assert.ok(readFileSync(previewPrefs, 'utf8').includes('user_pref("zen.welcome-screen.seen", true);'),
+  'the preview profile receives the welcome-screen suppression preference');
+assert.ok(preview.includes('xdotool windowfocus') && preview.includes('ctrl+l') && preview.includes('"about:newtab"'),
+  'the preview navigates the visible Zen window directly to the Vela new-tab page');
 const built = resolve(tmpdir(), 'vela-home-check.css');
 execFileSync('python3', [resolve(root, 'scripts/build-vela-home.py'), built], { stdio: 'inherit' });
 assert.ok(!readFileSync(built, 'utf8').includes('@VELA_'), 'every placeholder in vela-home.css is filled');
