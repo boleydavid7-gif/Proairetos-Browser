@@ -327,10 +327,6 @@ content-search-handoff-ui {
  .top-sites-list-wrapper {
   grid-column: 1 / -1 !important;
   justify-self: center !important;
-  position: relative !important;
-  left: 50% !important;
-  transform: translateX(-50%) !important;
-  margin-inline: 0 !important;
   width: min(calc(100vw - 140px), 980px) !important;
   max-width: 980px !important;
   margin-inline: auto !important;
