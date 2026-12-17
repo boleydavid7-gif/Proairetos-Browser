@@ -59,7 +59,7 @@ fi
 command -v Xvfb >/dev/null && command -v import >/dev/null || { echo "--shot needs Xvfb and ImageMagick." >&2; exit 1; }
 Xvfb ":${display}" -screen 0 "${screen_width}x${screen_height}x24" >/dev/null 2>&1 & xvfb=$!
 sleep 1
-DISPLAY=":${display}" setsid "$work/zen-$version/zen" --no-remote --profile "$profile" --width "$width" --height "$height" --new-window "about:home" >/dev/null 2>&1 & browser=$!
+DISPLAY=":${display}" setsid "$work/zen-$version/zen" --no-remote --profile "$profile" --width "$width" --height "$height" "about:newtab" >/dev/null 2>&1 & browser=$!
 trap 'kill -- -"$browser" 2>/dev/null || kill "$browser" 2>/dev/null || true; kill "$xvfb" 2>/dev/null || true; wait "$browser" "$xvfb" 2>/dev/null || true' EXIT
 sleep 15
 DISPLAY=":${display}" import -window root "$shot"
