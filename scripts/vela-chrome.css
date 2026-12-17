@@ -1003,6 +1003,11 @@
   background: var(--vela-hover) !important;
   color: var(--vela-text) !important;
 }
+:root[vela] menupopup > :is(menu, menuitem)[checked="true"],
+:root[vela] menupopup > :is(menu, menuitem)[selected="true"] {
+  background: var(--vela-accent-soft) !important;
+  color: var(--vela-accent) !important;
+}
 :root[vela] menupopup > :is(menu, menuitem)[disabled="true"] {
   color: var(--vela-muted) !important;
   opacity: .58;
