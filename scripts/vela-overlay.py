@@ -27,6 +27,7 @@ LAYOUT = {
     "zen.urlbar.replace-newtab", "zen.view.use-single-toolbar", "zen.view.sidebar-expanded",
     "zen.view.show-newtab-button-top", "zen.urlbar.behavior", "zen.welcome-screen.seen",
     "browser.newtabpage.activity-stream.feeds.topsites",
+    "browser.newtabpage.activity-stream.nova.enabled",
     # Zen's online services: sharing and the mods store point at names that never resolve (see README).
     "zen.share.enabled", "zen.share.base-url", "zen.injections.match-urls",
     "zen.welcome-screen.always-show", "browser.startup.homepage", "browser.startup.page",
