@@ -81,7 +81,7 @@ assert.ok(existsSync(resolve(root, 'scripts/fonts/OFL-EB-Garamond.txt')), 'the f
 
 // The new tab page: its content rules allow images but no web fonts, so the serif is a drawing.
 assert.ok(!/@font-face/.test(home), 'the new tab page cannot load web fonts');
-assert.ok(home.includes('.top-sites-list-wrapper') && home.includes('grid-template-columns: repeat(6')
+assert.ok(home.includes('grid-column: 1 / -1') && home.includes('.top-sites-list-wrapper') && home.includes('grid-template-columns: repeat(6')
   && home.includes('grid-template-columns: repeat(3') && home.includes('grid-template-columns: repeat(2')
   && home.includes('max-width: 480px') && home.includes('max-width: 360px')
   && home.includes('@media (max-width: 760px)') && home.includes('@media (max-width: 520px)'),
@@ -90,7 +90,7 @@ assert.ok(home.includes('@media (prefers-reduced-motion: reduce)'),
   'start-page tile transitions respect reduced-motion preferences');
 assert.ok(preview.includes('VELA_PREVIEW_WIDTH') && preview.includes('VELA_PREVIEW_HEIGHT') && preview.includes('VELA_PREVIEW_DISPLAY'),
   'the real-browser preview supports isolated compact viewport smoke tests');
-assert.ok(preview.includes('DISPLAY=":${display}" setsid') && preview.includes('sleep 15'),
+assert.ok(preview.includes('DISPLAY=":${display}" setsid') && preview.includes('--new-window') && preview.includes('sleep 15'),
   'the preview browser starts on its own X display before capture');
 const built = resolve(tmpdir(), 'vela-home-check.css');
 execFileSync('python3', [resolve(root, 'scripts/build-vela-home.py'), built], { stdio: 'inherit' });
