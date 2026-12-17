@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - vela-upgrade
+      - vela-package-version
   pull_request:
     branches:
       - proairetos
