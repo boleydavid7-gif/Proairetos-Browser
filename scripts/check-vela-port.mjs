@@ -45,6 +45,16 @@ assert.ok(browser.includes('vela.theme.colors') && chrome.includes('[vela-colors
 assert.ok(chrome.includes('AccentColor') && chrome.includes('Canvas'), 'system colors use the system\'s own colors');
 assert.ok(home.includes('-moz-pref("vela.theme.colors", "system")'), 'the new tab page follows the color choice');
 assert.ok(chrome.includes('prefers-reduced-motion'), 'motion respects reduced motion');
+assert.ok(chrome.includes('#vela-tabs') && chrome.includes('flex: 1 1 0;') && chrome.includes('min-width: 124px;'),
+  'the tab strip shares available width and keeps readable tabs before scrolling');
+assert.ok(chrome.includes('box-shadow: inset 0 2px 0 color-mix(in srgb, var(--vela-accent) 68%, transparent)'),
+  'the selected tab receives a restrained accent edge');
+assert.ok(chrome.includes('pointer-events: none;') && chrome.includes('.vela-tab-close:focus-visible'),
+  'hidden tab close controls do not intercept clicks and remain keyboard reachable');
+assert.ok(chrome.includes('#nav-bar .toolbarbutton-1:focus-visible') && chrome.includes(':active:hover'),
+  'navigation toolbar controls expose hover, pressed and keyboard-focus states');
+assert.ok(browser.includes('close.setAttribute("aria-label", `Close tab: ${text}`)') && browser.includes('item.setAttribute("aria-label", text)'),
+  'tab and close controls have meaningful accessible names');
 assert.ok(browser.includes('TRUSTED_ICON'), 'only favicons Firefox resolved are shown in the window');
 
 // Every icon the styles or the script name is packaged.
