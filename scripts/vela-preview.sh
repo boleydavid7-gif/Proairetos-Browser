@@ -60,12 +60,12 @@ fi
 command -v Xvfb >/dev/null && command -v import >/dev/null || { echo "--shot needs Xvfb and ImageMagick." >&2; exit 1; }
 Xvfb ":${display}" -screen 0 "${screen_width}x${screen_height}x24" >/dev/null 2>&1 & xvfb=$!
 sleep 1
-DISPLAY=":${display}" setsid "$work/zen-$version/zen" --no-remote --profile "$profile" --width "$width" --height "$height" "about:newtab" >/dev/null 2>&1 & browser=$!
+DISPLAY=":${display}" setsid "$work/zen-$version/zen" --no-remote --profile "$profile" --width "$width" --height "$height" --new-window "about:newtab" >/dev/null 2>&1 & browser=$!
 trap 'kill -- -"$browser" 2>/dev/null || kill "$browser" 2>/dev/null || true; kill "$xvfb" 2>/dev/null || true; wait "$browser" "$xvfb" 2>/dev/null || true' EXIT
 if command -v xdotool >/dev/null; then
   window=""
   for _ in {1..20}; do
-    window=$(DISPLAY=":${display}" xdotool search --onlyvisible --class zen 2>/dev/null | head -n 1 || true)
+    window=$(DISPLAY=":${display}" xdotool search --onlyvisible --class zen 2>/dev/null | tail -n 1 || true)
     [ -n "$window" ] && break
     sleep 0.5
   done
@@ -75,10 +75,8 @@ if command -v xdotool >/dev/null; then
   fi
   DISPLAY=":${display}" xdotool windowmove "$window" 0 0
   DISPLAY=":${display}" xdotool windowsize "$window" "$width" "$height"
-  # Zen may open its hosted welcome page on first run. A fresh Ctrl+T opens the
-  # browser's real new-tab surface without URL-bar autocomplete or welcome redirects.
+  # Force a separate about:newtab window and focus the newest window, not Zen's welcome window.
   DISPLAY=":${display}" xdotool windowfocus --sync "$window"
-  DISPLAY=":${display}" xdotool key --clearmodifiers ctrl+t
 fi
 sleep 15
 DISPLAY=":${display}" import -window root "$shot"
