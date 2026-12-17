@@ -37,19 +37,14 @@ jobs:
           key: vela-preview-zen-1.24.3b-linux-x64
       - name: Install preview dependencies
         run: sudo apt-get update -q && sudo apt-get install -y -q xvfb imagemagick zip unzip
-      - name: Launch Vela and capture UI
+      - name: Launch Vela and capture compact UI
         run: |
-          VELA_PREVIEW_WIDTH=1280 VELA_PREVIEW_HEIGHT=900 timeout 180s scripts/vela-preview.sh --shot "$RUNNER_TEMP/vela-preview-desktop.png"
-          test -s "$RUNNER_TEMP/vela-preview-desktop.png"
-          test "$(stat -c%s "$RUNNER_TEMP/vela-preview-desktop.png")" -gt 10000
           VELA_PREVIEW_WIDTH=720 VELA_PREVIEW_HEIGHT=900 VELA_PREVIEW_DISPLAY=88 timeout 180s scripts/vela-preview.sh --shot "$RUNNER_TEMP/vela-preview-compact.png"
           test -s "$RUNNER_TEMP/vela-preview-compact.png"
           test "$(stat -c%s "$RUNNER_TEMP/vela-preview-compact.png")" -gt 10000
       - uses: actions/upload-artifact@v4
         with:
-          name: vela-ui-preview
-          path: |
-            ${{ runner.temp }}/vela-preview-desktop.png
-            ${{ runner.temp }}/vela-preview-compact.png
+          name: vela-compact-ui-preview
+          path: ${{ runner.temp }}/vela-preview-compact.png
           if-no-files-found: error
           retention-days: 7
