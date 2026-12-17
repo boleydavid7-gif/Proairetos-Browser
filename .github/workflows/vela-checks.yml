@@ -36,7 +36,7 @@ jobs:
             .vela-preview/omni-1.24.3b.ja
           key: vela-preview-zen-1.24.3b-linux-x64
       - name: Install preview dependencies
-        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb imagemagick xdotool zip unzip
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb imagemagick xdotool strace zip unzip
       - name: Launch Vela and capture compact UI
         run: |
           VELA_PREVIEW_WIDTH=720 VELA_PREVIEW_HEIGHT=900 VELA_PREVIEW_DISPLAY=88 timeout 180s scripts/vela-preview.sh --shot "$RUNNER_TEMP/vela-preview-compact.png"
