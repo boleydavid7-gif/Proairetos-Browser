@@ -1027,3 +1027,10 @@
     transition: background-color var(--vela-fast) ease, color var(--vela-fast) ease;
   }
 }
+
+/* Tab hover information card */
+#vela-tab-hover { --panel-padding: 0; pointer-events: none; }
+.vela-tab-hover-body { width: 280px; max-width: 80vw; padding: 12px 14px; gap: 5px; color: var(--vela-text); }
+.vela-tab-hover-title { font-size: 14px; font-weight: 600; margin: 0; }
+.vela-tab-hover-host { font-size: 12px; color: var(--vela-muted); margin: 0; }
+.vela-tab-hover-status { font-size: 12px; color: var(--vela-accent); margin: 0; }
