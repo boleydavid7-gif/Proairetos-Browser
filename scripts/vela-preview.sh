@@ -79,7 +79,7 @@ if command -v xdotool >/dev/null; then
   DISPLAY=":${display}" xdotool windowfocus --sync "$window"
   DISPLAY=":${display}" xdotool key --clearmodifiers ctrl+l
   DISPLAY=":${display}" xdotool type --clearmodifiers --delay 15 "about:newtab"
-  DISPLAY=":${display}" xdotool key Return
+  DISPLAY=":${display}" xdotool key --clearmodifiers --delay 100 Return
 fi
 sleep 15
 DISPLAY=":${display}" import -window root "$shot"
