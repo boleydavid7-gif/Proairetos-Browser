@@ -51,6 +51,7 @@ for archive in "$app/browser/omni.ja" "$app/omni.ja"; do
   (cd "$unpacked" && zip -q -r -0 -X "$archive" .)
 done
 rm -rf "$work/omni"
+python3 scripts/vela-overlay.py newtab "$app" "$work/vela-home.css"
 python3 scripts/vela-overlay.py icons "$app"
 mkdir -p "$app/browser/defaults/preferences" "$app/distribution"
 python3 scripts/vela-overlay.py prefs "$app/browser/defaults/preferences/vela-prefs.js" default
