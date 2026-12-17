@@ -87,6 +87,11 @@ for (const name of ['vela.theme.colors', 'vela.rail.hidden', 'vela.mods.findbar'
 }
 JSON.parse(velaPrefs.match(/- name: browser\.newtabpage\.pinned\n  value: '(.*)'/)[1]);
 
+// Dedicated appearance settings reuse the existing preference observers.
+assert.ok(browser.includes('id: "vela-appearance"') && browser.includes('openAppearance'), 'appearance panel is reachable');
+assert.ok(browser.includes('clearUserPref("vela.theme.colors")') && browser.includes('watchPref("vela.", syncAppearance)'), 'appearance reset and synchronization');
+assert.ok(chrome.includes('.vela-appearance-body') && chrome.includes('.vela-appearance-actions'), 'appearance styles are packaged');
+ 
 // Built-in mods and their notices.
 for (const [preference, attribute] of [['findbar', 'vela-mod-findbar'], ['urlbar', 'vela-mod-urlbar'], ['menus', 'vela-mod-menus']]) {
   assert.ok(browser.includes('vela.mods.' + preference), 'missing mod preference ' + preference);
