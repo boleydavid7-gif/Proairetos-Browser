@@ -976,6 +976,10 @@
 :root[vela] :is(#appMenu-popup, #downloadsPanel, #unified-extensions-panel, #customizationui-widget-panel, #vela-all-tabs, #vela-workspaces-popup) .subviewbutton:not([disabled="true"]):is(:hover, [open="true"]) {
   background-color: var(--vela-hover) !important;
 }
+:root[vela] :is(#appMenu-popup, #downloadsPanel, #unified-extensions-panel, #customizationui-widget-panel, #vela-all-tabs, #vela-workspaces-popup) .subviewbutton[disabled="true"] {
+  color: var(--vela-muted) !important;
+  opacity: .62;
+}
 :root[vela] :is(#appMenu-popup, #downloadsPanel, #unified-extensions-panel, #customizationui-widget-panel, #vela-all-tabs, #vela-workspaces-popup) .subviewbutton:focus-visible {
   outline: 2px solid var(--vela-accent);
   outline-offset: -2px;
