@@ -105,7 +105,7 @@ assert.ok(generatedPrefs.includes('user_pref("zen.welcome-screen.always-show", f
   && generatedPrefs.includes('user_pref("browser.startup.homepage", "about:newtab");')
   && generatedPrefs.includes('user_pref("browser.startup.page", 1);'),
   'the preview profile opens Vela new-tab directly instead of Zen welcome');
-assert.ok(preview.includes('xdotool windowfocus') && preview.includes('ctrl+t') && preview.includes('"about:newtab"'),
+assert.ok(preview.includes('xdotool windowfocus') && preview.includes('--new-window "about:newtab"'),
   'the preview navigates the visible Zen window directly to the Vela new-tab page');
 assert.ok(preview.includes('vela-overlay.py" newtab') && deb.includes('vela-overlay.py newtab')
   && preview.includes('activity-stream.css') && preview.includes('release.rglob("*.ja")'),
