@@ -35,7 +35,7 @@ assert.ok(browser.includes('gBrowser.selectedTab = tab') && browser.includes('re
   'the tab row selects and closes real tabs');
 assert.ok(browser.includes('moveTabTo'), 'dragging moves real tabs');
 assert.ok(browser.includes('id: "vela-tab-search"') && browser.includes('filterTabRows'), 'all-tabs panel searches open and recently closed tabs');
-assert.ok(browser.includes('getClosedTabData(window)') && browser.includes('undoCloseTab(window, index)'), 'recently closed tabs restore through Firefox SessionStore');
+assert.ok(browser.includes('getClosedTabData(window)') && browser.includes('undoCloseTab(window, matches[0].index)'), 'recently closed tabs restore through Firefox SessionStore using a fresh index');
 assert.ok(browser.includes('toggleMuteAudio(tab)') && browser.includes('soundplaying') && browser.includes('muted'), 'tab audio state can be muted and unmuted');
 assert.ok(browser.includes('gZenWorkspaces') && browser.includes('changeWorkspaceWithID'), 'workspace picker uses Zen native workspace manager');
 assert.ok(browser.includes('tabContextMenu'), 'right-click opens Firefox\'s own tab menu');
