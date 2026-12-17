@@ -123,6 +123,7 @@ for (const text of [installer, preview]) {
 }
 assert.ok(deb.includes('vela-overlay.py window') && deb.includes('vela-overlay.py brand') && deb.includes('DisableAppUpdate'),
   'the .deb puts Vela in like the preview, brands it and turns the release\'s updater off');
+assert.ok(deb.includes('version="${zen}-vela${revision}"'), 'package versions advance in the published -vela Debian version series');
 assert.ok(installer.includes('vela-home begin'), 'the new tab sheet is replaced, not added again, on a second run');
 assert.ok(installer.includes('vela-curated-mods.css'), 'curated mods are embedded with the base stylesheet');
 
