@@ -18,10 +18,11 @@ shot=""
 if [ "${1:-}" = "--shot" ]; then shot="${2:?--shot needs a file name}"; fi
 width="${VELA_PREVIEW_WIDTH:-1560}"
 height="${VELA_PREVIEW_HEIGHT:-900}"
-[[ "$width" =~ ^[0-9]{3,4}$ && "$height" =~ ^[0-9]{3,4}$ ]] || { echo "Preview dimensions must be 3- or 4-digit pixel values." >&2; exit 1; }
+display="${VELA_PREVIEW_DISPLAY:-87}"
+[[ "$width" =~ ^[0-9]{3,4}$ && "$height" =~ ^[0-9]{3,4}$ && "$display" =~ ^[0-9]{2,3}$ ]] || { echo "Preview dimensions or display number are invalid." >&2; exit 1; }
 screen_width=$((width + 40))
 screen_height=$((height + 40))
-for tool in curl unzip zip python3; do command -v "$tool" >/dev/null || { echo "Missing: $tool" >&2; exit 1; }; done
+for tool in curl unzip zip python3 setsid; do command -v "$tool" >/dev/null || { echo "Missing: $tool" >&2; exit 1; }; done
 
 mkdir -p "$work"
 if [ ! -x "$work/zen-$version/zen" ]; then
@@ -56,9 +57,11 @@ if [ -z "$shot" ]; then
   exec "$work/zen-$version/zen" --no-remote --profile "$profile" "about:home"
 fi
 command -v Xvfb >/dev/null && command -v import >/dev/null || { echo "--shot needs Xvfb and ImageMagick." >&2; exit 1; }
-Xvfb :87 -screen 0 "${screen_width}x${screen_height}x24" >/dev/null 2>&1 & xvfb=$!
-trap 'kill "$browser" "$xvfb" 2>/dev/null || true' EXIT
-DISPLAY=:87 "$work/zen-$version/zen" --no-remote --profile "$profile" --width "$width" --height "$height" "about:home" >/dev/null 2>&1 & browser=$!
+Xvfb ":${display}" -screen 0 "${screen_width}x${screen_height}x24" >/dev/null 2>&1 & xvfb=$!
+setsid "$work/zen-$version/zen" --no-remote --profile "$profile" --width "$width" --height "$height" "about:home" >/dev/null 2>&1 & browser=$!
+trap 'kill -- -"$browser" 2>/dev/null || kill "$browser" 2>/dev/null || true; kill "$xvfb" 2>/dev/null || true; wait "$browser" "$xvfb" 2>/dev/null || true' EXIT
+DISPLAY=":${display}" import -window root "$shot"
+
 sleep 15
 DISPLAY=:87 import -window root "$shot"
 echo "Saved $shot"
