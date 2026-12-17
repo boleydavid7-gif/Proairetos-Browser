@@ -32,6 +32,10 @@ assert.ok(!/tabbrowser-tabs[^\n]*\.(append|prepend|before|after|moveBefore)\(/.t
 assert.ok(browser.includes('gBrowser.selectedTab = tab') && browser.includes('removeTab(tab'),
   'the tab row selects and closes real tabs');
 assert.ok(browser.includes('moveTabTo'), 'dragging moves real tabs');
+assert.ok(browser.includes('id: "vela-tab-search"') && browser.includes('filterTabRows'), 'all-tabs panel searches open and recently closed tabs');
+assert.ok(browser.includes('getClosedTabData(window)') && browser.includes('undoCloseTab(window, index)'), 'recently closed tabs restore through Firefox SessionStore');
+assert.ok(browser.includes('toggleMuteAudio(tab)') && browser.includes('soundplaying') && browser.includes('muted'), 'tab audio state can be muted and unmuted');
+assert.ok(browser.includes('gZenWorkspaces') && browser.includes('changeWorkspaceWithID'), 'workspace picker uses Zen native workspace manager');
 assert.ok(browser.includes('tabContextMenu'), 'right-click opens Firefox\'s own tab menu');
 assert.ok(!browser.includes('zen.tabs.vertical.right-side'), 'Vela does not force Zen\'s sidebar to the right');
 assert.ok(!browser.includes('PathUtils.homeDir'), 'PathUtils.homeDir does not exist in this Firefox');
@@ -48,6 +52,7 @@ const icons = new Set(readdirSync(resolve(root, 'scripts/vela-icons')));
 const named = new Set([
   ...[...chrome.matchAll(/url\("vela-icons\/([^"]+)"\)/g)].map(m => m[1]),
   ...[...browser.matchAll(/chrome:\/\/browser\/content\/vela-icons\/([^"]+)"/g)].map(m => m[1]),
+  'workspaces.svg', 'speaker.svg', 'speaker-muted.svg',
 ]);
 for (const icon of named) assert.ok(icons.has(icon), `missing icon: scripts/vela-icons/${icon}`);
 assert.ok(chrome.includes('url("vela-logo.svg")') && existsSync(resolve(root, 'scripts/vela.svg')), 'logo');
@@ -91,6 +96,7 @@ JSON.parse(velaPrefs.match(/- name: browser\.newtabpage\.pinned\n  value: '(.*)'
 assert.ok(browser.includes('id: "vela-appearance"') && browser.includes('openAppearance'), 'appearance panel is reachable');
 assert.ok(browser.includes('clearUserPref("vela.theme.colors")') && browser.includes('watchPref("vela.", syncAppearance)'), 'appearance reset and synchronization');
 assert.ok(chrome.includes('.vela-appearance-body') && chrome.includes('.vela-appearance-actions'), 'appearance styles are packaged');
+assert.ok(chrome.includes('#vela-tab-search') && chrome.includes('.vela-tab-audio') && chrome.includes('#vela-workspaces-popup'), 'tab management and workspace picker styles are packaged');
  
 // Built-in mods and their notices.
 for (const [preference, attribute] of [['findbar', 'vela-mod-findbar'], ['urlbar', 'vela-mod-urlbar'], ['menus', 'vela-mod-menus']]) {
