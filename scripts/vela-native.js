@@ -324,7 +324,7 @@
     /* ---------- Rail ---------- */
     const rail = xul("vbox", { id: "vela-rail", role: "toolbar", "aria-label": "Vela", orient: "vertical" });
     const light = xul("box", { id: "vela-rail-light" });
-    const workspaceButton = button({ id: "vela-rail-workspaces", class: "vela-icon-button vela-rail-button", label: "Workspaces" }, () => {
+    const workspaceButton = button({ id: "vela-rail-workspaces", class: "vela-icon-button vela-rail-button", label: "Workspaces", "aria-haspopup": "menu", "aria-expanded": "false" }, () => {
       fillWorkspaces();
       workspacePopup.openPopup(workspaceButton, "after_end", 4, 0);
     });
@@ -367,7 +367,11 @@
       workspaceButton.hidden = !manager?.workspaceEnabled || manager.getWorkspaces().length < 2;
       if (!workspaceButton.hidden) fillWorkspaces();
     };
-    workspacePopup.addEventListener("popupshowing", fillWorkspaces);
+    workspacePopup.addEventListener("popupshowing", () => {
+      workspaceButton.setAttribute("aria-expanded", "true");
+      fillWorkspaces();
+    });
+    workspacePopup.addEventListener("popuphidden", () => workspaceButton.setAttribute("aria-expanded", "false"));
     window.addEventListener("ZenWorkspaceChanged", refreshWorkspaces);
     window.addEventListener("ZenWorkspacesUIUpdate", refreshWorkspaces);
     cleanups.push(() => {
