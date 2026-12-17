@@ -194,3 +194,8 @@ console.log('Vela checks passed. scripts/vela-preview.sh shows the result in a r
 assert.ok(browser.includes('id: "vela-tab-hover"') && browser.includes('dismissTabHover'), 'tab hover cards and cleanup');
 assert.ok(velaPrefs.includes('name: vela.tabs.hoverPreview'), 'hover preference is packaged');
 assert.ok(chrome.includes('.vela-tab-hover-body'), 'hover card styling');
+
+// Responsive start page: grid and tile sizing must remain coupled.
+assert.ok(home.includes('repeat(auto-fit, minmax('), 'shortcut grid adapts to available width');
+assert.ok(home.includes('max-width: var(--vela-tile-size)'), 'shortcut tiles follow track sizing');
+assert.ok(home.includes('max-height: 620px') && home.includes('forced-colors: active'), 'short-window and high-contrast support');
