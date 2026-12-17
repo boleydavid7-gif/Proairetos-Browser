@@ -60,8 +60,6 @@ command -v Xvfb >/dev/null && command -v import >/dev/null || { echo "--shot nee
 Xvfb ":${display}" -screen 0 "${screen_width}x${screen_height}x24" >/dev/null 2>&1 & xvfb=$!
 setsid "$work/zen-$version/zen" --no-remote --profile "$profile" --width "$width" --height "$height" "about:home" >/dev/null 2>&1 & browser=$!
 trap 'kill -- -"$browser" 2>/dev/null || kill "$browser" 2>/dev/null || true; kill "$xvfb" 2>/dev/null || true; wait "$browser" "$xvfb" 2>/dev/null || true' EXIT
-DISPLAY=":${display}" import -window root "$shot"
-
 sleep 15
-DISPLAY=:87 import -window root "$shot"
+DISPLAY=":${display}" import -window root "$shot"
 echo "Saved $shot"
