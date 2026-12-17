@@ -324,7 +324,9 @@ content-search-handoff-ui {
 }
 
 /* ---------- Responsive layout and accessibility ---------- */
-.top-sites-list-wrapper {
+ .top-sites-list-wrapper {
+  grid-column: 1 / -1 !important;
+  justify-self: center !important;
   width: min(calc(100vw - 140px), 980px) !important;
   max-width: 980px !important;
   margin-inline: auto !important;
