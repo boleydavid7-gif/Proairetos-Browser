@@ -80,6 +80,12 @@ assert.ok(existsSync(resolve(root, 'scripts/fonts/OFL-EB-Garamond.txt')), 'the f
 
 // The new tab page: its content rules allow images but no web fonts, so the serif is a drawing.
 assert.ok(!/@font-face/.test(home), 'the new tab page cannot load web fonts');
+assert.ok(home.includes('grid-template-columns: repeat(auto-fit') && home.includes('@media (max-width: 760px)') && home.includes('@media (max-width: 520px)'),
+  'the Vela start page adapts its shortcut grid and branding to compact windows');
+assert.ok(home.includes('@media (prefers-reduced-motion: reduce)'),
+  'start-page tile transitions respect reduced-motion preferences');
+assert.ok(preview.includes('VELA_PREVIEW_WIDTH') && preview.includes('VELA_PREVIEW_HEIGHT'),
+  'the real-browser preview supports compact viewport smoke tests');
 const built = resolve(tmpdir(), 'vela-home-check.css');
 execFileSync('python3', [resolve(root, 'scripts/build-vela-home.py'), built], { stdio: 'inherit' });
 assert.ok(!readFileSync(built, 'utf8').includes('@VELA_'), 'every placeholder in vela-home.css is filled');
