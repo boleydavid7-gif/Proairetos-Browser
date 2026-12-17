@@ -190,3 +190,7 @@ for (const [name, cssText] of [['browser', chrome], ['mods', mods], ['home', hom
   assert.equal(braces, 0, name + ' CSS brace balance');
 }
 console.log('Vela checks passed. scripts/vela-preview.sh shows the result in a real Zen release.');
+
+assert.ok(browser.includes('id: "vela-tab-hover"') && browser.includes('dismissTabHover'), 'tab hover cards and cleanup');
+assert.ok(velaPrefs.includes('name: vela.tabs.hoverPreview'), 'hover preference is packaged');
+assert.ok(chrome.includes('.vela-tab-hover-body'), 'hover card styling');
