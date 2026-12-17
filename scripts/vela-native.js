@@ -112,6 +112,53 @@
     const items = new Map();
     const strings = { home: "Vela", byline: "by Proairet", os: "OS" };
 
+    // A lightweight hover card: no network fetches, page activation or screenshot capture.
+    const hoverPanel = xul("panel", { id: "vela-tab-hover", type: "arrow", noautofocus: "true", "aria-hidden": "true" });
+    const hoverBody = xul("vbox", { class: "vela-tab-hover-body" });
+    const hoverTitle = xul("label", { class: "vela-tab-hover-title", crop: "end" });
+    const hoverHost = xul("label", { class: "vela-tab-hover-host", crop: "end" });
+    const hoverStatus = xul("label", { class: "vela-tab-hover-status", crop: "end" });
+    hoverBody.append(hoverTitle, hoverHost, hoverStatus);
+    hoverPanel.append(hoverBody);
+    (document.getElementById("mainPopupSet") || root).append(hoverPanel);
+    let hoverTimer = 0;
+    let hoveredItem = null;
+    function dismissTabHover() {
+      window.clearTimeout(hoverTimer);
+      hoveredItem = null;
+      if (hoverPanel.state === "open" || hoverPanel.state === "showing") hoverPanel.hidePopup();
+    }
+    function showTabHover(item, tab) {
+      dismissTabHover();
+      if (!Services.prefs.getBoolPref("vela.tabs.hoverPreview", true)) return;
+      hoveredItem = item;
+      hoverTimer = window.setTimeout(() => {
+        if (hoveredItem !== item || !item.isConnected || tab.closing || tab.hidden || dragState) return;
+        if (!item.matches(":hover") || !document.hasFocus()) return;
+        const uri = tab.linkedBrowser?.currentURI;
+        let host = "";
+        // Show only the origin host, never credentials, query strings or paths.
+        try { if (["http", "https"].includes(uri?.scheme)) host = uri.displayHost; } catch {}
+        hoverTitle.setAttribute("value", isHome(tab) ? "Vela" : tab.label || "New tab");
+        hoverHost.setAttribute("value", host || (isHome(tab) ? "Start page" : "Browser page"));
+        const state = [];
+        if (tab.pinned) state.push("Pinned");
+        if (tab.hasAttribute("muted")) state.push("Muted");
+        else if (tab.hasAttribute("soundplaying")) state.push("Playing audio");
+        if (tab.hasAttribute("busy")) state.push("Loading");
+        hoverStatus.setAttribute("value", state.join(" · "));
+        hoverStatus.hidden = !state.length;
+        hoverPanel.openPopup(item, "after_start", 0, 4);
+      }, 550);
+    }
+    watchPref("vela.tabs.hoverPreview", () => { dismissTabHover(); scheduleTabs(); });
+    window.addEventListener("blur", dismissTabHover);
+    cleanups.push(() => {
+      dismissTabHover();
+      window.removeEventListener("blur", dismissTabHover);
+      hoverPanel.remove();
+    });
+
     function makeItem(tab) {
       const item = xul("hbox", { class: "vela-tab", role: "tab" });
       const icon = xul("image", { class: "vela-tab-icon" });
@@ -139,6 +186,9 @@
       close.addEventListener("mousedown", event => event.stopPropagation());
       item.append(icon, glyph, title, audio, close, xul("box", { class: "vela-tab-corner" }));
       item.velaParts = { icon, glyph, label, audio, close };
+      item.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") showTabHover(item, tab); });
+      item.addEventListener("pointerleave", dismissTabHover);
+      item.addEventListener("pointerdown", dismissTabHover);
       item.addEventListener("mousedown", event => {
         if (event.button === 0 && !item.hasAttribute("vela-leaving")) window.gBrowser.selectedTab = tab;
       });
@@ -175,7 +225,8 @@
       const text = home ? strings.home : (tab.label || "New tab");
       if (label.getAttribute("value") !== text) label.setAttribute("value", text);
       item.setAttribute("aria-label", text);
-      item.setAttribute("tooltiptext", home ? "Vela" : (tab.label || "New tab"));
+      if (Services.prefs.getBoolPref("vela.tabs.hoverPreview", true)) item.removeAttribute("tooltiptext");
+      else item.setAttribute("tooltiptext", home ? "Vela" : (tab.label || "New tab"));
       close.setAttribute("aria-label", `Close tab: ${text}`);
       close.setAttribute("tooltiptext", `Close tab: ${text}`);
       const image = tab.getAttribute("image") || "";
@@ -193,6 +244,7 @@
     }
 
     function leave(item) {
+      if (hoveredItem === item) dismissTabHover();
       if (item.hasAttribute("vela-leaving")) return;
       item.setAttribute("vela-leaving", "true");
       item.removeAttribute("selected");
@@ -625,6 +677,7 @@
     appearanceBody.append(xul("label", { class: "vela-appearance-section", value: "Colors" }), colorGroup);
     const switches = [
       ["vela.rail.hidden", "Show sidebar", false, true],
+      ["vela.tabs.hoverPreview", "Tab hover previews", true, false],
       ["vela.mods.findbar", "Refined find bar", true, false],
       ["vela.mods.urlbar", "Refined address suggestions", true, false],
       ["vela.mods.menus", "Refined menus", true, false],
