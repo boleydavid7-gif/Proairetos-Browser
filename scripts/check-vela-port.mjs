@@ -24,6 +24,7 @@ const installer = read('scripts/apply-vela-native.sh');
 const preview = read('scripts/vela-preview.sh') + read('scripts/vela-overlay.py');
 const deb = read('scripts/package-vela-deb.sh');
 const velaPrefs = read('prefs/zen/vela.yaml');
+execFileSync('bash', ['-n', resolve(root, 'scripts/vela-preview.sh')]);
 
 // The window script parses, and keeps Firefox's tabs where Zen keeps them.
 new Script(browser, { filename: 'scripts/vela-native.js' });
