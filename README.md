@@ -93,6 +93,8 @@ and font, and adds the new tab stylesheet. It then brands the build (`apply-vela
 
 Open the Vela button menu and choose **Appearance** to change colors, sidebar visibility and the three built-in refinements. Changes apply immediately across browser windows; Reset appearance restores the defaults. Firefox’s normal Settings page retains startup and privacy settings.
 
+The **All tabs** button now includes live tab search (title and address), recently closed tabs with Firefox session restore, and per-tab mute controls when audio is active. The rail's Workspaces button switches Zen workspaces through Zen's native workspace manager.
+
 The underlying preferences are also available in `about:config`:
 
 | Preference | What it controls | Default |
