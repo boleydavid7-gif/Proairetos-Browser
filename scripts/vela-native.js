@@ -498,7 +498,9 @@
     function closedTabData() {
       try {
         const store = window.SessionStore || ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs").SessionStore;
-        return store.getClosedTabData(window).slice(0, 8);
+        const data = store.getClosedTabData(window);
+        const tabs = typeof data === "string" ? JSON.parse(data) : data;
+        return Array.isArray(tabs) ? tabs.slice(0, 8) : [];
       } catch (error) {
         console.warn("Vela: recently closed tabs are unavailable", error);
         return [];
