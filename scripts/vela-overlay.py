@@ -28,6 +28,7 @@ LAYOUT = {
     "browser.newtabpage.activity-stream.feeds.topsites",
     # Zen's online services: sharing and the mods store point at names that never resolve (see README).
     "zen.share.enabled", "zen.share.base-url", "zen.injections.match-urls",
+    "zen.welcome-screen.always-show", "browser.startup.homepage", "browser.startup.page",
 }
 
 
