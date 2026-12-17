@@ -31,10 +31,24 @@ jobs:
           test -x /opt/vela/zen
           unzip -p /opt/vela/browser/omni.ja localization/en-US/branding/brand.ftl | grep -q "brand-short-name = Vela"
           unzip -p /opt/vela/browser/omni.ja chrome/browser/content/browser/browser.xhtml | grep -q vela-native.js
+      - name: Browser launch check
+        run: |
+          sudo apt-get install -y -q xvfb
+          profile=$(mktemp -d)
+          trap 'rm -rf "$profile"' EXIT
+          timeout 60s xvfb-run -a vela --headless --no-remote --profile "$profile" --screenshot "$profile/smoke.png" about:blank
+          test -s "$profile/smoke.png"
+      - name: Sign release package
+        if: startsWith(github.ref, 'refs/tags/vela-') || inputs.release != ''
+        env:
+          PROAIRETOS_BUNDLE_SIGNING_KEY: ${{ secrets.PROAIRETOS_BUNDLE_SIGNING_KEY }}
+        run: node scripts/sign-vela.mjs "$(ls dist/*.deb)"
       - uses: actions/upload-artifact@v4
         with:
           name: vela-deb
-          path: dist/*.deb
+          path: |
+            dist/*.deb
+            dist/*.deb.sig
       - name: Release
         if: startsWith(github.ref, 'refs/tags/vela-') || inputs.release != ''
         env:
@@ -47,8 +61,8 @@ jobs:
           echo "$NAME" | grep -Eq '^vela-[A-Za-z0-9.+~-]+$' || { echo "Letters, digits and . + ~ - only." >&2; exit 1; }
           deb=$(ls dist/*.deb)
           if gh release view "$NAME" >/dev/null 2>&1; then
-            gh release upload "$NAME" "$deb" --clobber
+            gh release upload "$NAME" "$deb" "$deb.sig"
           else
-            gh release create "$NAME" "$deb" --target "$GITHUB_SHA" --title "Vela ${NAME#vela-}" \
+            gh release create "$NAME" "$deb" "$deb.sig" --target "$GITHUB_SHA" --title "Vela ${NAME#vela-}" \
               --notes "Vela for ProairetOS and Ubuntu (amd64). Install with: sudo apt install ./$(basename "$deb")"
           fi
