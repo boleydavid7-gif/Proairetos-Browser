@@ -74,23 +74,28 @@ def _inject_home_css(text: str, css: str) -> str:
 
 
 def newtab(release: Path, home: Path) -> None:
-    """Patch the packaged Activity Stream new-tab XPI as well as any loose new-tab stylesheet."""
+    """Patch the packaged Activity Stream stylesheet in the browser archives."""
     css = home.read_text()
     patched: list[str] = []
-
-    # Firefox/Zen ships the real about:newtab implementation as a built-in XPI. The copy inside omni.ja
-    # is not necessarily the one the page loads, so update the packaged extension that backs chrome://newtab.
     archives = sorted([*release.rglob("*.xpi"), *release.rglob("*.ja")])
+
+    # The new-tab extension may be stored as an XPI or inside either omni.ja archive.
     for archive in archives:
         if archive.suffix == ".xpi" and not any(token in archive.name.lower() for token in ("activity-stream", "newtab")):
             continue
         temporary = archive.with_name(archive.name + ".vela-tmp")
         try:
-            with zipfile.ZipFile(archive, "r") as source:
+            try:
+                source_context = zipfile.ZipFile(archive, "r")
+            except zipfile.BadZipFile:
+                print(f"Skipping non-ZIP browser archive: {archive.relative_to(release)}")
+                continue
+            with source_context as source:
                 css_names = [name for name in source.namelist() if name.endswith("activity-stream.css")]
                 if not css_names:
                     continue
                 with zipfile.ZipFile(temporary, "w") as output:
+                    output.comment = source.comment
                     for info in source.infolist():
                         data = source.read(info.filename)
                         if info.filename in css_names:
@@ -101,7 +106,7 @@ def newtab(release: Path, home: Path) -> None:
         finally:
             temporary.unlink(missing_ok=True)
 
-    # Some development or repacked builds ship the same file unpacked instead of in an XPI.
+    # Some development builds ship the stylesheet unpacked instead of in an archive.
     for sheet in sorted(release.rglob("activity-stream.css")):
         if not sheet.is_file():
             continue
@@ -110,10 +115,9 @@ def newtab(release: Path, home: Path) -> None:
             sheet.write_text(_inject_home_css(text, css))
             patched.append(str(sheet.relative_to(release)))
 
-    if patched:
-        print("Vela new-tab CSS patched: " + ", ".join(patched))
-    else:
+    if not patched:
         raise SystemExit("No packaged Activity Stream stylesheet found in the browser archives.")
+    print("Vela new-tab CSS patched: " + ", ".join(patched))
 
 
 def _branding_module():
