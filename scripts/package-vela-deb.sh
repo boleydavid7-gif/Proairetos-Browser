@@ -18,7 +18,7 @@ for tool in curl unzip zip python3 rsvg-convert dpkg-deb sha256sum; do
 done
 read -r zen sum < <(python3 -c 'import json;d=json.load(open("scripts/vela-release.json"));print(d["zen"],d["sha256"])')
 revision="${VELA_REVISION:-1}"
-version="${zen}+vela${revision}"
+version="${zen}-vela${revision}"
 work="$root/.vela-package"
 stage="$work/stage"
 rm -rf "$stage"; mkdir -p "$work" "$out"
