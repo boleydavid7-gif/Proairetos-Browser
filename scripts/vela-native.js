@@ -324,6 +324,57 @@
     /* ---------- Rail ---------- */
     const rail = xul("vbox", { id: "vela-rail", role: "toolbar", "aria-label": "Vela", orient: "vertical" });
     const light = xul("box", { id: "vela-rail-light" });
+    const workspaceButton = button({ id: "vela-rail-workspaces", class: "vela-icon-button vela-rail-button", label: "Workspaces" }, () => {
+      fillWorkspaces();
+      workspacePopup.openPopup(workspaceButton, "after_end", 4, 0);
+    });
+    const workspacePopup = xul("panel", { id: "vela-workspaces-popup", type: "arrow", role: "menu", "aria-label": "Workspaces" });
+    const workspaceList = xul("vbox", { id: "vela-workspaces-list" });
+    workspacePopup.append(workspaceList);
+    (document.getElementById("mainPopupSet") || root).append(workspacePopup);
+    cleanups.push(() => workspacePopup.remove());
+    function workspaceManager() {
+      try { return typeof gZenWorkspaces !== "undefined" ? gZenWorkspaces : window.gZenWorkspaces; }
+      catch { return window.gZenWorkspaces || null; }
+    }
+    function fillWorkspaces() {
+      workspaceList.replaceChildren();
+      const manager = workspaceManager();
+      const spaces = manager?.workspaceEnabled ? manager.getWorkspaces() : [];
+      const active = manager?.activeWorkspace;
+      workspaceButton.hidden = !spaces || spaces.length < 2;
+      const current = spaces.find(space => space.uuid === active);
+      workspaceButton.setAttribute("tooltiptext", current?.name ? `Workspace: ${current.name}` : "Workspaces");
+      workspaceButton.setAttribute("aria-label", current?.name ? `Current workspace: ${current.name}` : "Workspaces");
+      for (const space of spaces) {
+        const item = xul("toolbarbutton", { class: "subviewbutton subviewbutton-iconic vela-workspace-item", type: "radio", name: "vela-workspace", role: "menuitemradio", label: space.name || "Workspace" });
+        item.setAttribute("aria-checked", String(space.uuid === active));
+        if (space.uuid === active) item.setAttribute("checked", "true");
+        if (space.icon && TRUSTED_ICON.test(space.icon)) item.setAttribute("image", space.icon);
+        item.addEventListener("command", () => {
+          const manager = workspaceManager();
+          if (manager?.getWorkspaceFromId(space.uuid)) void manager.changeWorkspaceWithID(space.uuid);
+          workspacePopup.hidePopup();
+        });
+        workspaceList.append(item);
+      }
+      if (!spaces.length) {
+        workspaceList.append(xul("label", { class: "vela-workspaces-empty", value: "Workspaces unavailable" }));
+      }
+    }
+    const refreshWorkspaces = () => {
+      const manager = workspaceManager();
+      workspaceButton.hidden = !manager?.workspaceEnabled || manager.getWorkspaces().length < 2;
+      if (!workspaceButton.hidden) fillWorkspaces();
+    };
+    workspacePopup.addEventListener("popupshowing", fillWorkspaces);
+    window.addEventListener("ZenWorkspaceChanged", refreshWorkspaces);
+    window.addEventListener("ZenWorkspacesUIUpdate", refreshWorkspaces);
+    cleanups.push(() => {
+      window.removeEventListener("ZenWorkspaceChanged", refreshWorkspaces);
+      window.removeEventListener("ZenWorkspacesUIUpdate", refreshWorkspaces);
+    });
+    refreshWorkspaces();
     const openPlace = place => {
       const url = PLACES[place];
       if (place === "settings" && window.openPreferences) { window.openPreferences(); return; }
@@ -346,7 +397,7 @@
       extensions: button({ id: "vela-rail-extensions", class: "vela-icon-button vela-rail-button", label: "Extensions" }, () => openPlace("extensions")),
     };
     const settings = button({ id: "vela-rail-settings", class: "vela-icon-button vela-rail-button", label: "Settings" }, () => openPlace("settings"));
-    rail.append(light, ...Object.values(railButtons), xul("box", { id: "vela-rail-spacer" }), xul("box", { id: "vela-rail-separator" }), settings);
+    rail.append(light, workspaceButton, ...Object.values(railButtons), xul("box", { id: "vela-rail-spacer" }), xul("box", { id: "vela-rail-separator" }), settings);
     toolbox.append(rail);
     cleanups.push(() => rail.remove());
 
