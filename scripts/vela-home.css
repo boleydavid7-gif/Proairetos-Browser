@@ -34,7 +34,7 @@
   }
 }
 
-body.activity-stream {
+html, body, body.activity-stream {
   --newtab-background-color: var(--vela-page);
   --newtab-text-primary-color: var(--vela-ink);
   --newtab-wordmark-color: var(--vela-ink);
@@ -49,6 +49,9 @@ body.activity-stream {
 }
 
 /* The logo and the wordmark: "Vela" in the serif, "by ProairetOS" under it. */
+.logo-and-wordmark-wrapper {
+  width: max-content !important;
+}
 .logo-and-wordmark {
   width: max-content !important;
   gap: 18px;
