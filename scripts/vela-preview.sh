@@ -74,12 +74,10 @@ if command -v xdotool >/dev/null; then
   fi
   DISPLAY=":${display}" xdotool windowmove "$window" 0 0
   DISPLAY=":${display}" xdotool windowsize "$window" "$width" "$height"
-  # Zen may open its hosted welcome page before honoring the requested startup URL.
-  # Navigate the visible window directly so the screenshot always tests Vela's real new-tab page.
+  # Zen may open its hosted welcome page on first run. A fresh Ctrl+T opens the
+  # browser's real new-tab surface without URL-bar autocomplete or welcome redirects.
   DISPLAY=":${display}" xdotool windowfocus --sync "$window"
-  DISPLAY=":${display}" xdotool key --clearmodifiers ctrl+l
-  DISPLAY=":${display}" xdotool type --clearmodifiers --delay 15 "about:newtab"
-  DISPLAY=":${display}" xdotool key --clearmodifiers --delay 100 Return
+  DISPLAY=":${display}" xdotool key --clearmodifiers ctrl+t
 fi
 sleep 15
 DISPLAY=":${display}" import -window root "$shot"
