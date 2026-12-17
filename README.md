@@ -17,7 +17,8 @@
 - **Sidebar rail**: Home, Bookmarks, History, Downloads and Extensions, with Settings at the foot. A highlight
   slides to the current place. The chevron at the top left hides or shows the rail.
 - **New tab page**: the Vela logo and wordmark, a search field, and shortcut tiles (YouTube, GitHub, Microsoft,
-  Wikipedia, Reddit, Add). The page's parts come in one after another.
+  Wikipedia, Reddit, Add). The page's parts come in one after another; the shortcut grid reflows for compact windows
+  instead of forcing a single wide row, and its transitions respect reduced-motion preferences.
 - **Colors**: the Vela button's menu offers **Vela colors** (charcoal and gold in dark, cream and gold in light)
   or **Match system colors** (the system's light or dark scheme and accent color). In the ProairetOS session,
   Match system colors uses the session's Lamplight palette.
