@@ -90,6 +90,8 @@ assert.ok(home.includes('@media (prefers-reduced-motion: reduce)'),
   'start-page tile transitions respect reduced-motion preferences');
 assert.ok(preview.includes('VELA_PREVIEW_WIDTH') && preview.includes('VELA_PREVIEW_HEIGHT') && preview.includes('VELA_PREVIEW_DISPLAY'),
   'the real-browser preview supports isolated compact viewport smoke tests');
+assert.ok(preview.includes('DISPLAY=":${display}" setsid') && preview.includes('sleep 15'),
+  'the preview browser starts on its own X display before capture');
 const built = resolve(tmpdir(), 'vela-home-check.css');
 execFileSync('python3', [resolve(root, 'scripts/build-vela-home.py'), built], { stdio: 'inherit' });
 assert.ok(!readFileSync(built, 'utf8').includes('@VELA_'), 'every placeholder in vela-home.css is filled');
