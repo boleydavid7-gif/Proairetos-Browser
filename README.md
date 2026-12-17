@@ -95,6 +95,10 @@ Open the Vela button menu and choose **Appearance** to change colors, sidebar vi
 
 The **All tabs** button now includes live tab search (title and address), recently closed tabs with Firefox session restore, and per-tab mute controls when audio is active. The rail's Workspaces button switches Zen workspaces through Zen's native workspace manager.
 
+The tab strip balances tab widths across the available space, then scrolls horizontally rather than compressing tabs past a readable minimum. Pinned tabs remain compact; the active tab has a restrained accent edge; close and audio controls have clear interaction and accessible states. Navigation controls share hover, pressed and keyboard-focus feedback.
+
+Native browser popovers, subviews and context menus use the same Vela surface, border, spacing, selection and focus treatment. This keeps Firefox's existing browser actions intact while bringing their presentation into the Vela design system.
+
 The underlying preferences are also available in `about:config`:
 
 | Preference | What it controls | Default |
