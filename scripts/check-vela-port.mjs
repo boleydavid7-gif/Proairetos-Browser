@@ -53,6 +53,12 @@ assert.ok(chrome.includes('pointer-events: none;') && chrome.includes('.vela-tab
   'hidden tab close controls do not intercept clicks and remain keyboard reachable');
 assert.ok(chrome.includes('#nav-bar .toolbarbutton-1:focus-visible') && chrome.includes(':active:hover'),
   'navigation toolbar controls expose hover, pressed and keyboard-focus states');
+assert.ok(chrome.includes('panel[type="arrow"]') && chrome.includes('panelview'),
+  'browser popovers share Vela surface, border and color tokens');
+assert.ok(chrome.includes('menupopup > :is(menu, menuitem)') && chrome.includes('[_moz-menuactive="true"]'),
+  'native context menus share Vela spacing and hover treatment');
+assert.ok(chrome.includes('panel .subviewbutton[disabled]') && chrome.includes('menuseparator'),
+  'native panels style disabled actions and separators consistently');
 assert.ok(browser.includes('close.setAttribute("aria-label", `Close tab: ${text}`)') && browser.includes('item.setAttribute("aria-label", text)'),
   'tab and close controls have meaningful accessible names');
 assert.ok(browser.includes('TRUSTED_ICON'), 'only favicons Firefox resolved are shown in the window');
