@@ -91,7 +91,9 @@ and font, and adds the new tab stylesheet. It then brands the build (`apply-vela
 
 ## Settings
 
-Open `about:config`:
+Open the Vela button menu and choose **Appearance** to change colors, sidebar visibility and the three built-in refinements. Changes apply immediately across browser windows; Reset appearance restores the defaults. Firefox’s normal Settings page retains startup and privacy settings.
+
+The underlying preferences are also available in `about:config`:
 
 | Preference | What it controls | Default |
 | --- | --- | --- |
