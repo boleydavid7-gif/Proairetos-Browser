@@ -59,6 +59,8 @@ assert.ok(chrome.includes('menupopup > :is(menu, menuitem)') && chrome.includes(
   'native context menus share Vela spacing and hover treatment');
 assert.ok(chrome.includes('panel .subviewbutton[disabled]') && chrome.includes('menuseparator'),
   'native panels style disabled actions and separators consistently');
+assert.equal((chrome.match(/{/g) || []).length, (chrome.match(/}/g) || []).length,
+  'the Vela chrome stylesheet has balanced rule blocks');
 assert.ok(browser.includes('close.setAttribute("aria-label", `Close tab: ${text}`)') && browser.includes('item.setAttribute("aria-label", text)'),
   'tab and close controls have meaningful accessible names');
 assert.ok(browser.includes('TRUSTED_ICON'), 'only favicons Firefox resolved are shown in the window');
