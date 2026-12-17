@@ -231,8 +231,11 @@
     }
 
     function keyOnTab(event, tab) {
+      // Do not intercept keys meant for the mute or close controls.
+      if (event.target.closest?.("toolbarbutton")) return;
       const tabs = visibleTabs();
       const index = tabs.indexOf(tab);
+      if (index < 0 || !tabs.length) return;
       let target = -1;
       if (event.key === "ArrowRight") target = (index + 1) % tabs.length;
       else if (event.key === "ArrowLeft") target = (index + tabs.length - 1) % tabs.length;
@@ -479,10 +482,10 @@
     function filterTabRows() {
       const query = tabSearch.value.trim().toLocaleLowerCase();
       for (const row of allTabsList.querySelectorAll(".vela-all-tabs-row")) {
-        row.hidden = query && !row.getAttribute("data-search").includes(query);
+        row.hidden = Boolean(query) && !row.getAttribute("data-search").includes(query);
       }
       for (const row of closedTabsList.querySelectorAll(".vela-closed-tab-row")) {
-        row.hidden = query && !row.getAttribute("data-search").includes(query);
+        row.hidden = Boolean(query) && !row.getAttribute("data-search").includes(query);
       }
       const openMatch = [...allTabsList.querySelectorAll(".vela-all-tabs-row")].some(row => !row.hidden);
       const closedMatch = [...closedTabsList.querySelectorAll(".vela-closed-tab-row")].some(row => !row.hidden);
@@ -493,6 +496,7 @@
     tabSearch.addEventListener("keydown", event => {
       if (event.key === "Enter") {
         const first = allTabsList.querySelector(".vela-all-tabs-row:not([hidden]) .vela-all-tabs-open");
+        event.preventDefault();
         if (first) first.doCommand();
         else {
           const restore = closedTabsList.querySelector(".vela-closed-tab-row:not([hidden]) .vela-closed-tab-open");
@@ -500,7 +504,7 @@
         }
       }
       if (event.key === "Escape") {
-        if (tabSearch.value) { tabSearch.value = ""; filterTabRows(); }
+        if (tabSearch.value) { event.preventDefault(); event.stopPropagation(); tabSearch.value = ""; filterTabRows(); }
         else allTabs.hidePopup();
       }
     });
@@ -536,6 +540,9 @@
         close.addEventListener("command", () => {
           window.gBrowser.removeTab(tab, { animate: true });
           row.remove();
+          filterTabRows();
+          // SessionStore may publish the newly closed tab after the close event.
+          window.setTimeout(() => { if (allTabs.state === "open") fillAllTabs(); }, 100);
           if (!allTabsList.querySelector(".vela-all-tabs-row")) allTabs.hidePopup();
         });
         row.append(open, close);
@@ -550,8 +557,9 @@
       closedTabsList.hidden = closed.length === 0;
       if (closed.length) {
         closedTabsList.append(xul("label", { class: "vela-all-tabs-heading", value: "Recently closed" }));
-        closed.forEach((entry, index) => {
-          const last = entry.state?.entries?.at(-1);
+        closed.forEach(entry => {
+          const entries = entry.state?.entries;
+          const last = entries?.[(entry.state?.index || entries.length) - 1];
           const title = entry.title || last?.title || last?.url || "Closed tab";
           const row = xul("hbox", { class: "vela-closed-tab-row", align: "center" });
           row.setAttribute("data-search", `${title} ${last?.url || ""}`.toLocaleLowerCase());
@@ -559,7 +567,12 @@
           restore.addEventListener("command", () => {
             try {
               const store = window.SessionStore || ChromeUtils.importESModule("resource:///modules/sessionstore/SessionStore.sys.mjs").SessionStore;
-              store.undoCloseTab(window, index);
+              // The closed-tab list may change while this panel is open. Resolve the current index, never restore a stale index.
+              const fresh = closedTabData();
+              const matches = fresh.map((candidate, index) => ({ candidate, index })).filter(({ candidate }) =>
+                entry.closedId != null ? candidate.closedId === entry.closedId : JSON.stringify(candidate) === JSON.stringify(entry));
+              if (matches.length !== 1) { fillAllTabs(); return; }
+              store.undoCloseTab(window, matches[0].index);
               allTabs.hidePopup();
             } catch (error) { console.warn("Vela: could not restore closed tab", error); }
           });
