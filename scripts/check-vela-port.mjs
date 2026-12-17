@@ -59,8 +59,8 @@ assert.ok(chrome.includes('panel[type="arrow"]') && chrome.includes('panelview')
   'browser popovers share Vela surface, border and color tokens');
 assert.ok(chrome.includes('menupopup > :is(menu, menuitem)') && chrome.includes('[_moz-menuactive="true"]'),
   'native context menus share Vela spacing and hover treatment');
-assert.ok(chrome.includes('panel .subviewbutton[disabled]') && chrome.includes('menuseparator'),
-  'native panels style disabled actions and separators consistently');
+assert.ok(chrome.includes('.subviewbutton:focus-visible') && chrome.includes('menuseparator'),
+  'native panels expose keyboard focus and separators consistently');
 assert.equal((chrome.match(/{/g) || []).length, (chrome.match(/}/g) || []).length,
   'the Vela chrome stylesheet has balanced rule blocks');
 assert.ok(browser.includes('close.setAttribute("aria-label", `Close tab: ${text}`)') && browser.includes('item.setAttribute("aria-label", text)'),
@@ -83,11 +83,11 @@ assert.ok(existsSync(resolve(root, 'scripts/fonts/OFL-EB-Garamond.txt')), 'the f
 // The new tab page: its content rules allow images but no web fonts, so the serif is a drawing.
 assert.ok(!/@font-face/.test(home), 'the new tab page cannot load web fonts');
 assert.ok(home.includes('html, body, body.activity-stream') && home.includes('.logo-and-wordmark-wrapper')
-  && home.includes('grid-column: 1 / -1') && home.includes('justify-self: center') && home.includes('.top-sites-list-wrapper') && home.includes('grid-template-columns: repeat(6')
-  && home.includes('grid-template-columns: repeat(3') && home.includes('grid-template-columns: repeat(2')
-  && home.includes('max-width: 480px') && home.includes('max-width: 360px')
+  && home.includes('grid-column: 1 / -1') && home.includes('justify-self: center')
+  && home.includes('.top-sites-list-wrapper') && home.includes('repeat(auto-fit, minmax(')
+  && home.includes('--vela-tile-size: 132px') && home.includes('--vela-tile-icon: 48px')
   && home.includes('@media (max-width: 760px)') && home.includes('@media (max-width: 520px)'),
-  'the Vela start page sets readable six-, three- and two-column shortcut layouts');
+  'the Vela start page uses a responsive, coupled shortcut grid');
 assert.ok(home.includes('@media (prefers-reduced-motion: reduce)'),
   'start-page tile transitions respect reduced-motion preferences');
 assert.ok(preview.includes('VELA_PREVIEW_WIDTH') && preview.includes('VELA_PREVIEW_HEIGHT') && preview.includes('VELA_PREVIEW_DISPLAY'),
