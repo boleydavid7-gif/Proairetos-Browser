@@ -476,8 +476,8 @@
       }
       const openMatch = [...allTabsList.querySelectorAll(".vela-all-tabs-row")].some(row => !row.hidden);
       const closedMatch = [...closedTabsList.querySelectorAll(".vela-closed-tab-row")].some(row => !row.hidden);
-      allTabsList.toggleAttribute("data-empty", !openMatch);
-      closedTabsList.toggleAttribute("data-empty", !closedMatch);
+      allTabsList.toggleAttribute("data-empty", Boolean(query) && !openMatch);
+      closedTabsList.toggleAttribute("data-empty", Boolean(query) && !closedMatch);
     }
     tabSearch.addEventListener("input", filterTabRows);
     tabSearch.addEventListener("keydown", event => {
@@ -535,6 +535,7 @@
       allTabsList.append(xul("toolbarseparator"), add);
 
       const closed = closedTabData();
+      closedTabsList.hidden = closed.length === 0;
       if (closed.length) {
         closedTabsList.append(xul("label", { class: "vela-all-tabs-heading", value: "Recently closed" }));
         closed.forEach((entry, index) => {
