@@ -60,7 +60,7 @@ fi
 command -v Xvfb >/dev/null && command -v import >/dev/null || { echo "--shot needs Xvfb and ImageMagick." >&2; exit 1; }
 Xvfb ":${display}" -screen 0 "${screen_width}x${screen_height}x24" >/dev/null 2>&1 & xvfb=$!
 sleep 1
-DISPLAY=":${display}" setsid "$work/zen-$version/zen" --no-remote --profile "$profile" --width "$width" --height "$height" --new-window "about:newtab" >/dev/null 2>&1 & browser=$!
+DISPLAY=":${display}" setsid strace -f -e trace=openat -s 180 -o "$work/vela-open.log" "$work/zen-$version/zen" --no-remote --profile "$profile" --width "$width" --height "$height" --new-window "about:newtab" >/dev/null 2>&1 & browser=$!
 trap 'kill -- -"$browser" 2>/dev/null || kill "$browser" 2>/dev/null || true; kill "$xvfb" 2>/dev/null || true; wait "$browser" "$xvfb" 2>/dev/null || true' EXIT
 if command -v xdotool >/dev/null; then
   window=""
@@ -80,4 +80,5 @@ if command -v xdotool >/dev/null; then
 fi
 sleep 15
 DISPLAY=":${display}" import -window root "$shot"
+grep -E 'omni\\.ja|browser\\.xhtml|activity-stream\\.css' "$work/vela-open.log" | tail -n 40 || true
 echo "Saved $shot"
