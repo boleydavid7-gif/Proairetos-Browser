@@ -131,11 +131,14 @@
         event.stopPropagation();
         if (typeof window.gBrowser.toggleMuteAudio === "function") window.gBrowser.toggleMuteAudio(tab);
       });
-      const close = xul("toolbarbutton", { class: "vela-icon-button vela-tab-close", tooltiptext: "Close tab" });
-      close.addEventListener("command", () => window.gBrowser.removeTab(tab, { animate: true }));
+      const close = xul("toolbarbutton", { class: "vela-icon-button vela-tab-close", tooltiptext: "Close tab", "aria-label": "Close tab" });
+      close.addEventListener("command", event => {
+        event.stopPropagation();
+        window.gBrowser.removeTab(tab, { animate: true });
+      });
       close.addEventListener("mousedown", event => event.stopPropagation());
       item.append(icon, glyph, title, audio, close, xul("box", { class: "vela-tab-corner" }));
-      item.velaParts = { icon, glyph, label, audio };
+      item.velaParts = { icon, glyph, label, audio, close };
       item.addEventListener("mousedown", event => {
         if (event.button === 0 && !item.hasAttribute("vela-leaving")) window.gBrowser.selectedTab = tab;
       });
@@ -153,7 +156,7 @@
     }
 
     function updateItem(item, tab) {
-      const { icon, glyph, label, audio } = item.velaParts;
+      const { icon, glyph, label, audio, close } = item.velaParts;
       const selected = tab === window.gBrowser.selectedTab;
       const home = isHome(tab);
       item.toggleAttribute("selected", selected);
@@ -171,7 +174,10 @@
       item.toggleAttribute("vela-audible", playing || muted);
       const text = home ? strings.home : (tab.label || "New tab");
       if (label.getAttribute("value") !== text) label.setAttribute("value", text);
+      item.setAttribute("aria-label", text);
       item.setAttribute("tooltiptext", home ? "Vela" : (tab.label || "New tab"));
+      close.setAttribute("aria-label", `Close tab: ${text}`);
+      close.setAttribute("tooltiptext", `Close tab: ${text}`);
       const image = tab.getAttribute("image") || "";
       const own = !home && TRUSTED_ICON.test(image);
       if (own && icon.getAttribute("src") !== image) icon.setAttribute("src", image);
