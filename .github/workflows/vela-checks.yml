@@ -39,7 +39,7 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -y -q xvfb imagemagick zip unzip
       - name: Launch Vela and capture UI
         run: |
-          timeout 180s scripts/vela-preview.sh --shot "$RUNNER_TEMP/vela-preview-desktop.png"
+          VELA_PREVIEW_WIDTH=1280 VELA_PREVIEW_HEIGHT=900 timeout 180s scripts/vela-preview.sh --shot "$RUNNER_TEMP/vela-preview-desktop.png"
           test -s "$RUNNER_TEMP/vela-preview-desktop.png"
           test "$(stat -c%s "$RUNNER_TEMP/vela-preview-desktop.png")" -gt 10000
           VELA_PREVIEW_WIDTH=720 VELA_PREVIEW_HEIGHT=900 VELA_PREVIEW_DISPLAY=88 timeout 180s scripts/vela-preview.sh --shot "$RUNNER_TEMP/vela-preview-compact.png"
