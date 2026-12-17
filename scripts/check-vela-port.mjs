@@ -24,6 +24,7 @@ const installer = read('scripts/apply-vela-native.sh');
 const preview = read('scripts/vela-preview.sh') + read('scripts/vela-overlay.py');
 const deb = read('scripts/package-vela-deb.sh');
 const velaPrefs = read('prefs/zen/vela.yaml');
+const welcomePrefs = read('prefs/zen/welcome.yaml');
 execFileSync('bash', ['-n', resolve(root, 'scripts/vela-preview.sh')]);
 
 // The window script parses, and keeps Firefox's tabs where Zen keeps them.
@@ -81,7 +82,7 @@ assert.ok(existsSync(resolve(root, 'scripts/fonts/OFL-EB-Garamond.txt')), 'the f
 
 // The new tab page: its content rules allow images but no web fonts, so the serif is a drawing.
 assert.ok(!/@font-face/.test(home), 'the new tab page cannot load web fonts');
-assert.ok(home.includes('grid-column: 1 / -1') && home.includes('translateX(-50%)') && home.includes('.top-sites-list-wrapper') && home.includes('grid-template-columns: repeat(6')
+assert.ok(home.includes('grid-column: 1 / -1') && home.includes('justify-self: center') && home.includes('.top-sites-list-wrapper') && home.includes('grid-template-columns: repeat(6')
   && home.includes('grid-template-columns: repeat(3') && home.includes('grid-template-columns: repeat(2')
   && home.includes('max-width: 480px') && home.includes('max-width: 360px')
   && home.includes('@media (max-width: 760px)') && home.includes('@media (max-width: 520px)'),
@@ -91,7 +92,9 @@ assert.ok(home.includes('@media (prefers-reduced-motion: reduce)'),
 assert.ok(preview.includes('VELA_PREVIEW_WIDTH') && preview.includes('VELA_PREVIEW_HEIGHT') && preview.includes('VELA_PREVIEW_DISPLAY'),
   'the real-browser preview supports isolated compact viewport smoke tests');
 assert.ok(preview.includes('DISPLAY=":${display}" setsid') && preview.includes('"about:newtab"') && preview.includes('sleep 15'),
-  'the preview browser starts on its own X display before capture');
+  'the preview browser starts the real new-tab page in its own X session');
+assert.ok(welcomePrefs.includes('zen.welcome-screen.seen') && welcomePrefs.includes('value: true'),
+  'Vela skips Zen first-run welcome so the start page is visible');
 const built = resolve(tmpdir(), 'vela-home-check.css');
 execFileSync('python3', [resolve(root, 'scripts/build-vela-home.py'), built], { stdio: 'inherit' });
 assert.ok(!readFileSync(built, 'utf8').includes('@VELA_'), 'every placeholder in vela-home.css is filled');
