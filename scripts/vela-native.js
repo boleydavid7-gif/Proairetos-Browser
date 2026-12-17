@@ -441,7 +441,62 @@
     openProairetos.addEventListener("command", () => window.openTrustedLinkIn("https://proairetos.com/", "tab"));
     const openSettings = xul("menuitem", { label: "Settings" });
     openSettings.addEventListener("command", () => openPlace("settings"));
-    menu.append(colorsHeading, velaColors, systemColors, xul("menuseparator"), openProairetos, openSettings);
+    // A privileged browser-owned settings panel; never expose preference writes to web content.
+    const appearance = xul("panel", { id: "vela-appearance", type: "arrow", role: "dialog", "aria-label": "Vela appearance" });
+    const appearanceBody = xul("vbox", { class: "vela-appearance-body" });
+    const heading = xul("label", { class: "vela-appearance-heading", value: "Appearance" });
+    const description = xul("description", { class: "vela-appearance-description" });
+    description.textContent = "Choose how Vela looks and feels.";
+    appearanceBody.append(heading, description);
+    const colorGroup = xul("radiogroup", { orient: "vertical", "aria-label": "Browser colors" });
+    for (const [value, label] of [["vela", "Vela colors"], ["system", "Match system colors"]]) {
+      colorGroup.append(xul("radio", { value, label }));
+    }
+    colorGroup.addEventListener("command", () => {
+      if (["vela", "system"].includes(colorGroup.value)) Services.prefs.setStringPref("vela.theme.colors", colorGroup.value);
+    });
+    appearanceBody.append(xul("label", { class: "vela-appearance-section", value: "Colors" }), colorGroup);
+    const switches = [
+      ["vela.rail.hidden", "Show sidebar", false, true],
+      ["vela.mods.findbar", "Refined find bar", true, false],
+      ["vela.mods.urlbar", "Refined address suggestions", true, false],
+      ["vela.mods.menus", "Refined menus", true, false],
+    ].map(([pref, label, fallback, invert]) => {
+      const control = xul("checkbox", { label });
+      control.addEventListener("command", () => Services.prefs.setBoolPref(pref, invert ? !control.checked : control.checked));
+      return { pref, control, fallback, invert };
+    });
+    appearanceBody.append(xul("label", { class: "vela-appearance-section", value: "Interface" }), ...switches.map(item => item.control));
+    const syncAppearance = () => {
+      colorGroup.value = Services.prefs.getStringPref("vela.theme.colors", "vela") === "system" ? "system" : "vela";
+      for (const { pref, control, fallback, invert } of switches) {
+        const value = Services.prefs.getBoolPref(pref, fallback);
+        control.checked = invert ? !value : value;
+      }
+    };
+    const actions = xul("hbox", { class: "vela-appearance-actions", align: "center" });
+    const reset = xul("button", { label: "Reset appearance" });
+    reset.addEventListener("command", () => {
+      Services.prefs.clearUserPref("vela.theme.colors");
+      for (const { pref } of switches) Services.prefs.clearUserPref(pref);
+      syncAppearance();
+    });
+    const done = xul("button", { label: "Done" });
+    done.addEventListener("command", () => appearance.hidePopup());
+    actions.append(reset, xul("spacer", { flex: "1" }), done);
+    appearanceBody.append(actions);
+    appearance.append(appearanceBody);
+    (document.getElementById("mainPopupSet") || root).append(appearance);
+    cleanups.push(() => appearance.remove());
+    appearance.addEventListener("popupshowing", syncAppearance);
+    watchPref("vela.", syncAppearance);
+    const openAppearance = xul("menuitem", { label: "Appearance" });
+    openAppearance.addEventListener("command", () => {
+      window.setTimeout(() => {
+        if (!window.closed && appearance.isConnected) appearance.openPopup(velaButton, "after_end", 0, 4);
+      }, 0);
+    });
+    menu.append(colorsHeading, velaColors, systemColors, xul("menuseparator"), openAppearance, openProairetos, openSettings);
     velaButton.append(menu);
 
     function placeToolbarButtons() {
