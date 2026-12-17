@@ -106,6 +106,9 @@ assert.ok(generatedPrefs.includes('user_pref("zen.welcome-screen.always-show", f
   'the preview profile opens Vela new-tab directly instead of Zen welcome');
 assert.ok(preview.includes('xdotool windowfocus') && preview.includes('ctrl+t') && preview.includes('"about:newtab"'),
   'the preview navigates the visible Zen window directly to the Vela new-tab page');
+assert.ok(preview.includes('vela-overlay.py" newtab') && deb.includes('vela-overlay.py newtab')
+  && preview.includes('activity-stream.css'),
+  'both preview and DEB patch the Activity Stream stylesheet actually used by new tabs');
 const built = resolve(tmpdir(), 'vela-home-check.css');
 execFileSync('python3', [resolve(root, 'scripts/build-vela-home.py'), built], { stdio: 'inherit' });
 assert.ok(!readFileSync(built, 'utf8').includes('@VELA_'), 'every placeholder in vela-home.css is filled');
