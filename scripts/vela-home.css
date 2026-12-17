@@ -324,22 +324,26 @@ content-search-handoff-ui {
 }
 
 /* ---------- Responsive layout and accessibility ---------- */
+.top-sites-list-wrapper {
+  width: min(calc(100vw - 140px), 980px) !important;
+  max-width: 980px !important;
+  margin-inline: auto !important;
+}
 .top-sites-list {
-  display: flex !important;
-  flex-flow: row wrap !important;
-  width: min(calc(100% - 40px), 980px);
+  display: grid !important;
+  grid-template-columns: repeat(6, minmax(0, 132px)) !important;
+  width: 100% !important;
   max-width: 980px;
   margin-inline: auto !important;
   justify-content: center !important;
   align-items: stretch;
-  align-content: flex-start;
   gap: 20px !important;
 }
 .top-site-outer {
-  flex: 0 1 132px;
   width: 132px !important;
-  min-width: 112px;
+  min-width: 0;
   max-width: 132px;
+  justify-self: center;
 }
 .top-site-outer.add-button-tile:focus-within {
   outline: 2px solid var(--vela-gold);
@@ -376,15 +380,16 @@ content-search-handoff-ui {
   content-search-handoff-ui {
     height: 54px;
   }
+  .top-sites-list-wrapper {
+    width: min(calc(100vw - 140px), 480px) !important;
+    max-width: 480px !important;
+  }
   .top-sites-list {
-    width: calc(100% - 28px);
-    max-width: 480px;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     gap: 14px !important;
   }
   .top-site-outer {
-    flex: 0 1 112px;
     width: 112px !important;
-    min-width: 104px;
     max-width: 112px;
   }
   .top-site-outer .top-site-button {
@@ -412,16 +417,17 @@ content-search-handoff-ui {
   .logo-and-wordmark::after {
     font-size: 17px;
   }
+  .top-sites-list-wrapper {
+    width: min(calc(100vw - 96px), 360px) !important;
+    max-width: 360px !important;
+  }
   .top-sites-list {
-    width: calc(100% - 24px);
-    max-width: 360px;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     gap: 10px !important;
   }
   .top-site-outer {
-    flex: 0 1 104px;
     width: 104px !important;
-    min-width: 88px;
-    max-width: 112px;
+    max-width: 104px;
   }
   .top-site-outer .top-site-button {
     gap: 8px;
@@ -437,6 +443,15 @@ content-search-handoff-ui {
   }
   .top-site-outer .title { font-size: 13px !important; }
   content-search-handoff-ui { height: 50px; }
+}
+@media (max-width: 380px) {
+  .top-sites-list-wrapper {
+    width: min(calc(100vw - 72px), 240px) !important;
+    max-width: 240px !important;
+  }
+  .top-sites-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .top-site-outer .top-site-button,
