@@ -255,6 +255,7 @@
       window.setTimeout(done, 400);
     }
 
+    let lastSelectedItem = null;
     function renderTabs() {
       if (!tabsBox.isConnected) return;
       const tabs = visibleTabs();
@@ -271,7 +272,9 @@
         previous = item;
       }
       const selected = items.get(window.gBrowser.selectedTab);
-      if (selected && !dragState) selected.scrollIntoView({ block: "nearest", inline: "nearest" });
+      // Background loading and audio events must not yank the strip away from the user.
+      if (selected && selected !== lastSelectedItem && !dragState) selected.scrollIntoView({ block: "nearest", inline: "nearest" });
+      lastSelectedItem = selected;
       updateRail();
     }
 
@@ -332,10 +335,17 @@
     }
 
     // Drag a tab sideways to move it among the others.
+    tabsBox.addEventListener("wheel", event => {
+      if (event.ctrlKey || event.metaKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY) || tabsBox.scrollWidth <= tabsBox.clientWidth) return;
+      const scale = event.deltaMode === 1 ? 24 : event.deltaMode === 2 ? tabsBox.clientWidth : 1;
+      const before = tabsBox.scrollLeft;
+      tabsBox.scrollLeft += event.deltaY * scale;
+      if (tabsBox.scrollLeft !== before) event.preventDefault();
+    }, { passive: false });
     let dragState = null;
     function dragging(item, tab) {
       item.addEventListener("pointerdown", event => {
-        if (event.button !== 0 || event.target.closest(".vela-tab-close")) return;
+        if (event.button !== 0 || event.target.closest(".vela-tab-close, .vela-tab-audio")) return;
         dragState = { item, tab, startX: event.clientX, moved: false, pointer: event.pointerId };
       });
       item.addEventListener("pointermove", event => {
@@ -351,7 +361,7 @@
         dragState = null;
         item.style.transform = "";
         item.removeAttribute("vela-dragging");
-        if (!state.moved) return;
+        if (!state.moved || event.type !== "pointerup" || tab.closing || tab.hidden) return;
         const others = [...tabsBox.children].filter(other => other !== item && !other.hasAttribute("vela-leaving"));
         let index = others.findIndex(other => {
           const box = other.getBoundingClientRect();
@@ -360,6 +370,7 @@
         if (index < 0) index = others.length;
         const tabs = visibleTabs();
         const targetTab = tabs.filter(other => other !== tab)[index];
+        if (!tabs.length || !tabs.includes(tab)) return;
         const position = targetTab ? targetTab._tPos : tabs[tabs.length - 1]._tPos + 1;
         const to = position > tab._tPos ? position - 1 : position;
         if (to === tab._tPos) return;
@@ -369,6 +380,7 @@
       };
       item.addEventListener("pointerup", finish);
       item.addEventListener("pointercancel", finish);
+      item.addEventListener("lostpointercapture", finish);
     }
 
     const tabEvents = ["TabOpen", "TabClose", "TabSelect", "TabMove", "TabAttrModified", "TabHide", "TabShow", "TabPinned", "TabUnpinned"];
