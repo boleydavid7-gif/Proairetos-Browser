@@ -20,8 +20,8 @@ width="${VELA_PREVIEW_WIDTH:-1560}"
 height="${VELA_PREVIEW_HEIGHT:-900}"
 display="${VELA_PREVIEW_DISPLAY:-87}"
 [[ "$width" =~ ^[0-9]{3,4}$ && "$height" =~ ^[0-9]{3,4}$ && "$display" =~ ^[0-9]{2,3}$ ]] || { echo "Preview dimensions or display number are invalid." >&2; exit 1; }
-screen_width=$((width + 40))
-screen_height=$((height + 40))
+screen_width=$width
+screen_height=$height
 for tool in curl unzip zip python3 setsid; do command -v "$tool" >/dev/null || { echo "Missing: $tool" >&2; exit 1; }; done
 
 mkdir -p "$work"
@@ -59,8 +59,20 @@ fi
 command -v Xvfb >/dev/null && command -v import >/dev/null || { echo "--shot needs Xvfb and ImageMagick." >&2; exit 1; }
 Xvfb ":${display}" -screen 0 "${screen_width}x${screen_height}x24" >/dev/null 2>&1 & xvfb=$!
 sleep 1
-DISPLAY=":${display}" "$work/zen-$version/zen" --no-remote --profile "$profile" --width "$width" --height "$height" "about:home" >/dev/null 2>&1 & browser=$!
-trap 'kill "$browser" "$xvfb" 2>/dev/null || true; wait "$browser" "$xvfb" 2>/dev/null || true' EXIT
+DISPLAY=":${display}" setsid "$work/zen-$version/zen" --no-remote --profile "$profile" --width "$width" --height "$height" "about:newtab" >/dev/null 2>&1 & browser=$!
+trap 'kill -- -"$browser" 2>/dev/null || kill "$browser" 2>/dev/null || true; kill "$xvfb" 2>/dev/null || true; wait "$browser" "$xvfb" 2>/dev/null || true' EXIT
+if command -v xdotool >/dev/null; then
+  window=""
+  for _ in {1..20}; do
+    window=$(DISPLAY=":${display}" xdotool search --onlyvisible --class zen 2>/dev/null | head -n 1 || true)
+    [ -n "$window" ] && break
+    sleep 0.5
+  done
+  if [ -n "$window" ]; then
+    DISPLAY=":${display}" xdotool windowmove "$window" 0 0
+    DISPLAY=":${display}" xdotool windowsize "$window" "$width" "$height"
+  fi
+fi
 sleep 15
 DISPLAY=":${display}" import -window root "$shot"
 echo "Saved $shot"
