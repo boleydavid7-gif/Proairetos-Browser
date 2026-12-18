@@ -536,6 +536,19 @@
   border-color: var(--vela-accent) !important;
   box-shadow: 0 0 0 3px var(--vela-accent-soft), var(--vela-shadow) !important;
 }
+/* Opened, the field stays where it was and the results drop below it. The open bar is a popover in the window's top
+ * layer, and Zen places it 5px from the window's top (its own address bar is in the top row); Vela's tab row is
+ * above it, so vela-native.js measures where the field really is (--vela-urlbar-top). */
+:root[vela] #urlbar[breakout-extend] {
+  top: var(--vela-urlbar-top, 0px) !important;
+  margin-block-start: 0 !important;
+  --urlbar-height: 40px !important;
+}
+:root[vela] #urlbar[breakout-extend] > .urlbar-input-container {
+  height: 40px !important;
+  min-height: 40px !important;
+  padding-block: 0 !important;
+}
 /* Open with results, the pill becomes a rounded panel. */
 :root[vela] #urlbar[open] .urlbar-background {
   border-radius: 20px !important;

@@ -75,7 +75,9 @@ rm -rf "$app/updater" "$app/updater.ini" "$app/update-settings.ini" "$app/update
 mkdir -p "$stage/usr/bin" "$stage/usr/share/applications"
 cat > "$stage/usr/bin/vela" <<'SH'
 #!/bin/sh
-exec /opt/vela/vela "$@"
+# Vela's windows call themselves "vela" (the X11 class and the Wayland app id), so docks and the ProairetOS session
+# match them to vela.desktop and show Vela's icon. The profile folder keeps Zen's name (~/.config/zen).
+exec /opt/vela/vela --class vela "$@"
 SH
 chmod 755 "$stage/usr/bin/vela"
 cat > "$stage/usr/share/applications/vela.desktop" <<'DESKTOP'
@@ -89,7 +91,7 @@ Exec=vela %u
 Icon=vela
 Terminal=false
 StartupNotify=true
-StartupWMClass=zen
+StartupWMClass=vela
 Categories=Network;WebBrowser;
 MimeType=text/html;text/xml;application/xhtml+xml;application/pdf;x-scheme-handler/http;x-scheme-handler/https;
 Keywords=Internet;WWW;Browser;Web;

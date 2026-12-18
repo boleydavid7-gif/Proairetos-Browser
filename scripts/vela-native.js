@@ -457,7 +457,14 @@
       window.removeEventListener("ZenWorkspacesUIUpdate", refreshWorkspaces);
     });
     refreshWorkspaces();
+    // Moving to another place in the rail closes an open Bookmarks or History panel, so the light follows the click.
+    const closeSidebar = () => {
+      const controller = window.SidebarController;
+      if (controller?.isOpen) controller.hide?.();
+      window.setTimeout(updateRail, 0);
+    };
     const openPlace = place => {
+      closeSidebar();
       const url = PLACES[place];
       if (place === "settings" && window.openPreferences) { window.openPreferences(); return; }
       if (place === "extensions" && window.BrowserAddonUI?.openAddonsMgr) { window.BrowserAddonUI.openAddonsMgr(); return; }
@@ -470,8 +477,14 @@
     };
     const railButtons = {
       home: button({ id: "vela-rail-home", class: "vela-icon-button vela-rail-button", label: "Home" }, () => {
+        closeSidebar();
         const tab = window.gBrowser.selectedTab;
-        if (!isHome(tab)) window.openTrustedLinkIn("about:home", "current");
+        // Loaded straight into this tab: openTrustedLinkIn's "current" turns into a new tab for a pinned tab.
+        if (!isHome(tab)) {
+          window.gBrowser.selectedBrowser.fixupAndLoadURIString("about:home", {
+            triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
+          });
+        }
       }),
       bookmarks: button({ id: "vela-rail-bookmarks", class: "vela-icon-button vela-rail-button", label: "Bookmarks" }, () => sidebar("viewBookmarksSidebar")),
       history: button({ id: "vela-rail-history", class: "vela-icon-button vela-rail-button", label: "History" }, () => sidebar("viewHistorySidebar")),
@@ -752,6 +765,24 @@
     }
     cleanups.push(() => { grid.remove(); separator.remove(); velaButton.remove(); });
 
+    /* ---------- Address bar ---------- */
+    // The open address bar is a top-layer popover; keep it on the field's own line, below Vela's tab row.
+    const urlbar = document.getElementById("urlbar");
+    if (urlbar) {
+      const placeUrlbar = () => {
+        const container = urlbar.parentNode;
+        if (!container) return;
+        const top = container.getBoxQuads?.({ ignoreTransforms: true, flush: false })?.[0]?.p1.y
+          ?? container.getBoundingClientRect().top;
+        root.style.setProperty("--vela-urlbar-top", `${Math.round(top)}px`);
+      };
+      const urlbarWatch = new MutationObserver(placeUrlbar);
+      urlbarWatch.observe(urlbar, { attributes: true, attributeFilter: ["breakout-extend", "open", "focused"] });
+      window.addEventListener("resize", placeUrlbar);
+      placeUrlbar();
+      cleanups.push(() => { urlbarWatch.disconnect(); window.removeEventListener("resize", placeUrlbar); });
+    }
+
     /* ---------- Colors ---------- */
     const lamplightRoles = { page: "base", surface: "surface", raised: "raised", text: "text", accent: "accent" };
     const gtkNames = { page: "window_bg_color", surface: "view_bg_color", raised: "card_bg_color", text: "window_fg_color", accent: "accent_bg_color" };
@@ -762,15 +793,19 @@
     // for Vela's own pages only. The sheet service carries it to every content process; one sheet for all windows.
     const sheets = Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
     function pagePalette(values) {
+      // Registered sheets last only while the browser runs, so the remembered one is checked, never trusted: after a
+      // restart the palette is the same and the sheet must be registered again.
       const previous = Services.prefs.getStringPref("vela.theme.page-sheet", "");
       const next = values ? pageSheet(values) : "";
-      if (previous === next) return;
-      if (previous) {
+      if (previous && previous !== next) {
         const old = Services.io.newURI(previous);
         if (sheets.sheetRegistered(old, sheets.USER_SHEET)) sheets.unregisterSheet(old, sheets.USER_SHEET);
       }
-      if (next) sheets.loadAndRegisterSheet(Services.io.newURI(next), sheets.USER_SHEET);
-      Services.prefs.setStringPref("vela.theme.page-sheet", next);
+      if (next) {
+        const uri = Services.io.newURI(next);
+        if (!sheets.sheetRegistered(uri, sheets.USER_SHEET)) sheets.loadAndRegisterSheet(uri, sheets.USER_SHEET);
+      }
+      if (previous !== next) Services.prefs.setStringPref("vela.theme.page-sheet", next);
     }
     function pageSheet({ page, raised, text, accent }) {
       const light = luminance(page) > 0.45;

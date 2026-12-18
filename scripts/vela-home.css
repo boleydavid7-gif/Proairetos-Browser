@@ -33,15 +33,15 @@
 @media -moz-pref("vela.theme.colors", "system") {
   :root {
     --vela-page: color-mix(in srgb, Canvas 94%, CanvasText 6%);
-    --vela-glow-warm: color-mix(in srgb, AccentColor 20%, transparent);
+    --vela-glow-warm: color-mix(in srgb, var(--vela-gold) 14%, transparent);
     --vela-glow-cool: color-mix(in srgb, CanvasText 6%, transparent);
     --vela-card: color-mix(in srgb, CanvasText 6%, transparent);
     --vela-card-hover: color-mix(in srgb, CanvasText 11%, transparent);
     --vela-card-border: color-mix(in srgb, CanvasText 10%, transparent);
     --vela-ink: CanvasText;
     --vela-ink-muted: color-mix(in srgb, CanvasText 65%, Canvas);
-    --vela-gold: AccentColor;
-    --vela-gold-soft: color-mix(in srgb, AccentColor 20%, transparent);
+    /* The toolkit's accent can be near black on some themes; "OS" and the focus ring keep Vela's gold unless the
+     * ProairetOS palette is handed over (it sets --vela-gold). */
   }
 }
 
@@ -496,4 +496,152 @@ content-search-handoff-ui {
 .top-site-outer.add-button-tile:focus-within {
   outline: 2px solid var(--vela-gold);
   outline-offset: 2px;
+}
+
+/* ---------- New shortcut and Edit shortcut ---------- */
+/* Firefox's dialog in Vela's look: a rounded card in the page's colors over a dimmed page, the fields stacked at
+ * full width beside a preview card like the shortcut tiles, and Vela's buttons. */
+.modalOverlayOuter {
+  background: color-mix(in srgb, var(--vela-page) 55%, transparent) !important;
+  backdrop-filter: blur(6px);
+}
+.edit-topsites-wrapper .modal,
+.nova-enabled .edit-topsites .modal {
+  width: min(560px, calc(100vw - 48px)) !important;
+  border: 1px solid var(--vela-card-border) !important;
+  border-radius: 20px !important;
+  background: color-mix(in srgb, var(--vela-page) 70%, var(--vela-ink) 6%) !important;
+  box-shadow: var(--vela-lift), 0 24px 60px rgba(0, 0, 0, .28) !important;
+  color: var(--vela-ink) !important;
+  overflow: hidden;
+}
+.topsite-form .form-input-container,
+.nova-enabled .edit-topsites .topsite-form .form-input-container {
+  padding: 24px 24px 8px !important;
+  max-width: none !important;
+}
+.topsite-form .section-title,
+.topsite-form .form-input-container > .title,
+.topsite-form .title.section-title {
+  margin: 0 0 18px !important;
+  font-size: 18px !important;
+  font-weight: 600 !important;
+  color: var(--vela-ink) !important;
+}
+.topsite-form .fields-and-preview,
+.nova-enabled .edit-topsites .topsite-form .fields-and-preview {
+  display: flex !important;
+  align-items: flex-start !important;
+  gap: 20px !important;
+}
+.topsite-form .form-wrapper {
+  flex: 1 1 auto !important;
+  min-width: 0;
+  width: auto !important;
+}
+.topsite-form label,
+.nova-enabled .edit-topsites .topsite-form label {
+  display: block;
+  margin: 0 0 6px !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  color: var(--vela-ink-muted) !important;
+}
+.topsite-form .form-wrapper .field { margin-bottom: 14px !important; }
+.topsite-form .form-wrapper input[type=text],
+.nova-enabled .edit-topsites .topsite-form .form-wrapper input[type=text] {
+  box-sizing: border-box;
+  width: 100% !important;
+  height: 40px !important;
+  padding: 0 12px !important;
+  border: 1px solid var(--vela-card-border) !important;
+  border-radius: 10px !important;
+  background: var(--vela-page) !important;
+  color: var(--vela-ink) !important;
+  font-size: 15px !important;
+  outline: none !important;
+  box-shadow: none !important;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.topsite-form .form-wrapper input[type=text]::placeholder { color: var(--vela-ink-muted); opacity: .8; }
+.topsite-form .form-wrapper input[type=text]:focus,
+.topsite-form .form-wrapper input[type=text]:focus-visible,
+.nova-enabled .edit-topsites .topsite-form .form-wrapper input[type=text]:focus-visible {
+  border-color: var(--vela-gold) !important;
+  box-shadow: 0 0 0 3px var(--vela-gold-soft) !important;
+}
+/* The preview: the same card as the shortcut tiles, its icon or letter over the name. */
+.topsite-form .fields-and-preview .top-site-outer,
+.nova-enabled .edit-topsites .topsite-form .top-site-outer {
+  flex: none !important;
+  width: 132px !important;
+  max-width: 132px !important;
+  margin: 22px 0 0 !important;
+  animation: none !important;
+}
+.topsite-form .top-site-outer .top-site-button {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  box-sizing: border-box;
+  min-height: 112px !important;
+  padding: 20px 8px 14px !important;
+  border: 1px solid var(--vela-card-border) !important;
+  background: var(--vela-card) !important;
+}
+/* Until the site's icon is known, the preview shows an empty soft square where it goes, never a stray dot. */
+.topsite-form .top-site-outer .tile {
+  width: var(--vela-tile-icon, 48px) !important;
+  height: var(--vela-tile-icon, 48px) !important;
+  border-radius: 14px !important;
+  background-color: var(--vela-gold-soft) !important;
+  color: transparent;
+}
+.topsite-form .top-site-outer .tile .icon-wrapper:not(.letter-fallback)::before { content: none !important; }
+.topsite-form .top-site-outer .title,
+.nova-enabled .edit-topsites .topsite-form .top-site-outer .title { color: var(--vela-ink) !important; }
+/* Footer: "Use a custom image" as a quiet link at the start, Cancel and Add at the end. */
+.topsite-form .topsite-form-footer,
+.nova-enabled .edit-topsites .topsite-form .topsite-form-footer {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px;
+  padding: 14px 24px 20px !important;
+  border-top: 0 !important;
+  background: transparent !important;
+}
+.topsite-form .enable-custom-image-input,
+.nova-enabled .edit-topsites .topsite-form .enable-custom-image-input {
+  color: var(--vela-ink-muted) !important;
+  font-size: 13px !important;
+  text-decoration: none !important;
+}
+.topsite-form .enable-custom-image-input:hover { color: var(--vela-ink) !important; text-decoration: underline !important; }
+.topsite-form .topsite-form-footer .actions { margin-inline-start: auto !important; padding: 0 !important; border: 0 !important; }
+.topsite-form .topsite-form-footer .actions moz-button {
+  --button-border-radius: 999px;
+  --button-min-height: 38px;
+  --button-padding: 0 18px;
+  --button-background-color: var(--vela-card);
+  --button-background-color-hover: var(--vela-card-hover);
+  --button-background-color-active: var(--vela-card-hover);
+  --button-text-color: var(--vela-ink);
+  --button-border-color: var(--vela-card-border);
+  --button-background-color-primary: var(--vela-gold);
+  --button-background-color-primary-hover: color-mix(in oklab, var(--vela-gold) 88%, white);
+  --button-background-color-primary-active: color-mix(in oklab, var(--vela-gold) 85%, black);
+  --button-text-color-primary: color-mix(in oklab, var(--vela-gold) 18%, black);
+  --button-border-color-primary: transparent;
+  --button-font-weight: 600;
+}
+.topsite-form .topsite-form-footer .actions moz-button::part(button) {
+  min-height: 38px !important;
+  padding-inline: 18px !important;
+  border-radius: 999px !important;
+}
+@media (max-width: 520px) {
+  .topsite-form .fields-and-preview { flex-direction: column-reverse !important; align-items: stretch !important; }
+  .topsite-form .fields-and-preview .top-site-outer { margin: 0 auto !important; }
 }
