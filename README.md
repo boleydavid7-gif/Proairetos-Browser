@@ -15,7 +15,11 @@
 - **Toolbar**: the grid button lists every open tab, then back, forward and reload, a rounded address field with
   the bookmark star, the Vela button and the menu.
 - **Sidebar rail**: Home, Bookmarks, History, Downloads and Extensions, with Settings at the foot. A highlight
-  slides to the current place. The chevron at the top left hides or shows the rail.
+  slides to the current place. The chevron at the top left hides or shows the rail. **Apps** opens the searchable
+  Proairetos launcher, with Proairetos, Mneme and Theoria pinned initially. The pin buttons change the list for
+  this Vela profile. Opening an app brings its existing tab forward in the current workspace and container.
+- **Save page to Mneme** opens an editable note draft from the page context menu. The draft contains the title
+  and link, and is saved with Mneme's Save note button. This requires Mneme's matching draft support.
 - **New tab page**: the Vela logo and wordmark, a search field, and shortcut tiles (YouTube, GitHub, Microsoft,
   Wikipedia, Reddit, Add). The page's parts come in one after another; the shortcut grid reflows for compact windows
   instead of forcing a single wide row, and its transitions respect reduced-motion preferences.
@@ -34,6 +38,7 @@ The changes are browser-window code (`browser.xhtml`) and stylesheets, never scr
 | File | What it is |
 | --- | --- |
 | `scripts/vela-native.js` | The tab row, the rail, the grid and Vela buttons, the color choice |
+| `scripts/update-vela-apps.mjs` | Refresh the launcher catalog with Node 24 using a Proairetos checkout as the argument |
 | `scripts/vela-chrome.css` | The window's look: palette, tab row, toolbar, rail, panels, motion |
 | `scripts/vela-curated-mods.css` | The three refinements (each can be turned off, below) |
 | `scripts/vela-home.css` | The new tab page; `build-vela-home.py` puts the logo and wordmark inside it |
