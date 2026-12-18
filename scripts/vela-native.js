@@ -1057,6 +1057,79 @@
     watchPref("vela.theme.colors", applyColors);
     cleanups.push(() => window.clearInterval(paletteTimer));
 
+    /* ---------- Proairetos's own pages open in ProairetOS ----------
+     * Vela keeps its own browser storage, so proairetos.com in a tab knows neither the account nor the apps added
+     * (an add-on showed "Add" though it was added). In the ProairetOS session such a page is handed to the app instead:
+     * an add-on opens in its own window, Today, Settings and the other places on the desktop. Elsewhere, or with
+     * vela.proairetos.openInApp false, the page loads in Vela as before. The app keeps the page's # part (Save page to
+     * Mneme's draft). The same lists are in Proairetos's
+     * packages/desktop-app/siteLink.cjs, which checks the address again.
+     */
+    const PROAIRETOS_APP = "/opt/Proairetos/proairetos";
+    const PROAIRETOS_SITES = new Set(["proairetos.com", "www.proairetos.com"]);
+    const PROAIRETOS_PLACES = new Set([
+      "today", "reflect", "capture", "compass", "plan", "journal", "insights", "schedule", "review", "settings",
+      "calendar", "meditate", "connections", "browser", "files", "photos", "reader", "calculator", "clock", "media",
+      "workspace", "studio",
+    ]);
+    const proairetosApp = (() => {
+      if (!(Services.env.get("XDG_CURRENT_DESKTOP") || "").split(":").includes("Proairetos")) return null;
+      try {
+        const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+        file.initWithPath(PROAIRETOS_APP);
+        return file.exists() && file.isExecutable() ? file : null;
+      } catch {
+        return null;
+      }
+    })();
+    const forProairetos = spec => {
+      let url;
+      try { url = new URL(spec); } catch { return false; }
+      if (url.protocol !== "https:" || !PROAIRETOS_SITES.has(url.hostname) || url.port || url.username || url.password) return false;
+      if (spec.length > 8192 || url.search.length > 400) return false;
+      const parts = url.pathname.split("/").filter(Boolean);
+      if (!parts.length) return true;
+      const first = parts[0].toLowerCase();
+      return (first !== "proairetos" && APP_BY_ID.has(first)) || first === "praxis" || (parts.length === 1 && PROAIRETOS_PLACES.has(first));
+    };
+    if (proairetosApp) {
+      const { STATE_START, STATE_IS_DOCUMENT } = Ci.nsIWebProgressListener;
+      let lastHanded = { spec: "", at: 0 };
+      const handOver = (browser, request, spec) => {
+        try { request.cancel(Cr.NS_BINDING_ABORTED); } catch {}
+        try { browser.stop(); } catch {}
+        const now = Date.now();
+        if (spec !== lastHanded.spec || now - lastHanded.at > 2000) {
+          lastHanded = { spec, at: now };
+          try {
+            const process = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
+            process.init(proairetosApp);
+            process.runwAsync(["--proairetos-session", "--proairetos-open-url=" + spec], 2);
+          } catch (error) {
+            console.warn("Vela: could not open the page in ProairetOS", error);
+            return;
+          }
+        }
+        // A tab opened only for this page has nothing to show: take it away, as long as others are left.
+        window.setTimeout(() => {
+          const tab = window.gBrowser.getTabForBrowser(browser);
+          if (!tab || tab.closing || browser.canGoBack || window.gBrowser.tabs.length < 2) return;
+          if (["", "about:blank"].includes(urlOf(tab))) window.gBrowser.removeTab(tab);
+        }, 0);
+      };
+      const handing = {
+        onStateChange(browser, webProgress, request, flags) {
+          if (!(flags & STATE_START) || !(flags & STATE_IS_DOCUMENT) || !webProgress?.isTopLevel) return;
+          if (!Services.prefs.getBoolPref("vela.proairetos.openInApp", true)) return;
+          let spec;
+          try { spec = request.QueryInterface(Ci.nsIChannel).URI.spec; } catch { return; }
+          if (forProairetos(spec)) handOver(browser, request, spec);
+        },
+      };
+      window.gBrowser.addTabsProgressListener(handing);
+      cleanups.push(() => window.gBrowser.removeTabsProgressListener(handing));
+    }
+
     renderTabs();
     root.setAttribute("vela-ready", "true");
   }

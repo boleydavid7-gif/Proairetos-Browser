@@ -40,6 +40,10 @@ assert.ok(browser.includes('toggleMuteAudio(tab)') && browser.includes('soundpla
 assert.ok(browser.includes('gZenWorkspaces') && browser.includes('changeWorkspaceWithID'), 'workspace picker uses Zen native workspace manager');
 assert.ok(browser.includes('tabContextMenu'), 'right-click opens Firefox\'s own tab menu');
 assert.ok(!browser.includes('zen.tabs.vertical.right-side'), 'Vela does not force Zen\'s sidebar to the right');
+assert.ok(browser.includes('.includes("Proairetos")') && browser.includes('"/opt/Proairetos/proairetos"')
+  && browser.includes('"--proairetos-open-url=" + spec') && browser.includes('vela.proairetos.openInApp')
+  && velaPrefs.includes('name: vela.proairetos.openInApp'),
+  'proairetos.com pages go to ProairetOS only in its session, and the choice can be turned off');
 assert.ok(!browser.includes('PathUtils.homeDir'), 'PathUtils.homeDir does not exist in this Firefox');
 assert.ok(browser.includes('Services.dirsvc.get("Home"'), 'the ProairetOS palette is found through the home folder');
 assert.ok(browser.includes('vela.theme.colors') && chrome.includes('[vela-colors="system"]'),

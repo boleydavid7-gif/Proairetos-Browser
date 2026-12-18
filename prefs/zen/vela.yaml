@@ -13,6 +13,10 @@
 - name: vela.theme.colors
   value: "system"
 
+# In the ProairetOS session, proairetos.com's apps and places open in ProairetOS's own windows, where the account is.
+- name: vela.proairetos.openInApp
+  value: true
+
 - name: vela.rail.hidden
   value: false
 
