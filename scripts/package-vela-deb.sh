@@ -77,8 +77,22 @@ cat > "$stage/usr/bin/vela" <<'SH'
 #!/bin/sh
 # Vela's windows call themselves "vela" (the X11 class and the Wayland app id), so docks and the ProairetOS session
 # match them to vela.desktop and show Vela's icon. The profile folder keeps Zen's name (~/.config/zen).
+#
+# Every Vela package is the same Zen release with the same compiled build id, and Firefox keeps a profile's startup
+# cache (Vela's window script and styles with it) until that id changes, so an update went on running the old Vela.
+# The first start of a new package clears those caches. Never while Vela runs: it would write its old cache back as it
+# closes, so the stamp waits for a start with no Vela open.
+stamp="${XDG_CACHE_HOME:-$HOME/.cache}/zen/vela-package"
+package=@VELA_VERSION@
+if [ "$(cat "$stamp" 2>/dev/null)" != "$package" ] && ! pgrep -u "$(id -u)" -f '^/opt/vela/vela' >/dev/null 2>&1; then
+  for dir in "${XDG_CACHE_HOME:-$HOME/.cache}"/zen/*/startupCache "${XDG_CONFIG_HOME:-$HOME/.config}"/zen/*/startupCache; do
+    [ -d "$dir" ] && rm -rf -- "$dir"
+  done
+  mkdir -p "${stamp%/*}" && printf '%s\n' "$package" > "$stamp"
+fi
 exec /opt/vela/vela --name vela --class vela "$@"
 SH
+sed -i "s/@VELA_VERSION@/$version/" "$stage/usr/bin/vela"
 chmod 755 "$stage/usr/bin/vela"
 cat > "$stage/usr/share/applications/vela.desktop" <<'DESKTOP'
 [Desktop Entry]
