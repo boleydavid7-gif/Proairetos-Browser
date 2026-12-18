@@ -203,3 +203,6 @@ assert.ok(chrome.includes('.vela-tab-hover-body'), 'hover card styling');
 assert.ok(home.includes('repeat(auto-fit, minmax('), 'shortcut grid adapts to available width');
 assert.ok(home.includes('max-width: var(--vela-tile-size)'), 'shortcut tiles follow track sizing');
 assert.ok(home.includes('max-height: 620px') && home.includes('forced-colors: active'), 'short-window and high-contrast support');
+assert.ok(read('scripts/package-vela-deb.sh').includes('"DisableFirefoxAccounts": true')
+  && read('prefs/zen/vela.yaml').includes('identity.fxaccounts.enabled'), 'Vela has no Firefox account sign-in');
+

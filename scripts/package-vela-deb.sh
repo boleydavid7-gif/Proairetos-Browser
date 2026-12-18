@@ -59,6 +59,7 @@ cat > "$app/distribution/policies.json" <<'JSON'
 {
   "policies": {
     "DisableAppUpdate": true,
+    "DisableFirefoxAccounts": true,
     "DontCheckDefaultBrowser": true
   }
 }

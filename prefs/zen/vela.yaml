@@ -56,3 +56,8 @@
 
 - name: vela.tabs.hoverPreview
   value: true
+
+# No Firefox account in Vela: its account button, "Sign in" entries and Sync settings are off (the package's policy
+# DisableFirefoxAccounts does the same and cannot be undone by a profile). Sign-in through ProairetOS comes later.
+- name: identity.fxaccounts.enabled
+  value: false
