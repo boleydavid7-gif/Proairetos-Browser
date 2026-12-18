@@ -47,8 +47,11 @@ assert.ok(browser.includes('vela.theme.colors') && chrome.includes('[vela-colors
 assert.ok(chrome.includes('AccentColor') && chrome.includes('Canvas'), 'system colors use the system\'s own colors');
 assert.ok(home.includes('-moz-pref("vela.theme.colors", "system")'), 'the new tab page follows the color choice');
 assert.ok(chrome.includes('prefers-reduced-motion'), 'motion respects reduced motion');
-assert.ok(chrome.includes('#vela-tabs') && chrome.includes('flex: 1 1 0;') && chrome.includes('min-width: 124px;'),
-  'the tab strip shares available width and keeps readable tabs before scrolling');
+assert.ok(chrome.includes('#vela-tabs') && chrome.includes('flex: 0 1 auto;') && chrome.includes('min-width: 124px;')
+  && chrome.includes('#vela-tabstrip-space { flex: 1 1 12px;'),
+  'the tabs take their own width (new tab button after the last), shrink to readable tabs before scrolling');
+assert.ok(home.includes('@VELA_MARK_SAIL@') && home.includes('@VELA_BYLINE_OS@') && browser.includes('pagePalette('),
+  'the mark and byline are masks the page colors, and the window hands its palette to the new tab page');
 assert.ok(chrome.includes('box-shadow: inset 0 2px 0 color-mix(in srgb, var(--vela-accent) 68%, transparent)'),
   'the selected tab receives a restrained accent edge');
 assert.ok(chrome.includes('pointer-events: none;') && chrome.includes('.vela-tab-close:focus-visible'),

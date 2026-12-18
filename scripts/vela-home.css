@@ -16,6 +16,17 @@
   --vela-gold: light-dark(#b06d12, #f0a830);
   --vela-gold-soft: light-dark(rgba(214, 140, 30, .18), rgba(240, 168, 48, .2));
   --vela-lift: light-dark(0 10px 30px rgba(60, 40, 10, .12), 0 12px 32px rgba(0, 0, 0, .35));
+  /* The mark in Vela's own colors (vela.svg). */
+  --vela-mark-back-1: #b8743a;
+  --vela-mark-back-2: #5e2f14;
+  --vela-mark-sail-1: #ffd27a;
+  --vela-mark-sail-2: #f2a52e;
+  --vela-mark-sail-3: #d9801b;
+  --vela-mark-flame-1: #fff6d8;
+  --vela-mark-flame-2: #ffc34d;
+  --vela-mark-shadow: light-dark(rgba(90, 50, 10, .22), rgba(0, 0, 0, .34));
+  /* In the ProairetOS session the window hands the page its palette (vela-native.js, pageSheet), which also draws
+   * the mark from the accent; elsewhere the mark stays Vela's gold, as in the tab. */
   --vela-ease: cubic-bezier(.2, .8, .2, 1);
   --vela-spring: cubic-bezier(.34, 1.4, .5, 1);
 }
@@ -48,70 +59,97 @@ html, body, body.activity-stream {
   color: var(--vela-ink);
 }
 
-/* The logo and the wordmark: "Vela" in the serif, "by ProairetOS" under it. */
+/* The logo and the name, one lockup centered over the search field: the mark, then "Vela" in the serif over
+ * "by ProairetOS". The mark is three masks (its back stroke, its sail and its flame) filled from --vela-mark-*, so it
+ * is Vela's gold by default and the system accent with system colors. The byline is two masks over one box
+ * (make-vela-byline.py): "by Proairet" in the muted ink and "OS" in the accent, meeting exactly. */
 .logo-and-wordmark-wrapper {
-  width: max-content !important;
+  width: 100% !important;
+  display: flex !important;
+  justify-content: center !important;
 }
 .logo-and-wordmark {
+  --vela-mark: 116px;
+  --vela-name-h: 84px;
+  --vela-byline-h: 21px;
+  --vela-lockup-gap: 22px;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   width: max-content !important;
-  gap: 18px;
-  margin-block-end: 44px !important;
+  gap: var(--vela-lockup-gap);
+  margin: 0 auto 40px !important;
+  position: relative;
 }
 .logo-and-wordmark .logo {
-  width: 150px !important;
-  height: 150px !important;
-  background: url("@VELA_LOGO@") no-repeat center / contain !important;
-  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, .28));
+  position: relative;
+  flex: none;
+  width: var(--vela-mark) !important;
+  height: var(--vela-mark) !important;
+  background: linear-gradient(135deg, var(--vela-mark-back-1), var(--vela-mark-back-2)) !important;
+  mask: url("@VELA_MARK_BACK@") center / contain no-repeat;
+  filter: drop-shadow(0 8px 18px var(--vela-mark-shadow));
+}
+/* The sail and the flame sit on the logo box; a mask on .logo would cut them, so they draw on the wrapper. */
+.logo-and-wordmark::before,
+.logo-and-wordmark .wordmark::before,
+.logo-and-wordmark .wordmark::after,
+.logo-and-wordmark::after {
+  content: "";
+  display: block;
+  flex: none;
+}
+.logo-and-wordmark::before {
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  width: var(--vela-mark);
+  height: var(--vela-mark);
+  margin-top: calc(var(--vela-mark) / -2);
+  background:
+    radial-gradient(circle at 54% 52%, var(--vela-mark-flame-1) 0 7%, var(--vela-mark-flame-2) 14%, transparent 22%),
+    linear-gradient(160deg, var(--vela-mark-sail-1), var(--vela-mark-sail-2) 55%, var(--vela-mark-sail-3));
+  mask: url("@VELA_MARK_SAIL@") center / contain no-repeat, url("@VELA_MARK_FLAME@") center / contain no-repeat;
+  mask-composite: add;
+  pointer-events: none;
 }
 .logo-and-wordmark .wordmark {
-  display: inline-flex !important;
+  display: flex !important;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
+  gap: 8px;
   width: auto !important;
   height: auto !important;
   margin: 0 !important;
   background: none !important;
-  color: var(--vela-ink);
-  line-height: 1;
+  font-size: 0 !important;
+  line-height: 0;
 }
 .logo-and-wordmark .wordmark::before {
-  content: "";
-  display: block;
-  width: 226px;
-  height: 100px;
+  width: calc(var(--vela-name-h) * 1664 / 736);
+  height: var(--vela-name-h);
   background: var(--vela-ink);
   mask: url("@VELA_WORDMARK@") left center / contain no-repeat;
 }
 .logo-and-wordmark .wordmark::after {
-  content: "by Proairet";
-  align-self: flex-end;
-  margin-top: 4px;
-  margin-inline-end: var(--vela-os-width);
-  font-size: 34px;
-  line-height: 1.2;
-  font-weight: 500;
-  color: var(--vela-ink-muted);
+  width: calc(var(--vela-byline-h) * 12692 / 1927);
+  height: var(--vela-byline-h);
+  margin-inline-start: 3px;
+  background: var(--vela-ink-muted);
+  mask: url("@VELA_BYLINE_BY@") left center / contain no-repeat;
 }
-/* "OS" in gold, at the byline's end: the wordmark column is as tall as the logo and centered, so its last line
-   sits a fixed distance from the bottom. */
-.logo-and-wordmark {
-  position: relative;
-  --vela-os-width: 1.42em;
-}
-.logo-and-wordmark .wordmark {
-  height: 150px !important;
-  font-size: 34px;
-}
+/* "OS": the same box as the byline, right over it. The wordmark column is centered in the lockup, so the byline's
+ * box sits a fixed distance below the lockup's middle. */
 .logo-and-wordmark::after {
-  content: "OS";
   position: absolute;
-  right: 0;
-  bottom: 3px;
-  font-size: 34px;
-  line-height: 1.2;
-  font-weight: 500;
-  color: var(--vela-gold);
+  inset-inline-start: calc(var(--vela-mark) + var(--vela-lockup-gap) + 3px);
+  top: calc(50% + (var(--vela-name-h) + 8px + var(--vela-byline-h)) / 2 - var(--vela-byline-h));
+  width: calc(var(--vela-byline-h) * 12692 / 1927);
+  height: var(--vela-byline-h);
+  background: var(--vela-gold);
+  mask: url("@VELA_BYLINE_OS@") left center / contain no-repeat;
+  pointer-events: none;
 }
 
 /* The search field: one wide pill. */
@@ -307,7 +345,8 @@ content-search-handoff-ui {
 
 /* The page comes in: the logo settles, the field rises, then the tiles one after another. */
 @media (prefers-reduced-motion: no-preference) {
-  .logo-and-wordmark .logo { animation: vela-logo-in 700ms var(--vela-spring) both; }
+  .logo-and-wordmark .logo, .logo-and-wordmark::before { animation: vela-logo-in 700ms var(--vela-spring) both; }
+  .logo-and-wordmark::after { animation: vela-rise 600ms var(--vela-ease) 80ms both; }
   .logo-and-wordmark .wordmark { animation: vela-rise 600ms var(--vela-ease) 80ms both; }
   .search-inner-wrapper { animation: vela-rise 600ms var(--vela-ease) 160ms both; }
   .top-site-outer { animation: vela-rise 520ms var(--vela-ease) both; }
@@ -332,8 +371,10 @@ content-search-handoff-ui {
 .top-sites-list-wrapper {
   grid-column: 1 / -1 !important;
   justify-self: center !important;
-  width: min(100%, 892px) !important;
-  max-width: calc(100vw - 48px) !important;
+  /* From the window, not the parent: Firefox's own wrapper shrinks to its content, so a percentage here became one
+   * tile wide and the shortcuts stacked in a column. */
+  width: min(892px, calc(100vw - 48px)) !important;
+  max-width: none !important;
   margin-inline: auto !important;
 }
 .top-sites-list {
@@ -388,22 +429,14 @@ content-search-handoff-ui {
   outline-offset: 2px;
 }
 @media (max-width: 760px), (max-height: 620px) {
-  .logo-and-wordmark { gap: 12px; margin-block-end: 28px !important; }
-  .logo-and-wordmark .logo { width: 112px !important; height: 112px !important; }
-  .logo-and-wordmark .wordmark { height: 112px !important; font-size: 24px; }
-  .logo-and-wordmark .wordmark::before { width: 170px; height: 75px; }
-  .logo-and-wordmark .wordmark::after, .logo-and-wordmark::after { font-size: 24px; }
+  .logo-and-wordmark { --vela-mark: 92px; --vela-name-h: 66px; --vela-byline-h: 17px; --vela-lockup-gap: 16px; margin-block-end: 28px !important; }
   content-search-handoff-ui { height: 54px; }
   .top-sites-list { --vela-tile-size: 112px; --vela-tile-gap: 12px; --vela-tile-icon: 44px; }
   .top-site-outer .top-site-button { padding: 16px 6px 12px !important; }
   .top-site-outer.add-button-tile { padding-top: 16px !important; }
 }
 @media (max-width: 520px), (max-height: 430px) {
-  .logo-and-wordmark { gap: 10px; margin-block-end: 20px !important; }
-  .logo-and-wordmark .logo { width: 80px !important; height: 80px !important; }
-  .logo-and-wordmark .wordmark { height: 80px !important; font-size: 17px; }
-  .logo-and-wordmark .wordmark::before { width: 120px; height: 54px; }
-  .logo-and-wordmark .wordmark::after, .logo-and-wordmark::after { font-size: 17px; }
+  .logo-and-wordmark { --vela-mark: 72px; --vela-name-h: 50px; --vela-byline-h: 13px; --vela-lockup-gap: 12px; margin-block-end: 20px !important; }
   .top-sites-list-wrapper { max-width: calc(100vw - 24px) !important; }
   .top-sites-list { --vela-tile-size: 104px; --vela-tile-gap: 10px; --vela-tile-icon: 40px; }
   .top-site-outer .top-site-button { gap: 8px; padding: 14px 6px 10px !important; }
@@ -424,4 +457,43 @@ content-search-handoff-ui {
 @media (forced-colors: active) {
   .top-site-outer .top-site-button,
   .top-site-outer.add-button-tile { border: 1px solid ButtonText !important; box-shadow: none; }
+}
+
+/* A site with no icon of its own shows its first letter: in the page's ink on a soft accent disc, not Firefox's
+ * faint gray. */
+.top-site-outer .tile .icon-wrapper.letter-fallback::before {
+  color: var(--vela-ink) !important;
+  font-size: 22px !important;
+  font-weight: 600 !important;
+}
+.top-site-outer .tile .icon-wrapper.letter-fallback {
+  border-radius: 14px !important;
+  background: var(--vela-gold-soft) !important;
+}
+/* The card draws its own plus, first in its column like the other cards' icons, so it lines up with them however
+ * Firefox's button lays itself out; the button covers the whole card, unseen, and still adds the shortcut. */
+.top-site-outer.add-button-tile::before {
+  content: "";
+  display: block;
+  flex: none;
+  width: var(--vela-tile-icon, 48px);
+  height: var(--vela-tile-icon, 48px);
+  background: var(--vela-ink);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / 30px no-repeat;
+  pointer-events: none;
+}
+.top-site-outer.add-button-tile moz-button.add-button {
+  position: absolute !important;
+  inset: 0 !important;
+  width: auto !important;
+  height: auto !important;
+  opacity: 0;
+}
+.top-site-outer.add-button-tile moz-button.add-button::part(button) {
+  width: 100% !important;
+  height: 100% !important;
+}
+.top-site-outer.add-button-tile:focus-within {
+  outline: 2px solid var(--vela-gold);
+  outline-offset: 2px;
 }

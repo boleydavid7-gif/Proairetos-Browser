@@ -8,10 +8,10 @@
 #   zen-urlbar.yaml: zen.urlbar.behavior normal; welcome.yaml: zen.welcome-screen.seen true
 #   ../firefox/newtab.yaml: browser.newtabpage.activity-stream.feeds.topsites true
 
-# "vela" (the Vela palette, light and dark) or "system" (the system's scheme and accent; in the ProairetOS session,
-# its Lamplight palette). Chosen from the Vela button's menu.
+# "system" (the system's scheme and accent; in the ProairetOS session, its Lamplight palette, the mark included) or
+# "vela" (the Vela palette, light and dark, with the gold mark). Chosen from the Vela button's menu.
 - name: vela.theme.colors
-  value: "vela"
+  value: "system"
 
 - name: vela.rail.hidden
   value: false

@@ -29,7 +29,7 @@ if tag not in s or style not in s:
     s = s[:anchors[0].end()] + insert + s[anchors[0].end():]
 
 # Files under chrome://browser/content/: (packaged name, source in scripts/, or None for the joined stylesheet).
-assets = [("vela-native.js", "vela-native.js"), ("vela-logo.svg", "vela.svg"), ("vela-styles.css", None),
+assets = [("vela-native.js", "vela-native.js"), ("vela-logo.svg", "vela.svg"), ("vela-logo-tint.svg", "vela-logo-tint.svg"), ("vela-styles.css", None),
           ("fonts/eb-garamond-500.woff2", "fonts/eb-garamond-500.woff2")]
 assets += [("vela-icons/" + icon.name, "vela-icons/" + icon.name) for icon in sorted(Path("scripts/vela-icons").glob("*.svg"))]
 

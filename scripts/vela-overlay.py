@@ -45,6 +45,7 @@ def window(omni: Path, home: Path) -> None:
     (content / "fonts").mkdir(exist_ok=True)
     shutil.copyfile(ROOT / "scripts/fonts/eb-garamond-500.woff2", content / "fonts/eb-garamond-500.woff2")
     shutil.copyfile(ROOT / "scripts/vela.svg", content / "vela-logo.svg")
+    shutil.copyfile(ROOT / "scripts/vela-logo-tint.svg", content / "vela-logo-tint.svg")
     shutil.copyfile(ROOT / "scripts/vela-native.js", content / "vela-native.js")
     (content / "vela-styles.css").write_bytes(
         (ROOT / "scripts/vela-chrome.css").read_bytes() + b"\n" + (ROOT / "scripts/vela-curated-mods.css").read_bytes())

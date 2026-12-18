@@ -390,6 +390,11 @@
     const progress = { onLocationChange: () => scheduleTabs(), onStateChange: () => scheduleTabs() };
     window.gBrowser.addTabsProgressListener(progress);
     cleanups.push(() => window.gBrowser.removeTabsProgressListener(progress));
+    // A tab counts as home only once it stops loading, and Firefox takes "busy" off after the last progress event
+    // and fires no tab event for it: without this, Home stayed dark after going back to the start page.
+    const busyWatch = new MutationObserver(scheduleTabs);
+    busyWatch.observe(container, { subtree: true, attributes: true, attributeFilter: ["busy"] });
+    cleanups.push(() => busyWatch.disconnect());
     // Zen's spaces show and hide tabs as one moves between them.
     window.addEventListener("ZenWorkspaceChanged", scheduleTabs);
     window.addEventListener("ZenWorkspacesUIUpdate", scheduleTabs);
@@ -700,7 +705,7 @@
     });
     appearanceBody.append(xul("label", { class: "vela-appearance-section", value: "Interface" }), ...switches.map(item => item.control));
     const syncAppearance = () => {
-      colorGroup.value = Services.prefs.getStringPref("vela.theme.colors", "vela") === "system" ? "system" : "vela";
+      colorGroup.value = Services.prefs.getStringPref("vela.theme.colors", "system") === "vela" ? "vela" : "system";
       for (const { pref, control, fallback, invert } of switches) {
         const value = Services.prefs.getBoolPref(pref, fallback);
         control.checked = invert ? !value : value;
@@ -753,9 +758,56 @@
     let paletteTimer = 0;
     let reading = false;
 
+    // The new tab page runs in its own process and cannot read gtk.css, so the palette reaches it as a user sheet
+    // for Vela's own pages only. The sheet service carries it to every content process; one sheet for all windows.
+    const sheets = Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
+    function pagePalette(values) {
+      const previous = Services.prefs.getStringPref("vela.theme.page-sheet", "");
+      const next = values ? pageSheet(values) : "";
+      if (previous === next) return;
+      if (previous) {
+        const old = Services.io.newURI(previous);
+        if (sheets.sheetRegistered(old, sheets.USER_SHEET)) sheets.unregisterSheet(old, sheets.USER_SHEET);
+      }
+      if (next) sheets.loadAndRegisterSheet(Services.io.newURI(next), sheets.USER_SHEET);
+      Services.prefs.setStringPref("vela.theme.page-sheet", next);
+    }
+    function pageSheet({ page, raised, text, accent }) {
+      const light = luminance(page) > 0.45;
+      const css = `@-moz-document url("about:home"), url("about:newtab"), url-prefix("about:home?"), url-prefix("about:newtab?") {
+:root {
+  color-scheme: ${light ? "light" : "dark"} !important;
+  --vela-page: ${page} !important;
+  --vela-card: ${raised} !important;
+  --vela-card-hover: color-mix(in srgb, ${raised} 90%, ${text} 10%) !important;
+  --vela-card-border: color-mix(in srgb, ${text} 11%, transparent) !important;
+  --vela-ink: ${text} !important;
+  --vela-ink-muted: color-mix(in srgb, ${text} 66%, ${page}) !important;
+  --vela-gold: ${accent} !important;
+  --vela-gold-soft: color-mix(in srgb, ${accent} 20%, transparent) !important;
+  --vela-glow-warm: color-mix(in srgb, ${accent} ${light ? 16 : 18}%, transparent) !important;
+  --vela-glow-cool: color-mix(in srgb, ${text} 5%, transparent) !important;
+  --vela-mark-back-1: color-mix(in oklab, ${accent} 72%, black) !important;
+  --vela-mark-back-2: color-mix(in oklab, ${accent} 40%, black) !important;
+  --vela-mark-sail-1: color-mix(in oklab, ${accent} 52%, white) !important;
+  --vela-mark-sail-2: ${accent} !important;
+  --vela-mark-sail-3: color-mix(in oklab, ${accent} 82%, black) !important;
+  --vela-mark-flame-1: color-mix(in oklab, ${accent} 8%, white) !important;
+  --vela-mark-flame-2: color-mix(in oklab, ${accent} 45%, white) !important;
+}
+}`;
+      return "data:text/css;charset=utf-8," + encodeURIComponent(css);
+    }
+    function luminance(hex) {
+      const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+
     function clearPalette() {
       root.removeAttribute("vela-desktop-palette");
       for (const role of Object.values(lamplightRoles)) root.style.removeProperty("--lamplight-" + role);
+      pagePalette(null);
     }
 
     // The ProairetOS session writes its Lamplight colors into GTK's user stylesheet; read them when present.
@@ -781,6 +833,7 @@
         }
         for (const [role, color] of Object.entries(values)) root.style.setProperty("--lamplight-" + lamplightRoles[role], color);
         root.setAttribute("vela-desktop-palette", "true");
+        pagePalette(values);
       } catch (error) {
         clearPalette();
         console.warn("Vela: could not read the ProairetOS palette", error);
@@ -790,7 +843,7 @@
     }
 
     function applyColors() {
-      const mode = Services.prefs.getStringPref("vela.theme.colors", "vela") === "system" ? "system" : "vela";
+      const mode = Services.prefs.getStringPref("vela.theme.colors", "system") === "vela" ? "vela" : "system";
       root.setAttribute("vela-colors", mode);
       velaColors.setAttribute("checked", String(mode === "vela"));
       systemColors.setAttribute("checked", String(mode === "system"));

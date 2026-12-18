@@ -221,7 +221,9 @@
 #vela-tabs {
   display: flex;
   align-items: flex-end;
-  flex: 1 1 0;
+  /* As wide as its tabs, shrinking (and scrolling) when they do not fit: the new tab button follows the last tab and
+   * the empty strip after it, where the window is dragged, takes the rest. */
+  flex: 0 1 auto;
   min-width: 0;
   height: 100%;
   padding: 0 4px 0 6px;
@@ -388,7 +390,7 @@
 .vela-tab[pinned] :is(.vela-tab-title, .vela-tab-close) { display: none; }
 
 #vela-new-tab { list-style-image: url("vela-icons/plus.svg"); margin: 0 0 4px 6px; }
-#vela-tabstrip-space { flex: 0 0 12px; min-width: 12px; align-self: stretch; }
+#vela-tabstrip-space { flex: 1 1 12px; min-width: 12px; align-self: stretch; }
 
 #vela-window-controls {
   display: none;
@@ -1063,3 +1065,16 @@
   :root[vela] #urlbar-background { transition: none !important; }
   #vela-menu-button:hover > .toolbarbutton-icon { transform: none; }
 }
+
+/* With system colors, Vela's mark takes the system accent: the sail in the accent, the back stroke a deeper shade
+ * and the flame pale over it (vela-logo-tint.svg). Vela's own colors keep the gold mark. */
+:root[vela][vela-colors="system"][vela-desktop-palette] :is(.vela-tab[vela-home] .vela-tab-icon, #vela-menu-button) {
+  list-style-image: url("vela-logo-tint.svg");
+  -moz-context-properties: fill, stroke;
+  fill: var(--vela-accent);
+  stroke: color-mix(in oklab, var(--vela-accent) 48%, black);
+}
+:root[vela][vela-colors="system"][vela-desktop-palette] #vela-menu-button > .toolbarbutton-icon {
+  -moz-context-properties: fill, stroke;
+}
+
