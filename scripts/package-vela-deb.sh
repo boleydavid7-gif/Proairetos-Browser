@@ -77,7 +77,7 @@ cat > "$stage/usr/bin/vela" <<'SH'
 #!/bin/sh
 # Vela's windows call themselves "vela" (the X11 class and the Wayland app id), so docks and the ProairetOS session
 # match them to vela.desktop and show Vela's icon. The profile folder keeps Zen's name (~/.config/zen).
-exec /opt/vela/vela --class vela "$@"
+exec /opt/vela/vela --name vela --class vela "$@"
 SH
 chmod 755 "$stage/usr/bin/vela"
 cat > "$stage/usr/share/applications/vela.desktop" <<'DESKTOP'
