@@ -3,7 +3,7 @@
  * Builds the parts of the design Zen does not have, around Zen's own toolbar and sidebar:
  *   - #vela-tabstrip: the tab row. It shows Firefox's real tabs (gBrowser), which stay where Zen keeps them;
  *     nothing here moves or replaces tabbrowser-tabs.
- *   - #vela-rail: Home, Bookmarks, History, Downloads, Extensions and Settings, in Zen's collapsed sidebar.
+ *   - #vela-rail: Proairetos Apps and Vela's own places, in Zen's collapsed sidebar.
  *   - The grid and Vela buttons on Zen's toolbar, and the color choice (vela.theme.colors: "vela" or "system").
  * Styles: vela-chrome.css. Preferences: prefs/zen/vela.yaml.
  */
@@ -18,6 +18,37 @@
   };
   /** Favicons Firefox has already resolved; nothing else is loaded into privileged chrome. */
   const TRUSTED_ICON = /^(?:chrome:|resource:|page-icon:|cached-favicon:|moz-remote-image:|data:image\/)/i;
+  const PROAIRETOS_ORIGIN = "https://proairetos.com";
+  const APP_PINS_PREF = "vela.apps.pinned";
+  const DEFAULT_APP_PINS = ["proairetos", "mneme", "theoria"];
+  // BEGIN GENERATED APPS
+  const PROAIRETOS_APPS = [
+    {"id":"proairetos","name":"Proairetos","path":"/","line":"A calm planner for your days"},
+    {"id":"askesis","name":"Askesis","path":"/askesis/","line":"A running plan for any level"},
+    {"id":"hydros","name":"Hydros","path":"/hydros/","line":"Water and drink tracking"},
+    {"id":"soma","name":"Soma","path":"/soma/","line":"Recipes, meal plans and groceries"},
+    {"id":"oikonomia","name":"Oikonomia","path":"/oikonomia/","line":"Bills, budgets and spending"},
+    {"id":"poreia","name":"Poreia","path":"/poreia/","line":"Trip planning and time off"},
+    {"id":"theoria","name":"Theoria","path":"/theoria/","line":"Books, PDFs and highlights"},
+    {"id":"diaita","name":"Diaita","path":"/diaita/","line":"Sleep planning for any schedule"},
+    {"id":"philia","name":"Philia","path":"/philia/","line":"Birthdays and staying in touch"},
+    {"id":"ergon","name":"Ergon","path":"/ergon/","line":"Shared household chores"},
+    {"id":"therapeia","name":"Therapeia","path":"/therapeia/","line":"Medicines and appointments"},
+    {"id":"dynamis","name":"Dynamis","path":"/dynamis/","line":"Strength training and mobility"},
+    {"id":"ktema","name":"Ktema","path":"/ktema/","line":"Important records and home upkeep"},
+    {"id":"phyton","name":"Phyton","path":"/phyton/","line":"Plant care and reminders"},
+    {"id":"mneme","name":"Mneme","path":"/mneme/","line":"Notes, collections and voice notes"},
+    {"id":"melete","name":"Meletē","path":"/melete/","line":"Study time and subjects"},
+  ];
+  // END GENERATED APPS
+  const APP_BY_ID = new Map(PROAIRETOS_APPS.map(app => [app.id, app]));
+  const normalizeAppSearch = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+  function webPageURL(spec) {
+    if (!spec || spec.length > 8192) return null;
+    const url = URL.parse(spec);
+    return url && ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url : null;
+  }
 
   function initialize() {
     const root = document.documentElement;
@@ -457,6 +488,138 @@
       window.removeEventListener("ZenWorkspacesUIUpdate", refreshWorkspaces);
     });
     refreshWorkspaces();
+
+    /* Apps use the same tabs and containers as ordinary web pages. */
+    const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
+    const privateWindow = PrivateBrowsingUtils.isWindowPrivate(window);
+    const tabContainer = tab => Number(tab?.getAttribute("usercontextid") || 0);
+    const appURL = app => new URL(app.path, PROAIRETOS_ORIGIN);
+    function openApp(app) {
+      const url = appURL(app);
+      const userContextId = tabContainer(window.gBrowser.selectedTab);
+      const other = visibleTabs().find(tab => {
+        if (tabContainer(tab) !== userContextId) return false;
+        const current = URL.parse(urlOf(tab));
+        return current?.origin === url.origin && (current.pathname === url.pathname ||
+          (url.pathname !== "/" && current.pathname.startsWith(url.pathname)));
+      });
+      if (other) window.gBrowser.selectedTab = other;
+      else window.openWebLinkIn(url.href, "tab", { userContextId, inBackground: false });
+    }
+
+    const appsButton = button({ id: "vela-rail-apps", class: "vela-icon-button vela-rail-button", label: "Apps", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": "vela-apps-popup" }, () => {
+      appsPopup.openPopup(appsButton, "after_end", 4, 0);
+    });
+    const appsPopup = xul("panel", { id: "vela-apps-popup", type: "arrow", role: "dialog", "aria-label": "Proairetos apps" });
+    const appSearch = document.createElementNS("http://www.w3.org/1999/xhtml", "input");
+    appSearch.id = "vela-app-search";
+    appSearch.type = "search";
+    appSearch.placeholder = "Search apps";
+    appSearch.setAttribute("aria-label", "Search Proairetos apps");
+    const appList = xul("vbox", { id: "vela-app-list" });
+    const noApps = xul("label", { id: "vela-apps-empty", value: "No apps found", role: "status", hidden: "true" });
+    const appPanelBody = xul("vbox", { id: "vela-apps-body" });
+    appPanelBody.append(appSearch, appList, noApps);
+    appsPopup.append(appPanelBody);
+    (document.getElementById("mainPopupSet") || root).append(appsPopup);
+    cleanups.push(() => appsPopup.remove());
+
+    function appPins() {
+      if (privateWindow) return DEFAULT_APP_PINS;
+      try {
+        const pins = JSON.parse(Services.prefs.getStringPref(APP_PINS_PREF, JSON.stringify(DEFAULT_APP_PINS)));
+        if (Array.isArray(pins)) return [...new Set(pins.filter(id => APP_BY_ID.has(id)))];
+      } catch { /* Use the starting pins if the preference cannot be read. */ }
+      return DEFAULT_APP_PINS;
+    }
+
+    const appRows = new Map();
+    for (const app of PROAIRETOS_APPS) {
+      const row = xul("hbox", { class: "vela-app-row", align: "center" });
+      const launch = button({ class: "subviewbutton vela-app-open", label: app.name, flex: "1", crop: "end", tabindex: "0" }, () => {
+        appsPopup.hidePopup();
+        openApp(app);
+      });
+      row.append(launch);
+      let pin;
+      if (!privateWindow) {
+        pin = button({ class: "subviewbutton subviewbutton-iconic vela-app-pin", label: `Pin ${app.name}`, "aria-label": `Pin ${app.name}`, "aria-pressed": "false", tabindex: "0" }, () => {
+          const pins = appPins();
+          Services.prefs.setStringPref(APP_PINS_PREF, JSON.stringify(pins.includes(app.id) ? pins.filter(id => id !== app.id) : [...pins, app.id]));
+          pin.focus();
+        });
+        row.append(pin);
+      }
+      appRows.set(app.id, { row, pin, search: normalizeAppSearch(`${app.name} ${app.line}`) });
+      appList.append(row);
+    }
+    const appIds = [...PROAIRETOS_APPS].sort((first, second) => first.name.localeCompare(second.name)).map(app => app.id);
+    function refreshApps() {
+      const pins = appPins();
+      const words = normalizeAppSearch(appSearch.value || "").trim().split(/\s+/).filter(Boolean);
+      let matches = 0;
+      let next = appList.firstElementChild;
+      for (const id of new Set([...pins, ...appIds])) {
+        const { row, pin, search } = appRows.get(id);
+        if (row !== next) appList.insertBefore(row, next);
+        next = row.nextElementSibling;
+        row.hidden = !words.every(word => search.includes(word));
+        if (!row.hidden) matches++;
+        if (pin) {
+          const pinned = pins.includes(id);
+          pin.setAttribute("aria-pressed", String(pinned));
+          pin.setAttribute("tooltiptext", `${pinned ? "Unpin" : "Pin"} ${APP_BY_ID.get(id).name}`);
+        }
+      }
+      noApps.hidden = matches > 0;
+    }
+    watchPref(APP_PINS_PREF, refreshApps);
+    appSearch.addEventListener("input", refreshApps);
+    appSearch.addEventListener("keydown", event => {
+      if (!["ArrowDown", "Enter"].includes(event.key)) return;
+      const first = appList.querySelector(".vela-app-row:not([hidden]) .vela-app-open");
+      if (!first) return;
+      event.preventDefault();
+      if (event.key === "ArrowDown") first.focus();
+      else first.doCommand();
+    });
+    appsPopup.addEventListener("popupshowing", () => {
+      appSearch.value = "";
+      appList.scrollTop = 0;
+      refreshApps();
+      appsButton.setAttribute("aria-expanded", "true");
+    });
+    appsPopup.addEventListener("popupshown", () => appSearch.focus());
+    appsPopup.addEventListener("popuphidden", () => appsButton.setAttribute("aria-expanded", "false"));
+
+    /* Send only the page title and address, in a fragment consumed by Mneme's draft screen. */
+    const pageMenu = document.getElementById("contentAreaContextMenu");
+    const savePage = document.getElementById("context-savepage");
+    if (pageMenu && savePage && !privateWindow) {
+      const saveToMneme = xul("menuitem", { id: "vela-save-to-mneme", label: "Save page to Mneme", hidden: "true" });
+      savePage.after(saveToMneme);
+      const pageForMneme = () => {
+        const context = typeof gContextMenu === "undefined" ? null : gContextMenu;
+        if (!context?.browser || context.inFrame || savePage.hidden) return null;
+        return webPageURL(context.browser.currentURI?.spec);
+      };
+      const updateSaveToMneme = event => {
+        if (event.target === pageMenu) saveToMneme.hidden = !pageForMneme();
+      };
+      pageMenu.addEventListener("popupshowing", updateSaveToMneme);
+      saveToMneme.addEventListener("command", () => {
+        const page = pageForMneme();
+        if (!page) return;
+        const browser = gContextMenu.browser;
+        const url = appURL(APP_BY_ID.get("mneme"));
+        const title = (browser.contentTitle || "").trim().slice(0, 512);
+        url.hash = new URLSearchParams({ "vela-page": "1", title, url: page.href }).toString();
+        const tab = window.gBrowser.getTabForBrowser(browser);
+        window.openWebLinkIn(url.href, "tab", { userContextId: tabContainer(tab), inBackground: false });
+      });
+      cleanups.push(() => { pageMenu.removeEventListener("popupshowing", updateSaveToMneme); saveToMneme.remove(); });
+    }
+
     // Moving to another place in the rail closes an open Bookmarks or History panel, so the light follows the click.
     const closeSidebar = () => {
       const controller = window.SidebarController;
@@ -492,7 +655,7 @@
       extensions: button({ id: "vela-rail-extensions", class: "vela-icon-button vela-rail-button", label: "Extensions" }, () => openPlace("extensions")),
     };
     const settings = button({ id: "vela-rail-settings", class: "vela-icon-button vela-rail-button", label: "Settings" }, () => openPlace("settings"));
-    rail.append(light, workspaceButton, ...Object.values(railButtons), xul("box", { id: "vela-rail-spacer" }), xul("box", { id: "vela-rail-separator" }), settings);
+    rail.append(light, workspaceButton, appsButton, ...Object.values(railButtons), xul("box", { id: "vela-rail-spacer" }), xul("box", { id: "vela-rail-separator" }), settings);
     toolbox.append(rail);
     cleanups.push(() => rail.remove());
 
@@ -687,7 +850,7 @@
       item.addEventListener("command", () => Services.prefs.setStringPref("vela.theme.colors", item.getAttribute("value")));
     }
     const openProairetos = xul("menuitem", { label: "Open Proairetos" });
-    openProairetos.addEventListener("command", () => window.openTrustedLinkIn("https://proairetos.com/", "tab"));
+    openProairetos.addEventListener("command", () => openApp(APP_BY_ID.get("proairetos")));
     const openSettings = xul("menuitem", { label: "Settings" });
     openSettings.addEventListener("command", () => openPlace("settings"));
     // A privileged browser-owned settings panel; never expose preference writes to web content.

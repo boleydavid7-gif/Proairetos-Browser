@@ -831,7 +831,8 @@
   padding: 8px;
   gap: 6px;
 }
-#vela-tab-search {
+#vela-tab-search,
+#vela-app-search {
   box-sizing: border-box;
   min-height: 36px;
   margin: 0 0 4px;
@@ -841,7 +842,8 @@
   background: var(--vela-surface);
   color: var(--vela-text);
 }
-#vela-tab-search:focus {
+#vela-tab-search:focus,
+#vela-app-search:focus {
   border-color: var(--vela-accent);
   outline: 2px solid color-mix(in srgb, var(--vela-accent) 24%, transparent);
 }
@@ -897,6 +899,27 @@
 }
 .vela-tab-audio > .toolbarbutton-icon { width: 15px !important; height: 15px !important; }
 #vela-rail-workspaces { list-style-image: url("vela-icons/workspaces.svg"); }
+#vela-rail-apps { list-style-image: url("vela-icons/grid.svg"); }
+#vela-rail-apps[aria-expanded="true"] { color: var(--vela-accent); }
+#vela-apps-popup { --panel-padding: 8px; }
+#vela-apps-body { width: min(290px, 70vw); }
+#vela-app-list { max-height: min(420px, 55vh); overflow-y: auto; }
+.vela-app-row { gap: 4px; }
+.vela-app-open { min-width: 0; }
+.vela-app-pin {
+  min-width: 34px !important;
+  padding-inline: 8px !important;
+  list-style-image: url("chrome://browser/skin/pin.svg");
+  -moz-context-properties: fill;
+  fill: currentColor;
+  color: var(--vela-muted) !important;
+}
+.vela-app-pin > .toolbarbutton-text { display: none; }
+.vela-app-pin[aria-pressed="true"] {
+  background: var(--vela-accent-soft) !important;
+  color: var(--vela-accent) !important;
+}
+#vela-apps-empty { color: var(--vela-muted); padding: 8px; }
 #vela-workspaces-popup {
   --panel-padding: 6px;
 }
@@ -983,12 +1006,12 @@
 :root[vela] panelview {
   color: var(--vela-text);
 }
-:root[vela] :is(#appMenu-popup, #downloadsPanel, #unified-extensions-panel, #customizationui-widget-panel, #vela-all-tabs, #vela-workspaces-popup) .subviewbutton {
+:root[vela] :is(#appMenu-popup, #downloadsPanel, #unified-extensions-panel, #customizationui-widget-panel, #vela-all-tabs, #vela-workspaces-popup, #vela-apps-popup) .subviewbutton {
   min-height: 34px;
   margin-block: 1px;
   border-radius: var(--vela-panel-row-radius) !important;
 }
-:root[vela] :is(#appMenu-popup, #downloadsPanel, #unified-extensions-panel, #customizationui-widget-panel, #vela-all-tabs, #vela-workspaces-popup) .subviewbutton:not([disabled="true"]):is(:hover, [open="true"]) {
+:root[vela] :is(#appMenu-popup, #downloadsPanel, #unified-extensions-panel, #customizationui-widget-panel, #vela-all-tabs, #vela-workspaces-popup, #vela-apps-popup) .subviewbutton:not([disabled="true"]):is(:hover, [open="true"]) {
   background-color: var(--vela-hover) !important;
 }
 :root[vela] :is(#appMenu-popup, #downloadsPanel, #unified-extensions-panel, #customizationui-widget-panel, #vela-all-tabs, #vela-workspaces-popup) .subviewbutton[disabled="true"] {
@@ -1021,7 +1044,7 @@
 }
 /* Preserve native permission, certificate, password, warning and download
  * severity colors. Only normal navigation focus takes the adaptive accent. */
-:root[vela] :is(#vela-appearance, #vela-all-tabs, #vela-workspaces-popup) :is(button, checkbox, radio, textbox, toolbarbutton):focus-visible {
+:root[vela] :is(#vela-appearance, #vela-all-tabs, #vela-workspaces-popup, #vela-apps-popup) :is(button, checkbox, radio, textbox, toolbarbutton):focus-visible {
   outline: 2px solid var(--vela-accent) !important;
   outline-offset: -2px;
 }
