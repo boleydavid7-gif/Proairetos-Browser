@@ -4,7 +4,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 
 const publicKey = createPublicKey(`-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEALrBfBlOUkLK6ERbDYVn3QMJajOUlb1aXJ0wUioQeYnU=
+MCowBQYDK2VwAyEAFUmY9Mg6ionEWzFZJDKJ8Z8adMHsbnTgtIKfaasun6s=
 -----END PUBLIC KEY-----`);
 const file = process.argv[2];
 if (!file || !/^vela_[\w.+~-]+_amd64\.deb$/.test(basename(file))) throw new Error('Expected a Vela amd64 Debian package');
