@@ -1,0 +1,13 @@
+/* The browser's own pages and dialogs, after the design system and vela-roles.css. Only the documents named in
+ * VelaPalette.sys.mjs (DOCUMENTS) ever get this; no website does. */
+:root {
+  font-family: var(--vela-font) !important;
+  accent-color: var(--vela-accent) !important;
+  background-color: var(--vela-layer) !important;
+  color: var(--vela-text) !important;
+}
+:is(h1, .header-name, .main-heading) { font-weight: var(--vela-strong) !important; letter-spacing: 0 !important; }
+::selection { background: var(--vela-accent); color: var(--vela-accent-ink); }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0ms !important; animation-duration: 1ms !important; }
+}

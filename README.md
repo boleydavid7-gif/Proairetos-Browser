@@ -8,39 +8,35 @@
 
 ## The window
 
-- **Tab row** across the top. The selected tab joins the toolbar under it; on the new tab page it reads
-  "Vela by ProairetOS". Tabs grow in when opened and shrink out when closed. You can drag them to reorder,
-  middle-click to close, and move between them with the arrow keys. Right-clicking a tab opens Firefox's own tab
-  menu. These are Firefox's real tabs: session restore, shortcuts and extensions work as before.
-- **Toolbar**: the grid button lists every open tab, then back, forward and reload, a rounded address field with
-  the bookmark star, the Vela button and the menu.
-- **Sidebar rail**: Home, Bookmarks, History, Downloads and Extensions, with Settings at the foot. A highlight
-  slides to the current place. The chevron at the top left hides or shows the rail. **Apps** opens the searchable
-  Proairetos launcher, with Proairetos, Mneme and Theoria pinned initially. The pin buttons change the list for
-  this Vela profile. Opening an app brings its existing tab forward in the current workspace and container.
-- **Save page to Mneme** opens an editable note draft from the page context menu. The draft contains the title
-  and link, and is saved with Mneme's Save note button. This requires Mneme's matching draft support.
-- **New tab page**: the Vela logo and wordmark, a search field, and shortcut tiles (YouTube, GitHub, Microsoft,
-  Wikipedia, Reddit, Add). The page's parts come in one after another; the shortcut grid reflows for compact windows
-  instead of forcing a single wide row, and its transitions respect reduced-motion preferences.
-- **Colors**: the Vela button's menu offers **Vela colors** (charcoal and gold in dark, cream and gold in light)
-  or **Match system colors** (the system's light or dark scheme and accent color). In the ProairetOS session,
-  Match system colors uses the session's Lamplight palette.
-- **Built-in refinements**: three CSS-only community-inspired refinements for the Find bar, the address bar's
-  results and menus, shipped as part of the browser rather than as extensions.
+- **Tab row**: the selected tab joins the toolbar under it. Tabs drag to another place, close with the middle button and
+  move with the arrow keys; a right-click opens Firefox's own tab menu. **All tabs** at the end finds open and recently
+  closed tabs. These are Firefox's real tabs: session restore, shortcuts and extensions work as before.
+- **Sidebar**: icons, icons with names, or open to 220 px. Home, Workspaces, Apps, Bookmarks, History, Downloads, Tabs from
+  other devices and Extensions can be added, removed and put in order by dragging. Their panels are Firefox's own sidebar,
+  so they push the page aside and take the width you drag them to.
+- **New tab page**: the logo, a search field and shortcuts. **Continue browsing** (tabs closed lately) and the **ProairetOS
+  wallpaper** are off until chosen. No news, ads or sponsored shortcuts.
+- **Colors**: the system's light or dark scheme and accent; in a ProairetOS session the palette chosen there. Vela's own
+  charcoal and gold is the other choice.
+- **With ProairetOS**: its pages open in its own windows, and load in Vela when it does not answer. The page menu has Send to
+  Capture and Save to Mneme. Sync goes through the ProairetOS account, sealed, off until turned on, never from a private window.
+- **Vela settings** (`about:vela`): appearance, sidebar, new tab page, ProairetOS, sync, and security and privacy from
+  Firefox's own records.
 
 Light: [docs/vela/vela-light.png](docs/vela/vela-light.png). Match system colors: [docs/vela/vela-system-colors.png](docs/vela/vela-system-colors.png).
 
-The changes are browser-window code (`browser.xhtml`) and stylesheets, never scripts injected into websites.
+The changes are browser-window code and stylesheets for the browser's own pages, never anything put into websites.
+Every measure, color and motion comes from one system: [docs/VELA_DESIGN_SYSTEM.md](docs/VELA_DESIGN_SYSTEM.md).
 
 ## Where it lives
 
 | File | What it is |
 | --- | --- |
-| `scripts/vela-native.js` | The tab row, the rail, the grid and Vela buttons, the color choice |
-| `scripts/update-vela-apps.mjs` | Refresh the launcher catalog with Node 24 using a Proairetos checkout as the argument |
-| `scripts/vela-chrome.css` | The window's look: palette, tab row, toolbar, rail, panels, motion |
-| `scripts/vela-surfaces.css` | The three refinements (each can be turned off, below) |
+| `scripts/vela-native.js` | The tab row, the Vela button and the page menu |
+| `scripts/vela/` | Vela's modules (sidebar, colors, sync, hand-off, security, new tab page), panels and `about:vela` |
+| `scripts/vela/tokens.css` | The design system's values; the other `scripts/vela-*.css` sheets read them |
+| `scripts/test/` | Tests in the real browser: `scripts/test/run.sh <patched release>` |
+| `scripts/update-vela-apps.mjs` | Refresh the app catalog and icons from a Proairetos checkout |
 | `scripts/vela-home.css` | The new tab page; `build-vela-home.py` puts the logo and wordmark inside it |
 | `scripts/vela.svg`, `vela-wordmark.svg`, `vela-icons/` | Logo, wordmark (drawn by `make-vela-wordmark.py`), line icons |
 | `scripts/fonts/` | EB Garamond for the wordmark (SIL Open Font License, `OFL-EB-Garamond.txt`) |
@@ -97,20 +93,17 @@ and font, and adds the new tab stylesheet. It then brands the build (`apply-vela
 
 ## Settings
 
-Open the Vela button menu and choose **Appearance** to change colors, sidebar visibility and the three built-in refinements. Changes apply immediately across browser windows; Reset appearance restores the defaults. Firefox’s normal Settings page retains startup and privacy settings.
-
-The **All tabs** button now includes live tab search (title and address), recently closed tabs with Firefox session restore, and per-tab mute controls when audio is active. The rail's Workspaces button switches Zen workspaces through Zen's native workspace manager.
-
-The tab strip balances tab widths across the available space, then scrolls horizontally rather than compressing tabs past a readable minimum. Pinned tabs remain compact; the active tab has a restrained accent edge; close and audio controls have clear interaction and accessible states. Navigation controls share hover, pressed and keyboard-focus feedback.
-
-Native browser popovers, subviews and context menus use the same Vela surface, border, spacing, selection and focus treatment. This keeps Firefox's existing browser actions intact while bringing their presentation into the Vela design system.
+The Vela button's menu opens **Vela settings** (`about:vela`); **Browser settings** is Firefox's own page.
 
 The underlying preferences are also available in `about:config`:
 
 | Preference | What it controls | Default |
 | --- | --- | --- |
-| `vela.theme.colors` | `vela` or `system` (also in the Vela button's menu) | `vela` |
-| `vela.rail.hidden` | The sidebar rail hidden (also the chevron at the top left) | `false` |
+| `vela.theme.colors` | `system` or `vela` | `system` |
+| `vela.rail.hidden` | No sidebar | `false` |
+| `vela.rail.expanded`, `vela.rail.labels` | Names beside, or under, the sidebar's icons | `false` |
+| `vela.rail.items` | The sidebar's places, in order (JSON) | |
+| `vela.home.continue`, `vela.home.wallpaper` | Continue browsing, and the ProairetOS wallpaper, on the new tab page | `false` |
 | `vela.mods.findbar` | Find-in-page refinement | `true` |
 | `vela.mods.urlbar` | Address bar results refinement | `true` |
 | `vela.mods.menus` | Menu refinement | `true` |

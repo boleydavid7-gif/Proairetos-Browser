@@ -52,7 +52,7 @@
 :root[vela][vela-mod-urlbar="true"] .urlbarView-row > .urlbarView-row-inner { align-items: center !important; min-height: var(--vela-control-large) !important; padding-block: 0 !important; border-radius: inherit !important; background: none !important; }
 :root[vela][vela-mod-urlbar="true"] .urlbarView-row:hover:not([type="tip"], [selected]) { background: var(--vela-hover) !important; }
 :root[vela][vela-mod-urlbar="true"] .urlbarView-row:is([selected], :has(> .urlbarView-row-inner[selected])) { background: var(--vela-selected) !important; }
-:root[vela][vela-mod-urlbar="true"] .urlbarView-row[selected] :is(*, .urlbarView-title-separator::before) { color: var(--vela-text) !important; }
+:root[vela][vela-mod-urlbar="true"] .urlbarView-row[selected] *, :root[vela][vela-mod-urlbar="true"] .urlbarView-row[selected] .urlbarView-title-separator::before { color: var(--vela-text) !important; }
 :root[vela][vela-mod-urlbar="true"] .urlbarView-row .urlbarView-favicon { background-color: transparent !important; }
 :root[vela][vela-mod-urlbar="true"] .urlbarView-row :is(.urlbarView-url, .urlbarView-action) { color: var(--vela-muted) !important; }
 
@@ -123,3 +123,11 @@
 @media (forced-colors: active) {
   :root[vela] :is(.subviewbutton:hover, .vela-all-tabs-row:is(:hover, [selected]), .vela-closed-tab-row:hover, .urlbarView-row[selected] > .urlbarView-row-inner), :root[vela] menupopup > :is(menu, menuitem)[_moz-menuactive="true"] { color: HighlightText !important; forced-color-adjust: none; }
 }
+
+/* ---------- Dialogs ---------- */
+:root[vela] .dialogBox { border: 1px solid var(--vela-edge) !important; border-radius: var(--vela-radius-panel) !important; outline: 0 !important; background-color: var(--vela-layer) !important; box-shadow: var(--vela-float) !important; }
+:root[vela] :is(.dialogOverlay, #window-modal-dialog)[topmost="true"] { background-color: var(--vela-scrim) !important; }
+
+/* ---------- Permission prompts ---------- */
+:root[vela] #notification-popup::part(content) { background: var(--vela-layer); color: var(--vela-text); }
+:root[vela] .popup-notification-footer-container, :root[vela] popupnotification .panel-footer { background: none !important; }

@@ -65,6 +65,35 @@ assert.ok(browser.includes('close.setAttribute("aria-label", `Close tab: ${text}
   'tab and close controls have meaningful accessible names');
 assert.ok(browser.includes('TRUSTED_ICON'), 'only favicons Firefox resolved are shown in the window');
 
+// The design system: a size, a corner, a time or a color is set once, in vela/tokens.css (docs/VELA_DESIGN_SYSTEM.md).
+// Drawn content keeps its own: the logo's colors, masks (black only says what is kept), and 0 to 2 px lines.
+const roles = read('scripts/vela-roles.css');
+const sheets = { 'vela-chrome.css': chrome, 'vela-surfaces.css': mods, 'vela-places.css': places, 'vela-home.css': home, 'vela-roles.css': roles, 'vela/vela-page.css': modules['vela-page.css'] };
+const known = new Set([...tokens.matchAll(/(--vela-[\w-]+):/g)].map(m => m[1]));
+for (const [name, text] of Object.entries(sheets)) {
+  const plain = text.replace(/\/\*[^]*?\*\//g, '').replace(/url\("data:[^"]*"\)/g, 'url()');
+  const faults = [];
+  for (const [declaration, property, value] of plain.matchAll(/([\w-]+)\s*:\s*([^;{}]+)[;}]/g)) {
+    if (/^(?:mask|--mark-)/.test(property)) continue;
+    const said = declaration.trim().slice(0, 90);
+    if (/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch)\(/i.test(value)) faults.push(`color: ${said}`);
+    if (/^(?:font-size|line-height|border-(?:\w+-)*radius|gap|padding|margin|transition|animation-duration)/.test(property)
+      && [...value.replace(/var\([^)]*\)/g, '').matchAll(/(?<![\w.-])(\d*\.?\d+)(px|ms|s|rem|em)\b/g)].some(([, number, unit]) => (unit === 'px' ? Number(number) > 2 : Number(number) > 0))) faults.push(`measure: ${said}`);
+  }
+  // A pseudo-element inside :is() is dropped without a word, and the rule draws nothing.
+  for (const [said] of plain.matchAll(/:(?:is|where)\([^(){}]*::(?!part|-moz-tree)[^)]*\)/g)) faults.push(`pseudo-element in :is(): ${said}`);
+  // A token that does not exist draws nothing and says nothing.
+  const own = new Set([...text.matchAll(/(--vela-[\w-]+)\s*:/g)].map(m => m[1]));
+  for (const [, token] of plain.matchAll(/var\((--vela-[\w-]+)/g)) if (!known.has(token) && !own.has(token) && !(browser + Object.values(modules).join('')).includes(token)) faults.push(`unknown token: ${token}`);
+  assert.deepEqual(faults, [], `scripts/${name} sets values of its own`);
+}
+// Dialog buttons: the same rules in a patched release and in Zen's source.
+execFileSync('python3', [resolve(root, 'scripts/vela-overlay.py'), 'pages', resolve(tmpdir(), 'vela-pages-check.css')]);
+const pagesSheet = readFileSync(resolve(tmpdir(), 'vela-pages-check.css'), 'utf8');
+assert.ok(pagesSheet.startsWith('@-moz-document url-prefix("about:') && !/url(?:-prefix)?\("http/.test(pagesSheet), 'vela/pages.css is for the browser\'s own pages, never a website');
+assert.ok(read('src/zen/common/styles/zen-theme.css').includes(read('scripts/vela-dialogs.css')), 'run: scripts/vela-overlay.py dialogs src/zen/common/styles/zen-theme.css');
+assert.ok(installer.includes('vela-roles.css') && installer.includes('vela/pages.css'), 'the build has the same stylesheets as the preview and the package');
+
 // Every icon the styles or the script name is packaged.
 const icons = new Set(readdirSync(resolve(root, 'scripts/vela-icons')));
 const named = new Set([

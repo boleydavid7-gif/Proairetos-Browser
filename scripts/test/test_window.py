@@ -89,14 +89,19 @@ class Window(unittest.TestCase):
         self.size(1280)
         self.js(ADD + "for (const each of ['a', 'b', 'c']) add(args[0] + '/' + each); await sleep(900)", self.site.url)
         order = lambda: [each.rsplit("/", 1)[-1] for each in self.tabs() if each.startswith(self.site.url)]
-        self.assertEqual(order(), ["a", "b", "c"])
+        def lands(wanted):
+            for _ in range(40):
+                if order() == wanted:
+                    return
+                self.js("await sleep(75)")
+            self.assertEqual(order(), wanted)
+        lands(["a", "b", "c"])
         spots = self.js(AT + "return [...document.querySelectorAll('.vela-tab')].slice(-3).map(at)")
         self.vela.drag(spots[0][:2], (spots[2][0] + 10, spots[2][1]))
-        self.wait("return !document.querySelector('.vela-tab[vela-dragging]')", "the tab to land")
-        self.assertEqual(order(), ["b", "c", "a"])
+        lands(["b", "c", "a"])
         self.assertEqual(self.js("return [...document.querySelectorAll('.vela-tab')].filter(e => e.style.translate).length"), 0)
         self.vela.drag((spots[2][0], spots[2][1]), (spots[1][0] - 10, spots[1][1]))
-        self.assertEqual(order(), ["b", "a", "c"])
+        lands(["b", "a", "c"])
         # A pinned tab leads the row, and nothing can be dropped before it.
         self.js("gBrowser.pinTab(gBrowser.visibleTabs.find(t => t.linkedBrowser.currentURI.spec.endsWith('/b'))); await sleep(500)")
         spots = self.js(AT + "return [...document.querySelectorAll('.vela-tab')].map(at)")
@@ -110,6 +115,7 @@ class Window(unittest.TestCase):
         read = self.js("return [document.getElementById('vela-tabs').getAttribute('role'), ...[...document.querySelectorAll('.vela-tab')].map(e => [e.getAttribute('role'), e.getAttribute('aria-selected'), e.getAttribute('tabindex'), Boolean(e.getAttribute('aria-label'))].join())]")
         self.assertEqual(read[0], "tablist")
         self.assertEqual(sorted(read[1:]), ["tab,false,-1,true", "tab,true,0,true"])
+        self.wait("return document.activeElement === document.querySelector('.vela-tab[selected]')", "the keyboard to stay in the row")
         self.vela.key("key", "Delete")
         self.wait("return gBrowser.selectedTab === firstTab", "the tab to close")
 
@@ -153,7 +159,7 @@ class Window(unittest.TestCase):
         first = self.js(items)
         apps, history = self.js(AT + "return ['apps', 'history'].map(id => at(document.getElementById('vela-rail-' + id)))")
         self.vela.drag(apps[:2], history[:2])
-        self.wait("return !document.querySelector('.vela-rail-button[vela-dragging]')", "the place to land")
+        self.wait(items + ".indexOf('apps') === 4", "the place to land")
         self.assertEqual(self.js(items), ["home", "workspaces", "bookmarks", "history", "apps", "downloads", "extensions"])
         self.assertFalse(self.js("return SidebarController.isOpen"), "letting go of a drag opened a panel")
         self.js("const e = document.getElementById('vela-rail-apps'); e.focus(); await sleep(100)")

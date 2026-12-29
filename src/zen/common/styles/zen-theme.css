@@ -356,3 +356,26 @@
 
 %include squircle-exclusions.inc.css
 }
+/* vela-dialogs begin */
+/* A dialog's buttons: one height, one corner, the suggested one in the accent. Added to the end of Zen's own zen-theme.css,
+ * which styles them in every document; a part of a dialog can only be reached from there, not from vela/pages.css. A
+ * document without the design system keeps Zen's look. */
+@media not (forced-colors: active) {
+  dialog::part(dialog-button) {
+    --button-background-color: var(--vela-surface, light-dark(rgba(28, 28, 28, .1), rgba(255, 255, 255, .1))) !important;
+    --button-background-color-hover: color-mix(in srgb, var(--button-background-color), var(--vela-text, currentColor) 5%) !important;
+    --button-background-color-active: color-mix(in srgb, var(--button-background-color), var(--vela-text, currentColor) 9%) !important;
+    --button-background-color-primary: var(--vela-accent, light-dark(#1c1c1c, #dddddd)) !important;
+    --button-background-color-primary-hover: color-mix(in srgb, var(--button-background-color-primary) 90%, var(--vela-surface, transparent)) !important;
+    --button-background-color-primary-active: color-mix(in srgb, var(--button-background-color-primary) 80%, var(--vela-surface, transparent)) !important;
+    box-sizing: border-box;
+    min-width: 88px;
+    min-height: var(--vela-control, 32px) !important;
+    padding: 0 var(--vela-space-4, 16px) !important;
+    border: 1px solid var(--vela-edge, transparent);
+    border-radius: var(--vela-radius, 8px);
+    scale: none;
+    transform: none;
+  }
+}
+/* vela-dialogs end */

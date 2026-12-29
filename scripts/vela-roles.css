@@ -1,0 +1,104 @@
+/* Firefox's own design tokens, given Vela's values. Everything Firefox and Zen draw with them follows Vela at once:
+ * permission prompts, the extensions and downloads panels, dialogs, Browser settings, Extensions and the rest of its own
+ * pages. Part of the window's stylesheet, and of vela/pages.css for the pages (vela-overlay.py pages). High contrast
+ * keeps Firefox's own values, which already follow the system.
+ */
+@media not (forced-colors: active) {
+  :root {
+    /* Color roles */
+    --color-accent-primary: var(--vela-accent) !important;
+    --color-accent-primary-hover: color-mix(in srgb, var(--vela-accent) 90%, var(--vela-surface)) !important;
+    --color-accent-primary-active: color-mix(in srgb, var(--vela-accent) 80%, var(--vela-surface)) !important;
+    --color-accent-primary-selected: var(--vela-accent) !important;
+    --color-accent-attention: var(--vela-accent) !important;
+    --button-background-color-primary: var(--vela-accent) !important;
+    --button-background-color-primary-hover: var(--color-accent-primary-hover) !important;
+    --button-background-color-primary-active: var(--color-accent-primary-active) !important;
+    --link-color: color-mix(in srgb, var(--vela-accent) 82%, var(--vela-text)) !important;
+    --link-color-hover: var(--vela-text) !important;
+    --link-color-active: var(--vela-text) !important;
+    --text-color-accent-primary-selected: var(--vela-accent-ink) !important;
+    --text-color: var(--vela-text) !important;
+    --text-color-deemphasized: var(--vela-muted) !important;
+    --text-color-error: var(--vela-danger) !important;
+    --text-color-disabled: var(--vela-disabled) !important;
+    --icon-color: var(--vela-text) !important;
+    --icon-color-critical: var(--vela-danger) !important;
+    --icon-color-success: var(--vela-good) !important;
+    --icon-color-warning: var(--vela-warn) !important;
+    --background-color-canvas: var(--vela-layer) !important;
+    --background-color-box: var(--vela-surface) !important;
+    --background-color-box-info: var(--vela-window) !important;
+    --background-color-list-item-hover: var(--vela-hover) !important;
+    --background-color-overlay: var(--vela-scrim) !important;
+    --border-color: var(--vela-hairline) !important;
+    --border-color-deemphasized: var(--vela-hairline) !important;
+    --border-color-interactive: var(--vela-edge) !important;
+    --focus-outline-color: var(--vela-focus) !important;
+    /* Shape */
+    --border-radius-xsmall: var(--vela-radius-small) !important;
+    --border-radius-small: var(--vela-radius-small) !important;
+    --border-radius-medium: var(--vela-radius) !important;
+    --border-radius-large: var(--vela-radius-card) !important;
+    /* Buttons and fields */
+    --button-background-color: var(--vela-surface) !important;
+    --button-background-color-hover: color-mix(in srgb, var(--vela-surface), var(--vela-text) 5%) !important;
+    --button-background-color-active: color-mix(in srgb, var(--vela-surface), var(--vela-text) 9%) !important;
+    --button-background-color-ghost-hover: var(--vela-hover) !important;
+    --button-background-color-ghost-active: var(--vela-press) !important;
+    --button-background-color-destructive: var(--vela-danger) !important;
+    --button-background-color-destructive-hover: color-mix(in srgb, var(--vela-danger) 90%, var(--vela-surface)) !important;
+    --button-background-color-destructive-active: color-mix(in srgb, var(--vela-danger) 80%, var(--vela-surface)) !important;
+    --button-text-color-destructive: var(--vela-danger-ink) !important;
+    --button-border-color: var(--vela-edge) !important;
+    --button-border-color-ghost: transparent !important;
+    --button-border-color-ghost-hover: transparent !important;
+    --button-border-color-ghost-active: transparent !important;
+    --button-text-color: var(--vela-text) !important;
+    --button-text-color-primary: var(--vela-accent-ink) !important;
+    --button-font-weight: 500 !important;
+    --button-min-height: var(--vela-control) !important;
+    --input-background-color: var(--vela-surface) !important;
+    --input-text-color: var(--vela-text) !important;
+    --input-border-color: var(--vela-edge) !important;
+    --toolbarbutton-background-color-hover: var(--vela-hover) !important;
+    --toolbarbutton-background-color-active: var(--vela-press) !important;
+    --toolbarbutton-icon-fill-attention: var(--vela-accent) !important;
+    /* What floats */
+    --panel-background-color: var(--vela-layer) !important;
+    --panel-text-color: var(--vela-text) !important;
+    --panel-border-color: var(--vela-edge) !important;
+    --panel-border-radius: var(--vela-radius-panel) !important;
+    --panel-separator-color: var(--vela-hairline) !important;
+    --panel-footer-background-color: var(--vela-window) !important;
+    --panel-menuitem-border-radius: var(--vela-radius) !important;
+    --popup-border-radius: var(--vela-radius-panel) !important;
+    --popup-border-color: var(--vela-edge) !important;
+    /* Tables, side lists, and Zen's names for the same */
+    --table-background-color: var(--vela-surface) !important;
+    --table-border-color: var(--vela-hairline) !important;
+    --table-header-background-color: var(--vela-window) !important;
+    --table-header-text-color: var(--vela-text) !important;
+    --table-row-background-color: var(--vela-surface) !important;
+    --table-row-background-color-alternate: var(--vela-layer) !important;
+    --sidebar-background-color: var(--vela-window) !important;
+    --sidebar-text-color: var(--vela-text) !important;
+    --sidebar-border-color: var(--vela-hairline) !important;
+    --zen-primary-color: var(--vela-accent) !important;
+    --zen-dialog-background: var(--vela-layer) !important;
+    --zen-in-content-dialog-background: var(--vela-layer) !important;
+    --zen-colors-primary: var(--vela-surface) !important;
+    --zen-colors-secondary: var(--vela-surface) !important;
+    --zen-colors-tertiary: var(--vela-surface) !important;
+    --zen-colors-border: var(--vela-hairline) !important;
+  }
+  /* A page's own places down its side, as in Vela's settings: a quiet ground, no bar and no colored words. */
+  moz-page-nav-button {
+    --page-nav-button-border-radius: var(--vela-radius) !important;
+    --page-nav-button-text-color-selected: var(--vela-text) !important;
+    --page-nav-button-background-color-hover: var(--vela-hover) !important;
+    --page-nav-button-background-color-active: var(--vela-press) !important;
+    --page-nav-button-background-color-selected: var(--vela-selected) !important;
+    --page-nav-button-indicator-background-color: transparent !important;
+  }
+}

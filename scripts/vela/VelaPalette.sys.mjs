@@ -14,6 +14,12 @@ const PAGE_SHEET = "vela.theme.page-sheet";
 const TRANSPARENT = "zen.widget.linux.transparency";
 const ROLES = { base: "window_bg_color", surface: "view_bg_color", raised: "card_bg_color", text: "window_fg_color", accent: "accent_bg_color" };
 const LOOK = 3000;
+/** The browser's own pages and dialogs, which take the colors in use and vela/pages.css. Never a website. */
+const DOCUMENTS = `url-prefix("about:preferences"), url-prefix("about:settings"), url-prefix("about:addons"), url-prefix("about:config"),
+  url-prefix("about:logins"), url-prefix("about:support"), url-prefix("about:processes"), url-prefix("about:policies"),
+  url-prefix("chrome://browser/content/preferences/"), url-prefix("chrome://browser/content/places/"), url-prefix("chrome://browser/content/sanitize"),
+  url-prefix("chrome://global/content/commonDialog"), url-prefix("chrome://global/content/print"), url-prefix("chrome://mozapps/content/")`;
+const PAGES = "chrome://browser/content/vela/pages.css";
 
 const channel = value => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
 const luminance = hex => [1, 3, 5].map(at => channel(parseInt(hex.slice(at, at + 2), 16) / 255)).reduce((sum, value, at) => sum + value * [0.2126, 0.7152, 0.0722][at], 0);
@@ -50,7 +56,9 @@ const system = () => Services.prefs.getStringPref(COLORS, "system") !== "vela";
 /** The new tab page runs in a process of its own and reads no files, so the colors reach it as a user sheet for it alone. */
 function handToPages() {
   const service = Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
-  const css = values && system() ? `@-moz-document url("about:home"), url("about:newtab"), url-prefix("about:home?"), url-prefix("about:newtab?"), url("about:privatebrowsing") {
+  const pages = Services.io.newURI(PAGES);
+  if (!service.sheetRegistered(pages, service.USER_SHEET)) service.loadAndRegisterSheet(pages, service.USER_SHEET);
+  const css = values && system() ? `@-moz-document url("about:home"), url("about:newtab"), url-prefix("about:home?"), url-prefix("about:newtab?"), url("about:privatebrowsing"), ${DOCUMENTS} {
 :root { color-scheme: ${luminance(values.base) > 0.45 ? "light" : "dark"} !important; ${Object.entries(values).map(([role, color]) => `--lamplight-${role}: ${color} !important;`).join(" ")} --vela-session-accent: ${values.accent} !important; --mark-shade: 48% !important; --mark-pale: 62% !important; }
 }` : "";
   const next = css ? "data:text/css;charset=utf-8," + encodeURIComponent(css) : "";

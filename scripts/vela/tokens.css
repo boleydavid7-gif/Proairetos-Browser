@@ -72,6 +72,8 @@
   --vela-accent: light-dark(#9a5709, #f0a830);
   --vela-accent-ink: light-dark(#ffffff, #2a1a06);
   --vela-danger: light-dark(#b3261e, #ff9d94);
+  --vela-danger-ink: light-dark(#ffffff, #2b0906);
+  --vela-scrim: rgb(0 0 0 / .32);
   --vela-close: #c42b1c;
   --vela-close-ink: #ffffff;
   --vela-good: light-dark(#1f6b3a, #7fd39b);

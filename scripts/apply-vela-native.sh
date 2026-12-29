@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts Vela into the checked-out engine before a build (run after `npm run init`, before `npm run build`):
-#   - browser.xhtml links vela-styles.css (vela-chrome.css + vela-surfaces.css) and vela-native.js after
+#   - browser.xhtml links vela-styles.css (the design system, Firefox's tokens on it, the window and what opens over it) and vela-native.js after
 #     browser-main.js, and jar.mn packages them with the logo, the icons and the serif under chrome://browser/content/;
 #   - the new tab page's stylesheets get vela-home.css (with the logo and wordmark inside it, build-vela-home.py)
 #     between marker comments, replaced on every run;
@@ -8,6 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 scripts/build-vela-home.py engine/.vela-home.css
+python3 scripts/vela-overlay.py pages engine/.vela-pages.css
 python3 - <<'PY'
 import re
 import shutil
@@ -32,6 +33,7 @@ if tag not in s or style not in s:
 assets = [("vela-native.js", "vela-native.js"), ("vela-logo.svg", "vela.svg"), ("vela-logo-tint.svg", "vela-logo-tint.svg"), ("vela-styles.css", None),
           ("fonts/eb-garamond-500.woff2", "fonts/eb-garamond-500.woff2")]
 assets += [("vela/" + part.name, "vela/" + part.name) for part in sorted(Path("scripts/vela").iterdir()) if part.is_file()]
+assets += [("vela/pages.css", "../engine/.vela-pages.css")]
 assets += [("vela-apps/" + icon.name, "vela-apps/" + icon.name) for icon in sorted(Path("scripts/vela-apps").iterdir())]
 assets += [("vela-icons/" + icon.name, "vela-icons/" + icon.name) for icon in sorted(Path("scripts/vela-icons").glob("*.svg"))]
 
@@ -65,7 +67,7 @@ for name, source in assets:
         # The window's stylesheets, embedded in Firefox's own files:
         # no extension, Sine, or user profile stylesheet needed.
         target.write_bytes(b"\n".join(Path("scripts", part).read_bytes() for part in
-                           ("vela/tokens.css", "vela-chrome.css", "vela-surfaces.css")))
+                           ("vela/tokens.css", "vela-roles.css", "vela-chrome.css", "vela-surfaces.css")))
 
 # The new tab page (about:home, about:newtab) loads its own stylesheets; Vela's goes at their end.
 begin, end = "/* vela-home begin */", "/* vela-home end */"

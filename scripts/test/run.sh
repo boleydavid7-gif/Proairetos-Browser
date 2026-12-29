@@ -11,7 +11,7 @@ logs=$(mktemp -d); trap 'rm -rf "$logs"' EXIT
 # The window's tests in two halves, each with a browser of its own, so the whole run is shorter.
 mapfile -t names < <(grep -oE 'def test_\w+' test_window.py | sed 's/def /Window./')
 half=$(((${#names[@]} + 1) / 2))
-runs=(test_upstream.py test_integration.py test_sync.py "test_window.py ${names[*]:0:half}" "test_window.py ${names[*]:half}")
+runs=(test_upstream.py test_design.py test_integration.py test_sync.py "test_window.py ${names[*]:0:half}" "test_window.py ${names[*]:half}")
 # Few at a time: more browsers than the processor holds slow each other down enough to change the results.
 most=2; [ "$(nproc)" -ge 4 ] && most=3
 failed=0
