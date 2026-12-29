@@ -159,6 +159,7 @@
         hoverTitle.setAttribute("value", isHome(tab) ? "Vela" : tab.label || "New tab");
         hoverHost.setAttribute("value", host || (isHome(tab) ? "Start page" : "Browser page"));
         const state = [];
+        if (tab.userContextId) state.push(ContextualIdentityService.getUserContextLabel(tab.userContextId));
         if (tab.pinned) state.push("Pinned");
         if (tab.hasAttribute("muted")) state.push("Muted");
         else if (tab.hasAttribute("soundplaying")) state.push("Playing audio");
@@ -222,6 +223,12 @@
       item.toggleAttribute("vela-home", home);
       item.toggleAttribute("pinned", tab.pinned);
       item.toggleAttribute("busy", tab.hasAttribute("busy"));
+      // A container's tab carries its color, by Firefox's own class for it, and its name in what is read out.
+      const container = tab.userContextId ? ContextualIdentityService.getPublicIdentityFromId(tab.userContextId) : null;
+      const color = container && /^[a-z]+$/.test(container.color) ? `identity-color-${container.color}` : "";
+      for (const name of [...item.classList]) if (name.startsWith("identity-color-") && name !== color) item.classList.remove(name);
+      if (color) item.classList.add(color);
+      item.toggleAttribute("vela-container", Boolean(color));
       const playing = tab.hasAttribute("soundplaying");
       const muted = tab.hasAttribute("muted");
       audio.hidden = !playing && !muted;
@@ -231,7 +238,7 @@
       item.toggleAttribute("vela-audible", playing || muted);
       const text = home ? HOME_NAME : (tab.label || "New tab");
       if (label.getAttribute("value") !== text) label.setAttribute("value", text);
-      item.setAttribute("aria-label", text);
+      item.setAttribute("aria-label", container ? `${text}, ${ContextualIdentityService.getUserContextLabel(tab.userContextId)}` : text);
       if (Services.prefs.getBoolPref("vela.tabs.hoverPreview", true)) item.removeAttribute("tooltiptext");
       else item.setAttribute("tooltiptext", home ? "Vela" : (tab.label || "New tab"));
       close.setAttribute("aria-label", `Close tab: ${text}`);

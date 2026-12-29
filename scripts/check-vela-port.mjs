@@ -61,7 +61,7 @@ assert.ok(chrome.includes('pointer-events: none;') && chrome.includes('.vela-tab
   'hidden tab close controls do not intercept clicks and remain keyboard reachable');
 assert.ok(mods.includes('menupopup') && mods.includes('_moz-menuactive') && mods.includes('.subviewbutton') && mods.includes('menuseparator') && mods.includes('panelview'),
   'menus, panels and their rows share one treatment');
-assert.ok(browser.includes('close.setAttribute("aria-label", `Close tab: ${text}`)') && browser.includes('item.setAttribute("aria-label", text)'),
+assert.ok(browser.includes('close.setAttribute("aria-label", `Close tab: ${text}`)') && browser.includes('item.setAttribute("aria-label", container ?'),
   'tab and close controls have meaningful accessible names');
 assert.ok(browser.includes('TRUSTED_ICON'), 'only favicons Firefox resolved are shown in the window');
 

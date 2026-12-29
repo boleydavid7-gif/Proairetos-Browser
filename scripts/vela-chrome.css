@@ -182,6 +182,8 @@
   list-style-image: none !important;
   animation: vela-spin 800ms linear infinite;
 }
+/* A container's tab: its color as a short line at the tab's foot, in place of the divider. */
+#vela-tabs .vela-tab[vela-container]::after { content: ""; position: absolute; inset: auto var(--vela-space-3) 0; width: auto; height: 2px; opacity: 1; border-radius: var(--vela-radius-pill); background: var(--identity-tab-color); pointer-events: none; }
 .vela-tab-title { display: flex; flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; mask-image: linear-gradient(to left, transparent, #000 16px); }
 .vela-tab-title:dir(rtl) { mask-image: linear-gradient(to right, transparent, #000 16px); }
 .vela-tab-label { margin: 0; }

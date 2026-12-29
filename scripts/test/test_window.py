@@ -128,6 +128,18 @@ class Window(unittest.TestCase):
         self.assertEqual(nameless, [])
         self.assertTrue(self.js("return TabContextMenu.contextTab.linkedBrowser.currentURI.spec.endsWith('/a')"))
 
+    def test_a_containers_tab_shows_its_color_and_says_its_name(self):
+        out = self.js("""const made = ContextualIdentityService.create("Banking", "dollar", "green");
+          const add = id => gBrowser.addTab(args[0], { userContextId: id, triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({ userContextId: id }) });
+          add(made.userContextId); add(0); await sleep(900);
+          const [held, plain] = [...document.querySelectorAll('.vela-tab')].slice(-2);
+          const line = getComputedStyle(held, '::after');
+          return [parseFloat(line.width) > held.clientWidth / 2 && line.opacity === '1' && parseFloat(line.bottom) === 0, line.height, line.backgroundColor === getComputedStyle(plain, '::after').backgroundColor,
+            held.getAttribute('aria-label'), plain.hasAttribute('vela-container')]""", self.site.url)
+        self.assertEqual(out[:3], [True, "2px", False])
+        self.assertTrue(out[3].endswith(", Banking"), out[3])
+        self.assertFalse(out[4])
+
     def test_the_list_of_all_tabs_finds_and_opens_one(self):
         self.js(ADD + "for (const each of ['north', 'south']) add(args[0] + '/' + each); await sleep(900); document.getElementById('vela-all-tabs-button').doCommand(); await sleep(400)", self.site.url)
         self.assertEqual(self.js("return document.activeElement.id"), "vela-tab-search")

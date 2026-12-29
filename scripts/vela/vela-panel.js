@@ -41,7 +41,7 @@ function workspaces() {
     const current = space.uuid === manager.activeWorkspace;
     const tabs = [...manager.allStoredTabs].filter(tab => !tab.closing && !tab.hasAttribute("zen-empty-tab") && !tab.hasAttribute("zen-essential") && tab.getAttribute("zen-workspace-id") === space.uuid).length;
     if (renaming === space.uuid) {
-      const field = el("input", { class: "v-field", value: space.name, maxlength: 60, "aria-label": "Workspace name", onblur: () => { if (renaming) name(field); },
+      const field = el("input", { class: "v-field", value: space.name, maxlength: 60, "aria-label": "Workspace name", onblur: () => { if (renaming && field.value !== space.name) name(field); },
         onkeydown: event => { if (event.key === "Enter") name(field); if (event.key === "Escape") { event.stopPropagation(); renaming = null; draw(); } } });
       queueMicrotask(() => { field.focus(); field.select(); });
       return el("li", { class: "v-item", "data-key": space.uuid }, mark(space), field);
@@ -64,6 +64,10 @@ function workspaces() {
     const made = await manager.createAndSaveWorkspace(title);
     renaming = made?.uuid ?? null;
     draw();
+    // Entering the new workspace hands the keyboard to its page once the switch is done; the name comes first.
+    const back = () => requestAnimationFrame(() => { if (renaming) { owner.SidebarController.browser?.focus(); list.querySelector(".v-field")?.focus(); } });
+    owner.addEventListener("TabSwitchDone", back, { once: true });
+    setTimeout(() => owner.removeEventListener("TabSwitchDone", back), 2000);
   });
   panel.append(list, el("div", { class: "v-foot" }, add));
   listKeys(list);

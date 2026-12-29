@@ -48,6 +48,9 @@ python3 "$root/scripts/vela-overlay.py" brand "$omni"
 rm -f "$work/zen-$version/browser/omni.ja"
 (cd "$omni" && zip -q -r -0 "$work/zen-$version/browser/omni.ja" .)
 python3 "$root/scripts/vela-overlay.py" newtab "$work/zen-$version" "$work/vela-home.css"
+# As in the package: Zen's own updater would replace the preview and offer Zen under Vela's name.
+mkdir -p "$work/zen-$version/distribution"
+echo '{"policies":{"DisableAppUpdate":true}}' > "$work/zen-$version/distribution/policies.json"
 for candidate in "$work/zen-$version/omni.ja" "$work/zen-$version/browser/omni.ja" "$work/zen-$version/updated/omni.ja" "$work/zen-$version/updated/browser/omni.ja"; do
   if [ -e "$candidate" ]; then
     stat -c 'Archive candidate: %F %s bytes %n' "$candidate"
