@@ -15,6 +15,7 @@
     downloads: "about:downloads",
     extensions: "about:addons",
     settings: "about:preferences",
+    vela: "about:vela",
   };
   /** Favicons Firefox has already resolved; nothing else is loaded into privileged chrome. */
   const TRUSTED_ICON = /^(?:chrome:|resource:|page-icon:|cached-favicon:|moz-remote-image:|data:image\/)/i;
@@ -43,6 +44,13 @@
   // END GENERATED APPS
   const APP_BY_ID = new Map(PROAIRETOS_APPS.map(app => [app.id, app]));
   const normalizeAppSearch = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+  const VELA = "chrome://browser/content/vela/";
+  const { VelaBridge } = ChromeUtils.importESModule(VELA + "VelaBridge.sys.mjs");
+  const { VelaPages } = ChromeUtils.importESModule(VELA + "VelaPages.sys.mjs");
+  const { VelaSync } = ChromeUtils.importESModule(VELA + "VelaSync.sys.mjs");
+  // Before any tab loads, so an about:vela tab left open last time comes back.
+  VelaPages.register();
 
   function webPageURL(spec) {
     if (!spec || spec.length > 8192) return null;
@@ -592,32 +600,92 @@
     appsPopup.addEventListener("popupshown", () => appSearch.focus());
     appsPopup.addEventListener("popuphidden", () => appsButton.setAttribute("aria-expanded", "false"));
 
-    /* Send only the page title and address, in a fragment consumed by Mneme's draft screen. */
+    /* ---------- The page menu: Capture, Mneme and ProairetOS ----------
+     * What was right-clicked goes along: the selected words, else the link, else the page. The words travel in the
+     * address's # part, which no server receives; in the ProairetOS session they go straight to the app. Private
+     * windows have none of these: nothing leaves one for ProairetOS.
+     */
     const pageMenu = document.getElementById("contentAreaContextMenu");
     const savePage = document.getElementById("context-savepage");
     if (pageMenu && savePage && !privateWindow) {
-      const saveToMneme = xul("menuitem", { id: "vela-save-to-mneme", label: "Save page to Mneme", hidden: "true" });
-      savePage.after(saveToMneme);
-      const pageForMneme = () => {
+      const item = (id, run) => {
+        const element = xul("menuitem", { id, hidden: "true" });
+        element.addEventListener("command", run);
+        return element;
+      };
+      const picked = () => {
         const context = typeof gContextMenu === "undefined" ? null : gContextMenu;
-        if (!context?.browser || context.inFrame || savePage.hidden) return null;
-        return webPageURL(context.browser.currentURI?.spec);
+        if (!context?.browser) return null;
+        const page = webPageURL(context.browser.currentURI?.spec);
+        const title = (context.browser.contentTitle || "").trim();
+        const words = context.isContentSelected ? (context.selectionInfo?.fullText || context.selectedText || "").trim() : "";
+        const link = context.onLink ? webPageURL(context.linkURL) : null;
+        if (words) return { what: "selection", text: words, url: page?.href || "", title };
+        if (link) return { what: "link", text: "", url: link.href, title: (context.linkTextStr || "").trim() };
+        // A picture, a video or a field has a menu of its own; the page is offered where Firefox offers to save it.
+        return page && !context.inFrame && !savePage.hidden ? { what: "page", text: "", url: page.href, title } : null;
       };
-      const updateSaveToMneme = event => {
-        if (event.target === pageMenu) saveToMneme.hidden = !pageForMneme();
+      const send = async (address, needs) => {
+        const browser = gContextMenu?.browser || window.gBrowser.selectedBrowser;
+        const userContextId = tabContainer(window.gBrowser.getTabForBrowser(browser));
+        if (VelaBridge.app && Services.prefs.getBoolPref("vela.proairetos.openInApp", true)) {
+          const { can } = await VelaBridge.about();
+          if ((!needs || can.includes(needs)) && await VelaBridge.open(address)) return;
+        }
+        openInVela(address, userContextId);
       };
-      pageMenu.addEventListener("popupshowing", updateSaveToMneme);
-      saveToMneme.addEventListener("command", () => {
-        const page = pageForMneme();
-        if (!page) return;
-        const browser = gContextMenu.browser;
-        const url = appURL(APP_BY_ID.get("mneme"));
-        const title = (browser.contentTitle || "").trim().slice(0, 512);
-        url.hash = new URLSearchParams({ "vela-page": "1", title, url: page.href }).toString();
-        const tab = window.gBrowser.getTabForBrowser(browser);
-        window.openWebLinkIn(url.href, "tab", { userContextId: tabContainer(tab), inBackground: false });
+      const toCapture = item("vela-send-to-capture", () => {
+        const what = picked();
+        if (what) void send(VelaBridge.captureAddress([what.text || what.title, what.url].filter(Boolean).join("\n")), "capture");
       });
-      cleanups.push(() => { pageMenu.removeEventListener("popupshowing", updateSaveToMneme); saveToMneme.remove(); });
+      const toMneme = item("vela-save-to-mneme", async () => {
+        const what = picked();
+        if (!what) return;
+        const page = what.what === "link" ? { title: what.title || what.url, url: what.url } : { title: what.title, url: what.url, text: what.text };
+        // Older versions of ProairetOS read a shorter address and only the page's name and address.
+        const address = VelaBridge.noteAddress(page);
+        await send(address, what.text || address.length > 4096 ? "note-text" : null);
+      });
+      const linkThere = item("vela-link-in-proairetos", async () => {
+        const link = webPageURL(gContextMenu?.linkURL)?.href;
+        if (link && !(await VelaBridge.open(link))) openInVela(link);
+      });
+      const linkHere = item("vela-link-in-vela", () => {
+        const link = webPageURL(gContextMenu?.linkURL)?.href;
+        if (link) openInVela(link);
+      });
+      const pageThere = item("vela-page-in-proairetos", async () => {
+        const page = webPageURL(gContextMenu?.browser?.currentURI?.spec)?.href;
+        if (page && !(await VelaBridge.open(page))) say("ProairetOS didn’t open this page.");
+      });
+      const update = event => {
+        if (event.target !== pageMenu) return;
+        const what = picked();
+        const name = { selection: "selection", link: "link", page: "page" }[what?.what];
+        toCapture.hidden = !what || !Services.prefs.getBoolPref("vela.proairetos.capture", true);
+        toMneme.hidden = !what || !Services.prefs.getBoolPref("vela.proairetos.mneme", true);
+        toCapture.setAttribute("label", `Send ${name} to Capture`);
+        toMneme.setAttribute("label", `Save ${name} to Mneme`);
+        const inSession = Boolean(VelaBridge.app);
+        const link = gContextMenu?.onLink && VelaBridge.supports(gContextMenu.linkURL);
+        linkThere.hidden = linkHere.hidden = !inSession || !link;
+        pageThere.hidden = !inSession || what?.what !== "page" || !VelaBridge.supports(what.url);
+      };
+      linkThere.setAttribute("label", "Open link in ProairetOS");
+      linkHere.setAttribute("label", "Open link in Vela");
+      pageThere.setAttribute("label", "Open page in ProairetOS");
+      savePage.after(toCapture, toMneme, pageThere);
+      (document.getElementById("context-openlinkintab") || savePage).after(linkThere, linkHere);
+      pageMenu.addEventListener("popupshowing", update);
+      cleanups.push(() => pageMenu.removeEventListener("popupshowing", update));
+    }
+
+    /** One line from the browser, in Firefox's own notification bar. */
+    function say(text) {
+      const box = window.gNotificationBox;
+      if (!box || window.closed) return;
+      box.getNotificationWithValue("vela-notice")?.close();
+      void box.appendNotification("vela-notice", { label: text, priority: box.PRIORITY_INFO_MEDIUM });
     }
 
     // Moving to another place in the rail closes an open Bookmarks or History panel, so the light follows the click.
@@ -851,7 +919,7 @@
     }
     const openProairetos = xul("menuitem", { label: "Open Proairetos" });
     openProairetos.addEventListener("command", () => openApp(APP_BY_ID.get("proairetos")));
-    const openSettings = xul("menuitem", { label: "Settings" });
+    const openSettings = xul("menuitem", { label: "Browser settings" });
     openSettings.addEventListener("command", () => openPlace("settings"));
     // A privileged browser-owned settings panel; never expose preference writes to web content.
     const appearance = xul("panel", { id: "vela-appearance", type: "arrow", role: "dialog", "aria-label": "Vela appearance" });
@@ -903,13 +971,15 @@
     cleanups.push(() => appearance.remove());
     appearance.addEventListener("popupshowing", syncAppearance);
     watchPref("vela.", syncAppearance);
+    const openVela = xul("menuitem", { id: "vela-menu-settings", label: "Vela settings" });
+    openVela.addEventListener("command", () => openPlace("vela"));
     const openAppearance = xul("menuitem", { label: "Appearance" });
     openAppearance.addEventListener("command", () => {
       window.setTimeout(() => {
         if (!window.closed && appearance.isConnected) appearance.openPopup(velaButton, "after_end", 0, 4);
       }, 0);
     });
-    menu.append(colorsHeading, velaColors, systemColors, xul("menuseparator"), openAppearance, openProairetos, openSettings);
+    menu.append(colorsHeading, velaColors, systemColors, xul("menuseparator"), openAppearance, openProairetos, openVela, openSettings);
     velaButton.append(menu);
 
     function placeToolbarButtons() {
@@ -1057,77 +1127,21 @@
     watchPref("vela.theme.colors", applyColors);
     cleanups.push(() => window.clearInterval(paletteTimer));
 
-    /* ---------- Proairetos's own pages open in ProairetOS ----------
-     * Vela keeps its own browser storage, so proairetos.com in a tab knows neither the account nor the apps added
-     * (an add-on showed "Add" though it was added). In the ProairetOS session such a page is handed to the app instead:
-     * an add-on opens in its own window, Today, Settings and the other places on the desktop. Elsewhere, or with
-     * vela.proairetos.openInApp false, the page loads in Vela as before. The app keeps the page's # part (Save page to
-     * Mneme's draft). The same lists are in Proairetos's
-     * packages/desktop-app/siteLink.cjs, which checks the address again.
+    /* ---------- Proairetos's own pages and sync ----------
+     * proairetos.com's pages go to ProairetOS (VelaBridge.watchPages); a tab made here stays in Vela.
      */
-    const PROAIRETOS_APP = "/opt/Proairetos/proairetos";
-    const PROAIRETOS_SITES = new Set(["proairetos.com", "www.proairetos.com"]);
-    const PROAIRETOS_PLACES = new Set([
-      "today", "reflect", "capture", "compass", "plan", "journal", "insights", "schedule", "review", "settings",
-      "calendar", "meditate", "connections", "browser", "files", "photos", "reader", "calculator", "clock", "media",
-      "workspace", "studio",
-    ]);
-    const proairetosApp = (() => {
-      if (!(Services.env.get("XDG_CURRENT_DESKTOP") || "").split(":").includes("Proairetos")) return null;
-      try {
-        const file = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
-        file.initWithPath(PROAIRETOS_APP);
-        return file.exists() && file.isExecutable() ? file : null;
-      } catch {
-        return null;
-      }
-    })();
-    const forProairetos = spec => {
-      let url;
-      try { url = new URL(spec); } catch { return false; }
-      if (url.protocol !== "https:" || !PROAIRETOS_SITES.has(url.hostname) || url.port || url.username || url.password) return false;
-      if (spec.length > 8192 || url.search.length > 400) return false;
-      const parts = url.pathname.split("/").filter(Boolean);
-      if (!parts.length) return true;
-      const first = parts[0].toLowerCase();
-      return (first !== "proairetos" && APP_BY_ID.has(first)) || first === "praxis" || (parts.length === 1 && PROAIRETOS_PLACES.has(first));
-    };
-    if (proairetosApp) {
-      const { STATE_START, STATE_IS_DOCUMENT } = Ci.nsIWebProgressListener;
-      let lastHanded = { spec: "", at: 0 };
-      const handOver = (browser, request, spec) => {
-        try { request.cancel(Cr.NS_BINDING_ABORTED); } catch {}
-        try { browser.stop(); } catch {}
-        const now = Date.now();
-        if (spec !== lastHanded.spec || now - lastHanded.at > 2000) {
-          lastHanded = { spec, at: now };
-          try {
-            const process = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess);
-            process.init(proairetosApp);
-            process.runwAsync(["--proairetos-session", "--proairetos-open-url=" + spec], 2);
-          } catch (error) {
-            console.warn("Vela: could not open the page in ProairetOS", error);
-            return;
-          }
-        }
-        // A tab opened only for this page has nothing to show: take it away, as long as others are left.
-        window.setTimeout(() => {
-          const tab = window.gBrowser.getTabForBrowser(browser);
-          if (!tab || tab.closing || browser.canGoBack || window.gBrowser.tabs.length < 2) return;
-          if (["", "about:blank"].includes(urlOf(tab))) window.gBrowser.removeTab(tab);
-        }, 0);
-      };
-      const handing = {
-        onStateChange(browser, webProgress, request, flags) {
-          if (!(flags & STATE_START) || !(flags & STATE_IS_DOCUMENT) || !webProgress?.isTopLevel) return;
-          if (!Services.prefs.getBoolPref("vela.proairetos.openInApp", true)) return;
-          let spec;
-          try { spec = request.QueryInterface(Ci.nsIChannel).URI.spec; } catch { return; }
-          if (forProairetos(spec)) handOver(browser, request, spec);
-        },
-      };
-      window.gBrowser.addTabsProgressListener(handing);
-      cleanups.push(() => window.gBrowser.removeTabsProgressListener(handing));
+    function openInVela(spec, userContextId = tabContainer(window.gBrowser.selectedTab)) {
+      const tab = window.gBrowser.addTab(spec, { userContextId, inBackground: false, triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({ userContextId }) });
+      VelaBridge.keepHere(tab.linkedBrowser);
+      window.gBrowser.selectedTab = tab;
+    }
+    if (!privateWindow) {
+      VelaBridge.watchPages();
+      VelaSync.start();
+      const { tabContainer: realTabs } = window.gBrowser;
+      const tabsMoved = () => VelaSync.tabsChanged();
+      for (const name of ["TabOpen", "TabClose", "TabAttrModified", "TabMove"]) realTabs.addEventListener(name, tabsMoved);
+      cleanups.push(() => { for (const name of ["TabOpen", "TabClose", "TabAttrModified", "TabMove"]) realTabs.removeEventListener(name, tabsMoved); });
     }
 
     renderTabs();

@@ -31,6 +31,7 @@ if tag not in s or style not in s:
 # Files under chrome://browser/content/: (packaged name, source in scripts/, or None for the joined stylesheet).
 assets = [("vela-native.js", "vela-native.js"), ("vela-logo.svg", "vela.svg"), ("vela-logo-tint.svg", "vela-logo-tint.svg"), ("vela-styles.css", None),
           ("fonts/eb-garamond-500.woff2", "fonts/eb-garamond-500.woff2")]
+assets += [("vela/" + part.name, "vela/" + part.name) for part in sorted(Path("scripts/vela").iterdir()) if part.is_file()]
 assets += [("vela-icons/" + icon.name, "vela-icons/" + icon.name) for icon in sorted(Path("scripts/vela-icons").glob("*.svg"))]
 
 lines = m.splitlines(keepends=True)
@@ -52,6 +53,7 @@ xhtml.write_text(s)
 jar.write_text("".join(lines))
 
 shutil.rmtree(content / "vela-icons", ignore_errors=True)
+shutil.rmtree(content / "vela", ignore_errors=True)
 for name, source in assets:
     target = content / name
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -60,8 +62,8 @@ for name, source in assets:
     else:
         # The window's stylesheet and the curated mods, embedded in Firefox's own files:
         # no extension, Sine, or user profile stylesheet needed.
-        target.write_bytes(Path("scripts/vela-chrome.css").read_bytes() + b"\n" +
-                           Path("scripts/vela-curated-mods.css").read_bytes())
+        target.write_bytes(b"\n".join(Path("scripts", part).read_bytes() for part in
+                           ("vela/tokens.css", "vela-chrome.css", "vela-curated-mods.css")))
 
 # The new tab page (about:home, about:newtab) loads its own stylesheets; Vela's goes at their end.
 begin, end = "/* vela-home begin */", "/* vela-home end */"

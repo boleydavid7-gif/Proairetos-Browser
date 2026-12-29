@@ -56,6 +56,12 @@ jobs:
           trap 'rm -rf "$profile"' EXIT
           timeout 60s xvfb-run -a vela --headless --no-remote --profile "$profile" --screenshot "$profile/smoke.png" about:blank
           test -s "$profile/smoke.png"
+      # Nothing is signed or released unless the installed package passes these.
+      - name: Try the installed package in the real browser
+        run: |
+          sudo apt-get install -y -q xdotool imagemagick openbox
+          test "$(python3 scripts/vela-upstream.py engine /opt/vela)" = "$(python3 -c 'import json; print(json.load(open("scripts/vela-release.json"))["firefox"])')"
+          scripts/test/run.sh /opt/vela
       - name: Sign release package
         if: startsWith(github.ref, 'refs/tags/vela-') || inputs.release != ''
         env:

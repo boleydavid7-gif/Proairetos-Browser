@@ -60,6 +60,8 @@ python3 scripts/vela-overlay.py icons "$app"
 sed -i -e 's/^Vendor=.*/Vendor=ProairetOS/' -e 's/^Name=.*/Name=Vela/' -e '/^SourceRepository=/d' -e '/^\[AppUpdate\]/,$d' "$app/application.ini"
 mkdir -p "$app/browser/defaults/preferences" "$app/distribution"
 python3 scripts/vela-overlay.py prefs "$app/browser/defaults/preferences/vela-prefs.js" default
+# The installed version, shown in Vela settings beside the last update check.
+printf 'pref("vela.package.version", "%s");\n' "$version" >> "$app/browser/defaults/preferences/vela-prefs.js"
 cat > "$app/distribution/policies.json" <<'JSON'
 {
   "policies": {

@@ -4,6 +4,8 @@ on:
     branches:
       - vela-upgrade
       - vela-package-version
+      - vela-improvements
+      - claude/vela-improvements
   pull_request:
     branches:
       - proairetos
@@ -21,7 +23,7 @@ jobs:
         with:
           node-version: '24'
       - name: Check JavaScript syntax and Vela source
-        run: node scripts/check-vela-port.mjs
+        run: node scripts/check-vela-port.mjs && python3 scripts/test/test_upstream.py
 
   preview:
     needs: source

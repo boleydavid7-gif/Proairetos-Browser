@@ -1,0 +1,129 @@
+/* Vela's design system: every measure, color, state and motion the browser's own surfaces use.
+ *
+ * The one place these are set. The window (vela-chrome.css), the sidebar's panels and about:vela (vela-page.css) and
+ * the new tab page (vela-home.css, where build-vela-home.py writes this sheet in) all read them; a new part takes a
+ * token, never a size or color of its own. docs/VELA_DESIGN_SYSTEM.md says what each is for.
+ */
+:root {
+  /* Spacing: steps of 4 px (2 only inside a control). */
+  --vela-space-half: 2px;
+  --vela-space-1: 4px;
+  --vela-space-2: 8px;
+  --vela-space-3: 12px;
+  --vela-space-4: 16px;
+  --vela-space-5: 20px;
+  --vela-space-6: 24px;
+  --vela-space-8: 32px;
+  --vela-space-10: 40px;
+  --vela-space-12: 48px;
+
+  /* Type: five sizes, each with its line. The interface takes the system's face; the serif is the wordmark's alone. */
+  --vela-font: system-ui, sans-serif;
+  --vela-serif: "Vela Serif", "EB Garamond", Georgia, serif;
+  --vela-caption: 12px;
+  --vela-caption-line: 16px;
+  --vela-label: 13px;
+  --vela-label-line: 18px;
+  --vela-body: 14px;
+  --vela-body-line: 20px;
+  --vela-subtitle: 18px;
+  --vela-subtitle-line: 24px;
+  --vela-title: 28px;
+  --vela-title-line: 36px;
+  --vela-strong: 600;
+
+  /* Icons: 16 px inside small controls, 20 px everywhere else, all drawn with one 1.5 px line at any size. */
+  --vela-icon-small: 16px;
+  --vela-icon: 20px;
+
+  /* Controls: 24 px inside a tab or a row, 32 px as a rule, 40 px where a destination is a whole place. */
+  --vela-control-small: 24px;
+  --vela-control: 32px;
+  --vela-control-large: 40px;
+
+  /* Corners: controls, cards and panels. A field that takes typing at the top of the window is a pill. */
+  --vela-radius-small: 4px;
+  --vela-radius: 6px;
+  --vela-radius-card: 8px;
+  --vela-radius-panel: 8px;
+  --vela-radius-pill: 999px;
+
+  /* Motion: quick for a state, steady for something that moves, slower for a panel. One curve in, one out. */
+  --vela-fast: 120ms;
+  --vela-steady: 200ms;
+  --vela-slow: 280ms;
+  --vela-ease: cubic-bezier(.1, .9, .2, 1);
+  --vela-ease-out: cubic-bezier(.7, 0, 1, .5);
+
+  /* Color roles, Vela's own palette. */
+  --vela-window: light-dark(#ece6da, #171b21);
+  --vela-layer: light-dark(#f8f4ec, #22272f);
+  --vela-surface: light-dark(#fffdf8, #2b313a);
+  --vela-raised: light-dark(#fffdf8, #2b313a);
+  --vela-text: light-dark(#2a2118, #eef0f3);
+  --vela-accent: light-dark(#9a5709, #f0a830);
+  --vela-accent-ink: light-dark(#ffffff, #2a1a06);
+  --vela-danger: light-dark(#b3261e, #ff9d94);
+  --vela-good: light-dark(#1f6b3a, #7fd39b);
+  --vela-warn: light-dark(#7a5200, #f3c969);
+}
+
+/* System colors: the desktop's light or dark scheme and its accent. */
+:root[vela-colors="system"] {
+  --vela-window: color-mix(in srgb, Canvas 92%, CanvasText 8%);
+  --vela-layer: color-mix(in srgb, Canvas 98%, CanvasText 2%);
+  --vela-surface: color-mix(in srgb, Canvas 94%, CanvasText 6%);
+  --vela-raised: color-mix(in srgb, Canvas 96%, CanvasText 4%);
+  --vela-text: CanvasText;
+  --vela-accent: AccentColor;
+  --vela-accent-ink: AccentColorText;
+}
+/* In a ProairetOS session, the colors chosen there (VelaPalette.sys.mjs). */
+:root[vela-colors="system"][vela-desktop-palette] {
+  --vela-window: var(--lamplight-base);
+  --vela-layer: var(--lamplight-surface);
+  --vela-surface: var(--lamplight-raised);
+  --vela-raised: var(--lamplight-raised);
+  --vela-text: var(--lamplight-text);
+  --vela-accent: var(--lamplight-accent);
+  --vela-accent-ink: var(--lamplight-base);
+}
+
+/* What follows from the roles: the same share of ink or accent in every palette, so states look alike everywhere. */
+:root {
+  --vela-muted: color-mix(in srgb, var(--vela-text) 72%, var(--vela-window));
+  --vela-disabled: color-mix(in srgb, var(--vela-text) 40%, transparent);
+  --vela-hairline: color-mix(in srgb, var(--vela-text) 9%, transparent);
+  --vela-edge: color-mix(in srgb, var(--vela-text) 16%, transparent);
+  /* States: pointed at, pressed, selected, selected and pointed at. */
+  --vela-hover: color-mix(in srgb, var(--vela-text) 6%, transparent);
+  --vela-press: color-mix(in srgb, var(--vela-text) 4%, transparent);
+  --vela-selected: color-mix(in srgb, var(--vela-text) 9%, transparent);
+  --vela-selected-hover: color-mix(in srgb, var(--vela-text) 12%, transparent);
+  --vela-focus: var(--vela-text);
+  --vela-focus-ring: 2px solid var(--vela-focus);
+  --vela-tint: color-mix(in srgb, var(--vela-accent) 16%, transparent);
+  /* Elevation: a card is an edge, only what floats casts a shadow. */
+  --vela-float: 0 8px 16px rgb(0 0 0 / .14), 0 0 1px rgb(0 0 0 / .2);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --vela-muted: var(--vela-text);
+    --vela-hairline: color-mix(in srgb, var(--vela-text) 45%, transparent);
+    --vela-edge: color-mix(in srgb, var(--vela-text) 70%, transparent);
+    --vela-selected: color-mix(in srgb, var(--vela-text) 18%, transparent);
+  }
+}
+@media (forced-colors: active) {
+  :root, :root[vela-colors] {
+    --vela-window: Canvas; --vela-layer: Canvas; --vela-surface: Field; --vela-raised: Canvas;
+    --vela-text: CanvasText; --vela-muted: CanvasText; --vela-disabled: GrayText; --vela-accent: Highlight; --vela-accent-ink: HighlightText;
+    --vela-hairline: CanvasText; --vela-edge: CanvasText; --vela-focus: Highlight;
+    --vela-hover: Highlight; --vela-press: Highlight; --vela-selected: Highlight; --vela-selected-hover: Highlight; --vela-tint: Canvas;
+    --vela-danger: CanvasText; --vela-good: CanvasText; --vela-warn: CanvasText; --vela-float: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --vela-fast: 0ms; --vela-steady: 0ms; --vela-slow: 0ms; }
+}

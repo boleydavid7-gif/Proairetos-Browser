@@ -36,6 +36,10 @@ LAYOUT = {
 }
 
 
+# The window's stylesheet: the design system first, then the window, then the curated mods.
+STYLES = ("vela/tokens.css", "vela-chrome.css", "vela-curated-mods.css")
+
+
 def window(omni: Path, home: Path) -> None:
     content = omni / "chrome/browser/content/browser"
     xhtml = content / "browser.xhtml"
@@ -49,8 +53,10 @@ def window(omni: Path, home: Path) -> None:
     shutil.copyfile(ROOT / "scripts/vela.svg", content / "vela-logo.svg")
     shutil.copyfile(ROOT / "scripts/vela-logo-tint.svg", content / "vela-logo-tint.svg")
     shutil.copyfile(ROOT / "scripts/vela-native.js", content / "vela-native.js")
-    (content / "vela-styles.css").write_bytes(
-        (ROOT / "scripts/vela-chrome.css").read_bytes() + b"\n" + (ROOT / "scripts/vela-curated-mods.css").read_bytes())
+    # Vela's modules, its pages and the design system's sheet (chrome://browser/content/vela/).
+    shutil.rmtree(content / "vela", ignore_errors=True)
+    shutil.copytree(ROOT / "scripts/vela", content / "vela")
+    (content / "vela-styles.css").write_bytes(b"\n".join((ROOT / "scripts" / name).read_bytes() for name in STYLES))
     s = xhtml.read_text()
     if "vela-native.js" not in s:
         anchors = list(re.finditer(

@@ -40,8 +40,12 @@ assert.ok(browser.includes('toggleMuteAudio(tab)') && browser.includes('soundpla
 assert.ok(browser.includes('gZenWorkspaces') && browser.includes('changeWorkspaceWithID'), 'workspace picker uses Zen native workspace manager');
 assert.ok(browser.includes('tabContextMenu'), 'right-click opens Firefox\'s own tab menu');
 assert.ok(!browser.includes('zen.tabs.vertical.right-side'), 'Vela does not force Zen\'s sidebar to the right');
-assert.ok(browser.includes('.includes("Proairetos")') && browser.includes('"/opt/Proairetos/proairetos"')
-  && browser.includes('"--proairetos-open-url=" + spec') && browser.includes('vela.proairetos.openInApp')
+const modules = Object.fromEntries(readdirSync(resolve(root, 'scripts/vela')).map(name => [name, read('scripts/vela/' + name)]));
+const bridge = modules['VelaBridge.sys.mjs'];
+for (const name of Object.keys(modules).filter(each => /js$/.test(each))) execFileSync('node', ['--check', '--input-type=module'], { input: modules[name] });
+assert.ok(bridge.includes('.includes("Proairetos")') && bridge.includes('"/opt/Proairetos/proairetos"')
+  && bridge.includes('--proairetos-open-url=') && bridge.includes('vela.proairetos.openInApp')
+  && bridge.includes('privateBrowsingId') && browser.includes('VelaBridge.watchPages()')
   && velaPrefs.includes('name: vela.proairetos.openInApp'),
   'proairetos.com pages go to ProairetOS only in its session, and the choice can be turned off');
 assert.ok(!browser.includes('PathUtils.homeDir'), 'PathUtils.homeDir does not exist in this Firefox');
@@ -78,7 +82,7 @@ assert.ok(browser.includes('TRUSTED_ICON'), 'only favicons Firefox resolved are 
 const icons = new Set(readdirSync(resolve(root, 'scripts/vela-icons')));
 const named = new Set([
   ...[...chrome.matchAll(/url\("vela-icons\/([^"]+)"\)/g)].map(m => m[1]),
-  ...[...browser.matchAll(/chrome:\/\/browser\/content\/vela-icons\/([^"]+)"/g)].map(m => m[1]),
+  ...[...(browser + Object.values(modules).join('')).matchAll(/chrome:\/\/browser\/content\/vela-icons\/([^"]+)"/g)].map(m => m[1]),
   'workspaces.svg', 'speaker.svg', 'speaker-muted.svg',
 ]);
 for (const icon of named) assert.ok(icons.has(icon), `missing icon: scripts/vela-icons/${icon}`);

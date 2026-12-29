@@ -1,3 +1,6 @@
+# Every day: is a newer Zen or Firefox out than the one Vela is built on? When a newer Zen is, a package is built from it
+# and tried in the real browser, and kept as an artifact to look at. Nothing is published, signed or changed here: the
+# pin in scripts/vela-release.json is moved by a person, after reading the release notes and security advisories.
 name: Vela upstream release check
 on:
   workflow_dispatch:
@@ -8,21 +11,54 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      candidate: ${{ steps.compare.outputs.candidate }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: proairetos
-      - name: Compare pinned engine with upstream release
+      - name: Compare with Zen and Mozilla
+        id: compare
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          pinned=$(python3 -c 'import json; print(json.load(open("scripts/vela-release.json"))["zen"])')
-          latest=$(gh api repos/zen-browser/desktop/releases/latest --jq .tag_name)
-          [[ "$latest" =~ ^[0-9][A-Za-z0-9.+~-]*$ ]] || { echo "Unexpected upstream tag" >&2; exit 1; }
-          printf 'Pinned Zen: %s\nLatest stable-channel Zen: %s\n' "$pinned" "$latest" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$pinned" != "$latest" ]; then
-            echo "::warning::Vela engine pin differs from upstream; review release notes and security fixes."
-            echo 'Review upstream changes, verify the archive checksum and run Vela compatibility tests before updating the pin.' >> "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
+          gh api repos/zen-browser/desktop/releases/latest > "$RUNNER_TEMP/zen.json"
+          curl -fsS --proto '=https' -o "$RUNNER_TEMP/firefox.json" https://product-details.mozilla.org/1.0/firefox_versions.json
+          status=0
+          python3 scripts/vela-upstream.py check "$RUNNER_TEMP/zen.json" "$RUNNER_TEMP/firefox.json" --candidate "$RUNNER_TEMP/candidate.json" | tee -a "$GITHUB_STEP_SUMMARY" || status=${PIPESTATUS[0]}
+          [ ! -f "$RUNNER_TEMP/candidate.json" ] || echo "candidate=$(cat "$RUNNER_TEMP/candidate.json")" >> "$GITHUB_OUTPUT"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          [ "$status" = 0 ] || [ "$status" = 3 ]
+      - name: Say so
+        if: steps.compare.outputs.status == '3'
+        run: echo "::warning::A newer Zen or Firefox is out. Review its release notes and security fixes."
+  candidate:
+    needs: check
+    if: needs.check.outputs.candidate != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: proairetos
+      - name: Tools
+        run: sudo apt-get update -q && sudo apt-get install -y -q librsvg2-bin zip unzip xvfb xdotool imagemagick openbox
+      - name: Package the newer release
+        env:
+          CANDIDATE: ${{ needs.check.outputs.candidate }}
+        run: |
+          printf '%s\n' "$CANDIDATE" > scripts/vela-release.json
+          VELA_REVISION=0 scripts/package-vela-deb.sh dist
+          sudo apt-get install -y -q ./dist/vela_*_amd64.deb
+          echo "Built on Firefox $(python3 scripts/vela-upstream.py engine /opt/vela)." >> "$GITHUB_STEP_SUMMARY"
+      - name: Try it in the real browser
+        run: scripts/test/run.sh /opt/vela
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vela-candidate-not-for-release
+          path: dist/*.deb
+          if-no-files-found: ignore
+          retention-days: 14

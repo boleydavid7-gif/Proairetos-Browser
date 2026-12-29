@@ -1,0 +1,651 @@
+/* Vela's sync, through the ProairetOS account that is signed in on this device. Off until the person turns it on.
+ *
+ * Vela has no account and no sign-in of its own. It keeps one small file in the private folder it shares with
+ * ProairetOS (VelaBridge.sys.mjs), and ProairetOS syncs what is in it with everything else of the account: sealed with
+ * the account's key before it leaves the device, into whichever storage the person chose, or not at all while the
+ * account keeps things on this device only. Each device writes only its own copy, and every device works the same
+ * result out of all of them:
+ *
+ *   entries   key -> { t: when it changed, v: value } or { t, d: 1 } once removed. The newest change wins.
+ *             b:<guid> a bookmark or folder, o:<guid> a folder's order, s:pinned the new tab page's shortcuts,
+ *             p:<name> one of Vela's settings, w:<uuid> a workspace's name, icon and place
+ *   tabs      this device's open tabs, shown on the other devices and opened there only when asked
+ *
+ * Private windows are never read. What a removal elsewhere may do here is limited: a workspace that still has tabs, or a
+ * folder that still has bookmarks, stays; and when much of what was here is suddenly gone, nothing is removed from
+ * the account (`held`). Data already in the profile is only ever added to, updated or removed item by item.
+ */
+import { setTimeout, clearTimeout } from "resource://gre/modules/Timer.sys.mjs";
+
+const lazy = {};
+ChromeUtils.defineESModuleGetters(lazy, {
+  AboutNewTab: "resource:///modules/AboutNewTab.sys.mjs",
+  AsyncShutdown: "resource://gre/modules/AsyncShutdown.sys.mjs",
+  NewTabUtils: "resource://gre/modules/NewTabUtils.sys.mjs",
+  PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
+  PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
+  VelaBridge: "chrome://browser/content/vela/VelaBridge.sys.mjs",
+});
+
+const ON = "vela.sync.enabled";
+export const KINDS = ["bookmarks", "shortcuts", "preferences", "workspaces", "tabs"];
+const PINNED = "browser.newtabpage.pinned";
+const SPACE_ICON = /^chrome:\/\/browser\/skin\/zen-icons\/selectable\/[\w-]+\.svg$/;
+const GUID = /^[A-Za-z0-9_-]{12}$/;
+const UUID = /^\{?[0-9a-fA-F-]{36}\}?$/;
+const FORGET_AFTER = 180 * 86400000;
+const TICK = 15000;
+const SETTLE = 4000;
+const LIMIT = 4 * 1024 * 1024;
+
+const oneOf = (...values) => value => values.includes(value);
+const isList = known => value => { try { const list = JSON.parse(value); return Array.isArray(list) && list.length <= 64 && list.every(each => typeof each === "string" && known.test(each)); } catch { return false; } };
+/** The settings that sync: how Vela looks and is arranged. Nothing about security, privacy, sites or this device. */
+export const SETTINGS = {
+  "vela.theme.colors": ["string", oneOf("vela", "system")],
+  "vela.tabs.hoverPreview": ["bool"],
+  "vela.mods.findbar": ["bool"],
+  "vela.mods.urlbar": ["bool"],
+  "vela.mods.menus": ["bool"],
+  "vela.apps.pinned": ["string", isList(/^[a-z]{2,20}$/)],
+  "vela.proairetos.openInApp": ["bool"],
+  "vela.rail.expanded": ["bool"],
+  "vela.rail.labels": ["bool"],
+  "vela.rail.items": ["string", isList(/^[a-z]{2,20}$/)],
+  "vela.home.continue": ["bool"],
+  "vela.home.shortcuts": ["bool"],
+  "vela.home.wallpaper": ["bool"],
+};
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const webAddress = spec => {
+  if (typeof spec !== "string" || spec.length > 4096) return null;
+  const url = URL.parse(spec);
+  return url && ["http:", "https:"].includes(url.protocol) && !url.username && !url.password ? url.href : null;
+};
+const words = (value, most) => typeof value === "string" ? value.slice(0, most) : "";
+
+/** The newest copy of every key among all devices' entries. Later wins; at the same moment the larger text does, so
+ *  every device settles on the same one. A time far ahead of this device's clock counts as now. */
+export function mergeEntries(lists, now = Date.now()) {
+  const merged = new Map();
+  for (const entries of lists) {
+    for (const [key, entry] of Object.entries(entries ?? {})) {
+      if (!entry || typeof entry.t !== "number" || !Number.isFinite(entry.t) || key.length > 200) continue;
+      const each = { ...entry, t: Math.min(entry.t, now + 300000) };
+      const known = merged.get(key);
+      if (!known || each.t > known.t || (each.t === known.t && JSON.stringify(each) > JSON.stringify(known))) merged.set(key, each);
+    }
+  }
+  return merged;
+}
+
+/** What this device's own changes since the last look are, put into its entries. Pure; `seen` is what was here then. */
+export function noteLocal({ entries, seen, now, local, kindOf, dates = {}, joined }) {
+  const next = { ...entries };
+  const changed = [];
+  const gone = Object.keys(seen).filter(key => local.has(kindOf(key)) && !(key in local.get(kindOf(key))));
+  const held = new Set();
+  for (const [kind, values] of local) {
+    const mine = Object.keys(seen).filter(key => kindOf(key) === kind);
+    const lost = gone.filter(key => kindOf(key) === kind);
+    // A great part of a kind vanishing at once is more likely a damaged or replaced profile than a wish.
+    if (lost.length > 20 && lost.length > mine.length / 2) { held.add(kind); continue; }
+    for (const key of lost) { next[key] = { t: Math.max(now, (entries[key]?.t ?? 0) + 1), d: 1 }; changed.push(key); }
+    for (const [key, value] of Object.entries(values)) {
+      if (key in seen && same(seen[key], value)) continue;
+      // The first time a kind is read, what is here is not a change made now: the account's own copy comes first.
+      const at = key in seen || joined.has(kind) ? Math.max(now, (entries[key]?.t ?? 0) + 1) : dates[key] ?? 1;
+      if (!(key in seen) && !joined.has(kind) && entries[key]) continue;
+      next[key] = { t: at, v: value };
+      changed.push(key);
+    }
+  }
+  return { entries: next, changed, held };
+}
+
+const KIND_OF = { b: "bookmarks", o: "bookmarks", s: "shortcuts", p: "preferences", w: "workspaces" };
+export const kindOf = key => KIND_OF[key[0]];
+
+class Sync {
+  #state = null;
+  #running = null;
+  #again = false;
+  #timer = 0;
+  #tick = 0;
+  #started = false;
+  #applying = false;
+  #inAt = 0;
+  #outText = { data: "", tabs: "" };
+  #tabsAt = 0;
+  #listeners = new Set();
+  #report = { held: [], devices: [], state: "off", lastRun: null, error: null };
+  #blockerAdded = false;
+
+  get on() { return Services.prefs.getBoolPref(ON, false); }
+  kindOn(kind) { return Services.prefs.getBoolPref("vela.sync." + kind, true); }
+  /** Why sync cannot run here, or null. */
+  get unavailable() {
+    if (lazy.PrivateBrowsingUtils.permanentPrivateBrowsing) return "private";
+    if (!lazy.VelaBridge.app) return "no-app";
+    if (!lazy.VelaBridge.folder) return "no-folder";
+    return null;
+  }
+  /** What the settings page shows: only what was read and done. */
+  get status() { return { on: this.on, unavailable: this.unavailable, ...this.#report }; }
+  onChange(listener) { this.#listeners.add(listener); return () => this.#listeners.delete(listener); }
+  #tell() { for (const listener of this.#listeners) { try { listener(this.status); } catch (error) { console.error(error); } } }
+
+  #path(name) { return PathUtils.join(PathUtils.profileDir, name); }
+  async #load() {
+    if (this.#state) return this.#state;
+    let stored = null;
+    try { stored = await IOUtils.readJSON(this.#path("vela-sync.json")); } catch { /* The first time, or unreadable: joined afresh. */ }
+    const valid = stored?.format === 1 && GUID_DEVICE.test(stored.device);
+    this.#state = valid
+      ? { format: 1, device: stored.device, entries: stored.entries ?? {}, seen: stored.seen ?? {}, alias: stored.alias ?? {}, joined: stored.joined ?? [], account: stored.account ?? null }
+      : { format: 1, device: Services.uuid.generateUUID().toString().slice(1, -1), entries: {}, seen: {}, alias: {}, joined: [], account: null };
+    return this.#state;
+  }
+  async #save() { await IOUtils.writeJSON(this.#path("vela-sync.json"), this.#state, { tmpPath: this.#path("vela-sync.json.tmp") }); }
+
+  /** Called by the first window. Does nothing but watch the switch until sync is turned on. */
+  start() {
+    if (this.#started) return;
+    this.#started = true;
+    Services.prefs.addObserver("vela.sync.", () => this.#follow());
+    this.#follow();
+  }
+  #follow() {
+    if (this.on && !this.unavailable) this.#listen(); else void this.#stop();
+    this.#tell();
+  }
+  #placesListener = () => { if (!this.#applying) this.soon(); };
+  #prefObserver = { observe: () => { if (!this.#applying) this.soon(); } };
+  #listening = false;
+  #listen() {
+    if (!this.#listening) {
+      this.#listening = true;
+      lazy.PlacesUtils.observers.addListener(PLACES_EVENTS, this.#placesListener);
+      for (const name of [PINNED, ...Object.keys(SETTINGS)]) Services.prefs.addObserver(name, this.#prefObserver);
+      if (!this.#blockerAdded) {
+        this.#blockerAdded = true;
+        lazy.AsyncShutdown.profileBeforeChange.addBlocker("Vela: finish the sync that is running", () => { this.#pause(); return this.#running; });
+      }
+    }
+    this.soon(500);
+  }
+  #pause() {
+    clearTimeout(this.#timer); clearTimeout(this.#tick);
+    this.#timer = this.#tick = 0;
+    if (!this.#listening) return;
+    this.#listening = false;
+    lazy.PlacesUtils.observers.removeListener(PLACES_EVENTS, this.#placesListener);
+    for (const name of [PINNED, ...Object.keys(SETTINGS)]) Services.prefs.removeObserver(name, this.#prefObserver);
+  }
+  /** Turned off: ProairetOS is told to take this device's copy off the account. What is in the browser stays. */
+  async #stop() {
+    const was = this.#listening;
+    this.#pause();
+    this.#report = { held: [], devices: [], state: "off", lastRun: null, error: null };
+    if (!was || this.on) return;
+    try {
+      await this.#running;
+      const { device, alias } = await this.#load();
+      this.#state = { format: 1, device, entries: {}, seen: {}, alias, joined: [], account: null };
+      this.#outText = { data: "", tabs: "" };
+      await this.#save();
+      await this.#write({ format: 1, device: { id: device, name: this.#name() }, on: false, at: Date.now() });
+    } catch (error) { console.warn("Vela: sync could not be turned off cleanly", error); }
+  }
+
+  /** Something may have changed: look in a moment. */
+  soon(delay = SETTLE) {
+    if (!this.#listening || this.#timer) return;
+    this.#timer = setTimeout(() => { this.#timer = 0; void this.run(); }, delay);
+  }
+  /** Tabs change all the time, so they wait longer. */
+  tabsChanged() { if (this.#listening && this.kindOn("tabs")) this.soon(20000); }
+
+  run() {
+    if (this.#running) { this.#again = true; return this.#running; }
+    if (!this.on || this.unavailable) return Promise.resolve();
+    clearTimeout(this.#tick);
+    this.#running = this.#pass()
+      .catch(error => { console.error("Vela: sync stopped", error); this.#report = { ...this.#report, error: "Couldn’t sync. It will be tried again." }; })
+      .finally(() => {
+        this.#running = null;
+        if (this.#listening) this.#tick = setTimeout(() => void this.#look(), TICK);
+        this.#tell();
+        if (this.#again) { this.#again = false; this.soon(1000); }
+      });
+    return this.#running;
+  }
+  /** Every 15 seconds, one look at the time of ProairetOS's file; the work runs only when it changed. */
+  async #look() {
+    if (!this.#listening) return;
+    let at = 0;
+    try { at = (await IOUtils.stat(PathUtils.join(lazy.VelaBridge.folder, "in.json"))).lastModified; } catch { /* Not written yet. */ }
+    if (at !== this.#inAt) { void this.run(); return; }
+    this.#tick = setTimeout(() => void this.#look(), TICK);
+  }
+
+  #name() { try { return words(Services.dns.myHostName, 80) || "This device"; } catch { return "This device"; } }
+  async #write(value) {
+    const folder = lazy.VelaBridge.folder;
+    // ProairetOS makes the folder; without it there is nobody to read the file.
+    if (!folder || !(await IOUtils.exists(folder))) return false;
+    const text = JSON.stringify(value);
+    if (text.length > LIMIT) { this.#report.error = "There is too much to sync."; return false; }
+    const path = PathUtils.join(folder, "out.json");
+    await IOUtils.writeUTF8(path + ".tmp", text, { mode: "overwrite" });
+    await IOUtils.setPermissions(path + ".tmp", 0o600);
+    await IOUtils.move(path + ".tmp", path);
+    return true;
+  }
+
+  async #pass() {
+    const state = await this.#load();
+    const folder = lazy.VelaBridge.folder;
+    let incoming = null;
+    try {
+      this.#inAt = (await IOUtils.stat(PathUtils.join(folder, "in.json"))).lastModified;
+      incoming = await lazy.VelaBridge.readShared("in.json", 32 * 1024 * 1024);
+    } catch { this.#inAt = 0; }
+    const answered = incoming?.format === 1 && Array.isArray(incoming.devices);
+    const account = answered && /^[0-9a-f]{32}$/.test(incoming.account ?? "") ? incoming.account : null;
+    // What was synced with one account is never put together with another's.
+    const other = Boolean(account && state.account && state.account !== account);
+    const ready = answered && incoming.state === "ready" && account !== null && !other;
+    this.#report = { ...this.#report, state: other ? "other-account" : answered ? words(incoming.state, 40) : "waiting", error: null };
+    // Without the account's answer nothing is compared, so a device never takes its own old copy for the account's.
+    if (ready) {
+      const others = incoming.devices.filter(each => each && each.id !== state.device && typeof each.id === "string");
+      const now = Date.now();
+      const local = await this.#collect(state);
+      const joined = new Set(state.joined);
+      const noted = noteLocal({ entries: state.entries, seen: state.seen, now, local: local.values, kindOf, dates: local.dates, joined });
+      const copies = others.map(each => this.#canonical(state, each.entries));
+      const merged = mergeEntries([noted.entries, ...copies], now);
+      // Two things alike are one saved twice, unless another device has them both.
+      const apart = (first, second) => copies.some(copy => copy[first] && !copy[first].d && copy[second] && !copy[second].d);
+      const wanted = new Map();
+      for (const [key, entry] of merged) {
+        const kind = kindOf(key);
+        if (!kind || !this.kindOn(kind) || noted.held.has(kind)) continue;
+        const here = local.values.get(kind)?.[key];
+        if (entry.d ? here !== undefined : !same(here, entry.v)) wanted.set(key, entry);
+      }
+      let entries = {};
+      for (const [key, entry] of merged) if (!(entry.d && now - entry.t > FORGET_AFTER)) entries[key] = entry;
+      this.#applying = true;
+      let kept = [];
+      try { kept = await this.#apply(wanted, state, apart); }
+      finally { setTimeout(() => { this.#applying = false; }, 0); }
+      // Pairs found while applying go by one name from now on.
+      entries = this.#canonical(state, entries);
+      // What is here now is what the next look compares with; what could not be taken off goes back to the account.
+      const after = await this.#collect(state);
+      const seen = {};
+      for (const [kind, values] of after.values) {
+        if (noted.held.has(kind)) continue;
+        Object.assign(seen, values);
+        joined.add(kind);
+      }
+      for (const [key, value] of Object.entries(state.seen)) if (noted.held.has(kindOf(key))) seen[key] = value;
+      for (const key of kept) if (key in seen) entries[key] = { t: Math.max(now, (entries[key]?.t ?? 0) + 1), v: seen[key] };
+      state.entries = entries;
+      state.account = account;
+      state.seen = seen;
+      state.joined = [...joined].filter(kind => this.kindOn(kind));
+      this.#report.held = [...noted.held];
+      this.#report.lastRun = now;
+      this.#report.devices = others.map(each => this.#device(each));
+      await this.#save();
+    }
+    const data = ready ? JSON.stringify(state.entries) : "";
+    const tabs = ready && this.kindOn("tabs") ? this.#tabs() : null;
+    const tabsText = JSON.stringify(tabs);
+    if (data !== this.#outText.data || tabsText !== this.#outText.tabs || !(await IOUtils.exists(PathUtils.join(folder, "out.json")))) {
+      if (tabsText !== this.#outText.tabs) this.#tabsAt = Date.now();
+      const wrote = await this.#write({ format: 1, device: { id: state.device, name: this.#name() }, on: true, at: Date.now(), account: ready ? account : null, entries: ready ? state.entries : null, tabs, tabsAt: this.#tabsAt });
+      if (wrote) this.#outText = { data, tabs: tabsText };
+    }
+  }
+
+  // ---------- What is here ----------
+
+  async #collect(state) {
+    const values = new Map();
+    const dates = {};
+    const names = this.#names(state);
+    if (this.kindOn("bookmarks")) values.set("bookmarks", await this.#bookmarks(state, dates));
+    if (this.kindOn("shortcuts")) {
+      const pinned = this.#pinned();
+      if (pinned) values.set("shortcuts", { "s:pinned": pinned });
+    }
+    if (this.kindOn("preferences")) {
+      const settings = {};
+      for (const [name, [type]] of Object.entries(SETTINGS)) {
+        if (Services.prefs.prefHasUserValue(name)) settings["p:" + name] = type === "bool" ? Services.prefs.getBoolPref(name) : Services.prefs.getStringPref(name);
+      }
+      values.set("preferences", settings);
+    }
+    if (this.kindOn("workspaces")) {
+      const spaces = this.#spaces();
+      if (spaces) values.set("workspaces", Object.fromEntries(spaces.map((space, index) => ["w:" + (names.get(space.uuid) ?? space.uuid),
+        { n: words(space.name, 200), i: SPACE_ICON.test(space.icon ?? "") || (space.icon ?? "").length <= 8 ? space.icon ?? "" : "", o: index }])));
+    }
+    return { values, dates };
+  }
+
+  /** Two devices may have saved the same thing before they synced: `alias` is the other names of what is here. Every
+   *  device calls such a pair by the smaller of its names, so both settle on the same one. */
+  #names(state) {
+    const names = new Map();
+    for (const [other, here] of Object.entries(state.alias)) {
+      const known = names.get(here) ?? here;
+      names.set(here, other < known ? other : known);
+    }
+    return names;
+  }
+  #here(state, id) { return state.alias[id] ?? id; }
+  /** Entries with every name put into the one form. */
+  #canonical(state, entries) {
+    if (!entries || !Object.keys(state.alias).length) return entries ?? {};
+    const names = this.#names(state);
+    const name = id => names.get(this.#here(state, id)) ?? this.#here(state, id);
+    const out = {};
+    for (const [key, entry] of Object.entries(entries)) {
+      const letter = key[0];
+      if (!"bow".includes(letter) || !entry) { out[key] = entry; continue; }
+      const next = letter + ":" + name(key.slice(2));
+      let v = entry.v;
+      if (letter === "b" && v?.p) v = { ...v, p: name(v.p) };
+      if (letter === "o" && Array.isArray(v)) v = v.map(name);
+      const each = entry.d ? entry : { ...entry, v };
+      if (!out[next] || each.t > out[next].t) out[next] = each;
+    }
+    return out;
+  }
+
+  async #bookmarks(state, dates) {
+    const { PlacesUtils } = lazy;
+    const found = {};
+    const names = this.#names(state);
+    const name = guid => names.get(guid) ?? guid;
+    const walk = (node, parent) => {
+      const order = [];
+      for (const child of node.children ?? []) {
+        let value = null;
+        const base = { p: name(parent), n: words(child.title ?? "", 1000), a: Math.floor((child.dateAdded ?? 0) / 1000) };
+        if (child.type === PlacesUtils.TYPE_X_MOZ_PLACE_CONTAINER) value = { k: "f", ...base };
+        else if (child.type === PlacesUtils.TYPE_X_MOZ_PLACE_SEPARATOR) value = { k: "s", ...base, n: "" };
+        else if (child.type === PlacesUtils.TYPE_X_MOZ_PLACE && webAddress(child.uri)) {
+          value = { k: "b", ...base, u: child.uri };
+          if (child.tags) value.g = child.tags.split(",").sort();
+        }
+        if (!value) continue;
+        const key = "b:" + name(child.guid);
+        found[key] = value;
+        dates[key] = Math.max(1, Math.floor((child.lastModified ?? 0) / 1000));
+        order.push(name(child.guid));
+        if (value.k === "f") walk(child, child.guid);
+      }
+      if (order.length > 1) found["o:" + name(node.guid)] = order;
+    };
+    for (const root of BOOKMARK_ROOTS) {
+      const tree = await PlacesUtils.promiseBookmarksTree(root);
+      if (tree) walk(tree, root);
+    }
+    return found;
+  }
+
+  #pinned() {
+    try {
+      const list = JSON.parse(Services.prefs.getStringPref(PINNED, "[]"));
+      return Array.isArray(list) ? list.slice(0, 48).map(each => {
+        const url = webAddress(each?.url);
+        return url ? { url, label: words(each.label ?? each.title ?? "", 200) } : null;
+      }) : null;
+    } catch { return null; }
+  }
+
+  #windows() {
+    return [...Services.wm.getEnumerator("navigator:browser")].filter(window => !window.closed && window.gBrowser
+      && !lazy.PrivateBrowsingUtils.isWindowPrivate(window));
+  }
+  #manager() {
+    for (const window of this.#windows()) {
+      const manager = window.gZenWorkspaces;
+      if (manager?.workspaceEnabled && !manager.privateWindowOrDisabled) return { window, manager };
+    }
+    return null;
+  }
+  #spaces() {
+    const list = this.#manager()?.manager.getWorkspaces();
+    return list?.length ? list : null;
+  }
+
+  /** This device's open pages, by window. Pages only: no private window, no browser page, no sign-in in an address. */
+  #tabs() {
+    const windows = [];
+    let count = 0;
+    for (const window of this.#windows()) {
+      const spaces = new Map((window.gZenWorkspaces?.workspaceEnabled ? window.gZenWorkspaces.getWorkspaces() : []).map(space => [space.uuid, words(space.name, 200)]));
+      const tabs = [];
+      for (const tab of window.gBrowser.tabs) {
+        const url = webAddress(tab.linkedBrowser?.currentURI?.spec);
+        if (tab.closing || !url || url.length > 2048 || lazy.VelaBridge.supports(url) || (count += 1) > 300) continue;
+        tabs.push({ url, title: words(tab.label, 300), pinned: tab.pinned || undefined, space: spaces.get(tab.getAttribute("zen-workspace-id")) });
+      }
+      if (tabs.length) windows.push({ tabs });
+    }
+    return { windows };
+  }
+  #device(each) {
+    const windows = Array.isArray(each.tabs?.windows) ? each.tabs.windows.slice(0, 20) : [];
+    return {
+      id: each.id, name: words(each.name, 80) || "Another device", at: Number(each.tabsAt) || Number(each.at) || null,
+      windows: windows.map(window => ({
+        tabs: (Array.isArray(window?.tabs) ? window.tabs : []).slice(0, 300)
+          .map(tab => ({ url: webAddress(tab?.url), title: words(tab?.title, 300), pinned: tab?.pinned === true, space: words(tab?.space, 200) }))
+          .filter(tab => tab.url),
+      })).filter(window => window.tabs.length),
+    };
+  }
+
+  // ---------- What the account has ----------
+
+  /** Makes this device match `wanted`. Gives back the keys whose removal was not carried out. */
+  async #apply(wanted, state, apart) {
+    const kept = [];
+    const of = letter => [...wanted].filter(([key]) => key[0] === letter);
+    await this.#applyBookmarks(of("b"), of("o"), state, apart, kept);
+    for (const [, entry] of of("s")) if (!entry.d && Array.isArray(entry.v)) this.#applyPinned(entry.v);
+    for (const [key, entry] of of("p")) this.#applySetting(key.slice(2), entry);
+    await this.#applySpaces(of("w"), state, apart, kept);
+    return kept;
+  }
+
+  async #applyBookmarks(items, orders, state, apart, kept) {
+    const { bookmarks, tagging } = lazy.PlacesUtils;
+    const roots = new Set(BOOKMARK_ROOTS);
+    const valid = ([key, entry]) => GUID.test(key.slice(2)) && !roots.has(key.slice(2)) && (entry.d || (entry.v && ["b", "f", "s"].includes(entry.v.k)
+      && GUID.test(entry.v.p) && (entry.v.k !== "b" || webAddress(entry.v.u))));
+    const adds = new Map(items.filter(valid).filter(([, entry]) => !entry.d).map(([key, entry]) => [key.slice(2), entry.v]));
+    const done = new Set();
+    const place = async (guid, value, depth = 0) => {
+      if (done.has(guid)) return;
+      done.add(guid);
+      if (adds.has(value.p) && depth < 40) await place(value.p, adds.get(value.p), depth + 1);
+      let parent = roots.has(value.p) ? value.p : this.#here(state, value.p);
+      const folder = await bookmarks.fetch(parent).catch(() => null);
+      if (folder?.type !== bookmarks.TYPE_FOLDER) parent = bookmarks.unfiledGuid;
+      let here = this.#here(state, guid);
+      let known = await bookmarks.fetch(here).catch(() => null);
+      if (!known) {
+        // The same bookmark or folder, saved on both devices before they synced, is one thing and not two.
+        const twin = await this.#twin(guid, value, parent, state, apart);
+        if (twin) { state.alias[guid] = here = twin; known = await bookmarks.fetch(twin); }
+      }
+      const title = value.k === "s" ? undefined : words(value.n, 1000);
+      if (!known) {
+        await bookmarks.insert({
+          // Under the name it had here, if it was here before: the pairs in `alias` keep pointing at it.
+          guid: here, parentGuid: parent, title, url: value.k === "b" ? value.u : undefined,
+          type: value.k === "f" ? bookmarks.TYPE_FOLDER : value.k === "s" ? bookmarks.TYPE_SEPARATOR : bookmarks.TYPE_BOOKMARK,
+          dateAdded: value.a > 0 && value.a < Date.now() ? new Date(value.a) : undefined,
+        });
+      } else if (value.k !== "s") {
+        const change = { guid: here };
+        if (known.title !== title) change.title = title;
+        if (value.k === "b" && known.url?.href !== value.u) change.url = value.u;
+        if (known.parentGuid !== parent) { change.parentGuid = parent; change.index = bookmarks.DEFAULT_INDEX; }
+        if (Object.keys(change).length > 1) await bookmarks.update(change);
+      }
+      if (value.k === "b") {
+        const uri = Services.io.newURI(value.u);
+        const tags = Array.isArray(value.g) ? value.g.filter(tag => typeof tag === "string" && tag.length <= 100).slice(0, 50) : [];
+        const now = tagging.getTagsForURI(uri);
+        const add = tags.filter(tag => !now.includes(tag)), drop = now.filter(tag => !tags.includes(tag));
+        if (add.length) tagging.tagURI(uri, add);
+        if (drop.length && !(await this.#twinAddress(value.u, here))) tagging.untagURI(uri, drop);
+      }
+    };
+    for (const [guid, value] of adds) await place(guid, value).catch(error => console.warn("Vela: a bookmark could not be kept in sync", error));
+    // Bookmarks before the folders that held them, and a folder only once it is empty.
+    const removed = items.filter(valid).filter(([, entry]) => entry.d).map(([key]) => key);
+    const folders = [];
+    for (const key of removed) {
+      const guid = this.#here(state, key.slice(2));
+      const known = await bookmarks.fetch(guid).catch(() => null);
+      if (!known) continue;
+      if (known.type === bookmarks.TYPE_FOLDER) { folders.push([key, guid]); continue; }
+      await bookmarks.remove(guid);
+    }
+    for (let round = 0; round < 40 && folders.length; round += 1) {
+      let progress = false;
+      for (const each of [...folders]) {
+        const children = await lazy.PlacesUtils.promiseBookmarksTree(each[1]).catch(() => null);
+        if (children?.children?.length) continue;
+        await bookmarks.remove(each[1]).catch(() => {});
+        folders.splice(folders.indexOf(each), 1);
+        progress = true;
+      }
+      if (!progress) break;
+    }
+    kept.push(...folders.map(([key]) => key));
+    for (const [key, entry] of orders) {
+      if (entry.d || !Array.isArray(entry.v)) continue;
+      const parent = this.#here(state, key.slice(2));
+      const order = entry.v.filter(guid => GUID.test(guid)).map(guid => this.#here(state, guid));
+      const children = new Set((await lazy.PlacesUtils.promiseBookmarksTree(parent).catch(() => null))?.children?.map(child => child.guid));
+      const present = order.filter(guid => children.has(guid));
+      if (present.length > 1) await bookmarks.reorder(parent, present).catch(error => console.warn("Vela: a folder could not be put in order", error));
+    }
+  }
+  async #twin(guid, value, parent, state, apart) {
+    if (value.k === "s") return null;
+    const { bookmarks } = lazy.PlacesUtils;
+    const names = this.#names(state);
+    const tree = await lazy.PlacesUtils.promiseBookmarksTree(parent).catch(() => null);
+    for (const child of tree?.children ?? []) {
+      if (child.guid === guid || apart("b:" + guid, "b:" + (names.get(child.guid) ?? child.guid))) continue;
+      if ((child.title ?? "") !== words(value.n, 1000)) continue;
+      if (value.k === "f" ? child.type === lazy.PlacesUtils.TYPE_X_MOZ_PLACE_CONTAINER : child.uri === value.u) {
+        return (await bookmarks.fetch(child.guid)) ? child.guid : null;
+      }
+    }
+    return null;
+  }
+  async #twinAddress(url, guid) {
+    let other = false;
+    await lazy.PlacesUtils.bookmarks.fetch({ url }, each => { if (each.guid !== guid) other = true; });
+    return other;
+  }
+
+  #applyPinned(list) {
+    const clean = list.slice(0, 48).map(each => {
+      const url = webAddress(each?.url);
+      return url ? { url, label: words(each.label, 200) } : null;
+    });
+    Services.prefs.setStringPref(PINNED, JSON.stringify(clean));
+    lazy.NewTabUtils.pinnedLinks.resetCache();
+    // The new tab page keeps its own copy of the list; ask it to read it again where it is running.
+    try {
+      const feed = lazy.AboutNewTab.activityStream?.store?.feeds?.get("feeds.topsites") ?? lazy.AboutNewTab.activityStream?.store?.feeds?.get("feeds.system.topsites");
+      feed?.pinnedCache?.expire();
+      void feed?.refresh?.({ broadcast: true });
+    } catch { /* It reads the list when it next opens. */ }
+  }
+
+  #applySetting(name, entry) {
+    const [type, check] = SETTINGS[name] ?? [];
+    if (!type) return;
+    if (entry.d) { Services.prefs.clearUserPref(name); return; }
+    if (type === "bool" && typeof entry.v === "boolean") Services.prefs.setBoolPref(name, entry.v);
+    else if (type === "string" && typeof entry.v === "string" && entry.v.length <= 2000 && (!check || check(entry.v))) Services.prefs.setStringPref(name, entry.v);
+  }
+
+  async #applySpaces(items, state, apart, kept) {
+    if (!items.length) return;
+    const found = this.#manager();
+    if (!found) return;
+    const { window, manager } = found;
+    let list = manager.getWorkspaces().map(space => ({ ...space }));
+    const places = new Map();
+    const names = this.#names(state);
+    for (const [key, entry] of items) {
+      const id = key.slice(2);
+      if (!UUID.test(id)) continue;
+      const here = this.#here(state, id);
+      const known = list.find(space => space.uuid === here);
+      if (entry.d) {
+        if (!known) continue;
+        const used = window.gZenWorkspaces.allStoredTabs?.some(tab => tab.getAttribute("zen-workspace-id") === here && !tab.hasAttribute("zen-empty-tab"));
+        if (used || list.length < 2 || manager.isWorkspaceActive(known)) kept.push(key);
+        else list = list.filter(space => space !== known);
+        continue;
+      }
+      const { n, i, o } = entry.v ?? {};
+      const icon = SPACE_ICON.test(i ?? "") || (typeof i === "string" && i.length <= 8) ? i : "";
+      if (typeof n !== "string" || !n.trim()) continue;
+      if (known) { known.name = words(n, 200); if (icon) known.icon = icon; places.set(known.uuid, Number(o)); continue; }
+      const twin = list.find(space => space.name === n && !apart(key, "w:" + (names.get(space.uuid) ?? space.uuid)));
+      if (twin) { state.alias[id] = twin.uuid; if (icon) twin.icon = icon; places.set(twin.uuid, Number(o)); continue; }
+      list.push({ uuid: here, name: words(n, 200), icon: icon || undefined, theme: { type: "gradient", gradientColors: [], opacity: 0.5, texture: 0 }, containerTabId: 0 });
+      places.set(here, Number(o));
+    }
+    const at = space => places.has(space.uuid) && Number.isFinite(places.get(space.uuid)) ? places.get(space.uuid) : null;
+    const order = list.map((space, index) => [space, at(space) ?? index, index]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([space]) => space);
+    window.gZenWindowSync.propagateWorkspacesToAllWindows(order);
+    // The change shows once every window has drawn it.
+    await new Promise(resolve => window.setTimeout(resolve, 150));
+  }
+
+  /** Opens another device's tabs here, unloaded until looked at, each in the workspace of the same name if there is one. */
+  openTabs(window, tabs) {
+    if (lazy.PrivateBrowsingUtils.isWindowPrivate(window)) return 0;
+    const spaces = window.gZenWorkspaces?.workspaceEnabled ? window.gZenWorkspaces.getWorkspaces() : [];
+    let opened = 0;
+    for (const each of tabs.slice(0, 300)) {
+      const url = webAddress(each.url);
+      if (!url) continue;
+      const tab = window.gBrowser.addTab(url, {
+        createLazyBrowser: tabs.length > 1, title: each.title || url, inBackground: tabs.length > 1,
+        triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}),
+      });
+      const space = spaces.find(known => known.name === each.space);
+      if (space && space.uuid !== window.gZenWorkspaces.activeWorkspace) window.gZenWorkspaces.moveTabToWorkspace(tab, space.uuid);
+      if (tabs.length === 1) window.gBrowser.selectedTab = tab;
+      opened += 1;
+    }
+    return opened;
+  }
+}
+const GUID_DEVICE = /^[0-9a-f-]{36}$/;
+const BOOKMARK_ROOTS = ["toolbar_____", "menu________", "unfiled_____", "mobile______"];
+const PLACES_EVENTS = ["bookmark-added", "bookmark-removed", "bookmark-moved", "bookmark-title-changed", "bookmark-url-changed", "bookmark-tags-changed"];
+
+export const VelaSync = new Sync();

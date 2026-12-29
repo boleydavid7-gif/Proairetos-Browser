@@ -17,6 +17,32 @@
 - name: vela.proairetos.openInApp
   value: true
 
+# "Send to Capture" and "Save to Mneme" in the page menu.
+- name: vela.proairetos.capture
+  value: true
+
+- name: vela.proairetos.mneme
+  value: true
+
+# Sync through the ProairetOS account (scripts/vela/VelaSync.sys.mjs). Off until turned on in Vela settings.
+- name: vela.sync.enabled
+  value: false
+
+- name: vela.sync.bookmarks
+  value: true
+
+- name: vela.sync.shortcuts
+  value: true
+
+- name: vela.sync.preferences
+  value: true
+
+- name: vela.sync.workspaces
+  value: true
+
+- name: vela.sync.tabs
+  value: true
+
 - name: vela.rail.hidden
   value: false
 
@@ -62,7 +88,7 @@
   value: true
 
 # No Firefox account in Vela: its account button, "Sign in" entries and Sync settings are off (the package's policy
-# DisableFirefoxAccounts does the same and cannot be undone by a profile). Sign-in through ProairetOS comes later.
+# DisableFirefoxAccounts does the same and cannot be undone by a profile). Sync goes through the ProairetOS account (vela.sync.*).
 - name: identity.fxaccounts.enabled
   value: false
 
