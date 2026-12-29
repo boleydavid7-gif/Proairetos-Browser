@@ -12,6 +12,7 @@ unpacked app archive (omni.ja) or on the release folder:
   vela-overlay.py prefs   <out file> [user|default]     Vela's settings as user.js or a defaults file
   vela-overlay.py icons   <release dir>                 The window icons drawn from vela.svg (needs rsvg-convert)
   vela-overlay.py debrand <omni dir>                    Zen's and Firefox's logos, fox pictures and links taken out
+  vela-overlay.py scripts <original> <release dir>      Fails when a script Vela changed no longer parses (needs node)
   vela-overlay.py check   <release dir>                 Fails when a Zen or Firefox name, logo or link is left
 """
 from __future__ import annotations
@@ -312,8 +313,9 @@ def debrand(omni: Path) -> None:
     library = omni / "moz-src/zen/library/ZenLibrary.mjs"
     if library.is_file():
         text = library.read_text()
-        updated = re.sub(r'\n\s*\{\s*image: "chrome://browser/skin/zen-icons/heart-circle-fill\.svg",\s*'
-                         r'l10nId: "library-footer-donate-button",[\s\S]*?\n\s*\},', "", text)
+        # To the brace at the entry's own indent: its command ends with one too.
+        updated = re.sub(r'\n([ \t]*)\{\s*image: "chrome://browser/skin/zen-icons/heart-circle-fill\.svg",\s*'
+                         r'l10nId: "library-footer-donate-button",[\s\S]*?\n\1\},', "", text)
         if updated == text:
             raise SystemExit("The Library's donate button was not found in this Zen release.")
         library.write_text(updated)
@@ -328,6 +330,41 @@ def debrand(omni: Path) -> None:
         # Only quoted addresses: Zen's comments cite its issue tracker, which nobody sees.
         code.write_text(re.sub(r"([\"'`])(" + ZEN_SITE.pattern + r")\1", r"\1about:preferences\1", text))
     print(f"Vela debranding: {len(pictures)} pictures replaced.")
+
+
+def scripts(original: Path, release: Path) -> None:
+    """Fails when a script that differs from the release it came from no longer parses."""
+    import tempfile, zipfile
+    broken: list[str] = []
+    count = 0
+    for name in ("omni.ja", "browser/omni.ja"):
+        with tempfile.TemporaryDirectory() as folder:
+            before, after = Path(folder, "before"), Path(folder, "after")
+            for archive, place in ((original / name, before), (release / name, after)):
+                try:
+                    zipfile.ZipFile(archive).extractall(place)
+                except zipfile.BadZipFile:
+                    subprocess.run(["unzip", "-qo", str(archive), "-d", str(place)], check=False, stderr=subprocess.DEVNULL)
+            for file in [*after.rglob("*.mjs"), *after.rglob("*.js")]:
+                known = before / file.relative_to(after)
+                if known.is_file() and known.read_bytes() == file.read_bytes():
+                    continue
+                count += 1
+                # A .js file is a module or a plain script, whichever it is loaded as.
+                for kind in ("mjs",) if file.suffix == ".mjs" else ("cjs", "mjs"):
+                    each = Path(folder, "each." + kind)
+                    each.write_bytes(file.read_bytes())
+                    done = subprocess.run(["node", "--check", str(each)], capture_output=True, text=True)
+                    if not done.returncode:
+                        break
+                else:
+                    reason = next((line for line in done.stderr.splitlines() if "Error" in line), "does not parse")
+                    broken.append(f"{file.relative_to(after)}: {reason}")
+    if broken:
+        raise SystemExit("Scripts broken by packaging:\n  " + "\n  ".join(broken))
+    if not count:
+        raise SystemExit("No changed script was found, so nothing was checked.")
+    print(f"Vela check: {count} changed scripts parse.")
 
 
 def check(release: Path) -> None:
@@ -393,6 +430,8 @@ if __name__ == "__main__":
         icons(Path(args[0]))
     elif command == "debrand":
         debrand(Path(args[0]))
+    elif command == "scripts":
+        scripts(Path(args[0]), Path(args[1]))
     elif command == "check":
         check(Path(args[0]))
     else:

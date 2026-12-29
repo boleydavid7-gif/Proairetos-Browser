@@ -161,7 +161,15 @@ class Sync {
     if (this.on && !this.unavailable) this.#listen(); else void this.#stop();
     this.#tell();
   }
-  #placesListener = () => { if (!this.#applying) this.soon(); };
+  /** What the person changed in the bookmarks since the running look began: sync marks its own changes as sync's. */
+  #touched = new Set();
+  #placesListener = events => {
+    for (const event of events) {
+      if (event.source === lazy.PlacesUtils.bookmarks.SOURCES.SYNC) continue;
+      for (const guid of [event.guid, event.parentGuid, event.oldParentGuid]) if (guid) this.#touched.add(guid);
+      this.soon();
+    }
+  };
   #prefObserver = { observe: () => { if (!this.#applying) this.soon(); } };
   #listening = false;
   #listen() {
@@ -263,6 +271,7 @@ class Sync {
     if (ready) {
       const others = incoming.devices.filter(each => each && each.id !== state.device && typeof each.id === "string");
       const now = Date.now();
+      this.#touched.clear();
       const local = await this.#collect(state);
       const joined = new Set(state.joined);
       const noted = noteLocal({ entries: state.entries, seen: state.seen, now, local: local.values, kindOf, dates: local.dates, joined });
@@ -281,7 +290,7 @@ class Sync {
       for (const [key, entry] of merged) if (!(entry.d && now - entry.t > FORGET_AFTER)) entries[key] = entry;
       this.#applying = true;
       let kept = [];
-      try { kept = await this.#apply(wanted, state, apart); }
+      try { kept = await this.#apply(wanted, state, apart, local.values); }
       finally { setTimeout(() => { this.#applying = false; }, 0); }
       // Pairs found while applying go by one name from now on.
       entries = this.#canonical(state, entries);
@@ -293,6 +302,7 @@ class Sync {
         Object.assign(seen, values);
         joined.add(kind);
       }
+      this.#leaveForNext(seen, local.values, wanted, state);
       for (const [key, value] of Object.entries(state.seen)) if (noted.held.has(kindOf(key))) seen[key] = value;
       for (const key of kept) if (key in seen) entries[key] = { t: Math.max(now, (entries[key]?.t ?? 0) + 1), v: seen[key] };
       state.entries = entries;
@@ -314,6 +324,28 @@ class Sync {
     }
   }
 
+  /** What the person changed while the look was running is not something this look saw: the next one finds it as their
+   *  change. Taken as seen, it would be put back to what the account had. */
+  #leaveForNext(seen, local, wanted, state) {
+    const wrapped = values => Object.fromEntries(Object.entries(values).map(([key, v]) => [key, { t: 1, v }]));
+    const before = this.#canonical(state, wrapped(Object.assign({}, ...local.values())));
+    const applied = new Set(Object.keys(this.#canonical(state, Object.fromEntries(wanted))));
+    const names = this.#names(state);
+    const later = new Set();
+    for (const guid of this.#touched) for (const letter of "bo") later.add(`${letter}:${names.get(guid) ?? guid}`);
+    // A workspace's place shifts when another comes or goes, so only its name and icon tell.
+    const told = (key, v) => key[0] === "w" && v ? { n: v.n, i: v.i } : v;
+    for (const key of new Set([...Object.keys(before), ...Object.keys(seen)])) {
+      if ("spw".includes(key[0]) && !same(told(key, before[key]?.v), told(key, seen[key])) && !(applied.has(key) && !this.#skipped.has(key))) later.add(key);
+    }
+    for (const key of later) {
+      if (!(key in before) && !(key in seen)) continue;
+      if (key in before) seen[key] = before[key].v; else delete seen[key];
+      this.#again = true;
+    }
+  }
+  #skipped = new Set();
+
   // ---------- What is here ----------
 
   async #collect(state) {
@@ -328,7 +360,8 @@ class Sync {
     if (this.kindOn("preferences")) {
       const settings = {};
       for (const [name, [type]] of Object.entries(SETTINGS)) {
-        if (Services.prefs.prefHasUserValue(name)) settings["p:" + name] = type === "bool" ? Services.prefs.getBoolPref(name) : Services.prefs.getStringPref(name);
+        const value = this.#setting(name, type);
+        if (value !== undefined) settings["p:" + name] = value;
       }
       values.set("preferences", settings);
     }
@@ -402,6 +435,10 @@ class Sync {
     return found;
   }
 
+  #setting(name, type) {
+    if (!Services.prefs.prefHasUserValue(name)) return undefined;
+    return type === "bool" ? Services.prefs.getBoolPref(name) : Services.prefs.getStringPref(name);
+  }
   #pinned() {
     try {
       const list = JSON.parse(Services.prefs.getStringPref(PINNED, "[]"));
@@ -459,18 +496,22 @@ class Sync {
   // ---------- What the account has ----------
 
   /** Makes this device match `wanted`. Gives back the keys whose removal was not carried out. */
-  async #apply(wanted, state, apart) {
+  async #apply(wanted, state, apart, local) {
+    this.#skipped.clear();
+    // Changed by the person since it was read: theirs stays.
+    const theirs = (key, here) => { const changed = !same(here, local.get(kindOf(key))?.[key]); if (changed) this.#skipped.add(key); return changed; };
     const kept = [];
     const of = letter => [...wanted].filter(([key]) => key[0] === letter);
     await this.#applyBookmarks(of("b"), of("o"), state, apart, kept);
-    for (const [, entry] of of("s")) if (!entry.d && Array.isArray(entry.v)) this.#applyPinned(entry.v);
-    for (const [key, entry] of of("p")) this.#applySetting(key.slice(2), entry);
+    for (const [, entry] of of("s")) if (!entry.d && Array.isArray(entry.v) && !theirs("s:pinned", this.#pinned())) this.#applyPinned(entry.v);
+    for (const [key, entry] of of("p")) if (SETTINGS[key.slice(2)] && !theirs(key, this.#setting(key.slice(2), SETTINGS[key.slice(2)][0]))) this.#applySetting(key.slice(2), entry);
     await this.#applySpaces(of("w"), state, apart, kept);
     return kept;
   }
 
   async #applyBookmarks(items, orders, state, apart, kept) {
     const { bookmarks, tagging } = lazy.PlacesUtils;
+    const source = bookmarks.SOURCES.SYNC;
     const roots = new Set(BOOKMARK_ROOTS);
     const valid = ([key, entry]) => GUID.test(key.slice(2)) && !roots.has(key.slice(2)) && (entry.d || (entry.v && ["b", "f", "s"].includes(entry.v.k)
       && GUID.test(entry.v.p) && (entry.v.k !== "b" || webAddress(entry.v.u))));
@@ -490,28 +531,29 @@ class Sync {
         const twin = await this.#twin(guid, value, parent, state, apart);
         if (twin) { state.alias[guid] = here = twin; known = await bookmarks.fetch(twin); }
       }
+      if (this.#touched.has(here)) return;
       const title = value.k === "s" ? undefined : words(value.n, 1000);
       if (!known) {
         await bookmarks.insert({
           // Under the name it had here, if it was here before: the pairs in `alias` keep pointing at it.
-          guid: here, parentGuid: parent, title, url: value.k === "b" ? value.u : undefined,
+          source, guid: here, parentGuid: parent, title, url: value.k === "b" ? value.u : undefined,
           type: value.k === "f" ? bookmarks.TYPE_FOLDER : value.k === "s" ? bookmarks.TYPE_SEPARATOR : bookmarks.TYPE_BOOKMARK,
           dateAdded: value.a > 0 && value.a < Date.now() ? new Date(value.a) : undefined,
         });
       } else if (value.k !== "s") {
-        const change = { guid: here };
+        const change = { guid: here, source };
         if (known.title !== title) change.title = title;
         if (value.k === "b" && known.url?.href !== value.u) change.url = value.u;
         if (known.parentGuid !== parent) { change.parentGuid = parent; change.index = bookmarks.DEFAULT_INDEX; }
-        if (Object.keys(change).length > 1) await bookmarks.update(change);
+        if (Object.keys(change).length > 2) await bookmarks.update(change);
       }
       if (value.k === "b") {
         const uri = Services.io.newURI(value.u);
         const tags = Array.isArray(value.g) ? value.g.filter(tag => typeof tag === "string" && tag.length <= 100).slice(0, 50) : [];
         const now = tagging.getTagsForURI(uri);
         const add = tags.filter(tag => !now.includes(tag)), drop = now.filter(tag => !tags.includes(tag));
-        if (add.length) tagging.tagURI(uri, add);
-        if (drop.length && !(await this.#twinAddress(value.u, here))) tagging.untagURI(uri, drop);
+        if (add.length) tagging.tagURI(uri, add, source);
+        if (drop.length && !(await this.#twinAddress(value.u, here))) tagging.untagURI(uri, drop, source);
       }
     };
     for (const [guid, value] of adds) await place(guid, value).catch(error => console.warn("Vela: a bookmark could not be kept in sync", error));
@@ -521,16 +563,16 @@ class Sync {
     for (const key of removed) {
       const guid = this.#here(state, key.slice(2));
       const known = await bookmarks.fetch(guid).catch(() => null);
-      if (!known) continue;
+      if (!known || this.#touched.has(guid)) continue;
       if (known.type === bookmarks.TYPE_FOLDER) { folders.push([key, guid]); continue; }
-      await bookmarks.remove(guid);
+      await bookmarks.remove(guid, { source });
     }
     for (let round = 0; round < 40 && folders.length; round += 1) {
       let progress = false;
       for (const each of [...folders]) {
         const children = await lazy.PlacesUtils.promiseBookmarksTree(each[1]).catch(() => null);
         if (children?.children?.length) continue;
-        await bookmarks.remove(each[1]).catch(() => {});
+        await bookmarks.remove(each[1], { source }).catch(() => {});
         folders.splice(folders.indexOf(each), 1);
         progress = true;
       }
@@ -543,7 +585,7 @@ class Sync {
       const order = entry.v.filter(guid => GUID.test(guid)).map(guid => this.#here(state, guid));
       const children = new Set((await lazy.PlacesUtils.promiseBookmarksTree(parent).catch(() => null))?.children?.map(child => child.guid));
       const present = order.filter(guid => children.has(guid));
-      if (present.length > 1) await bookmarks.reorder(parent, present).catch(error => console.warn("Vela: a folder could not be put in order", error));
+      if (present.length > 1 && !this.#touched.has(parent)) await bookmarks.reorder(parent, present, { source }).catch(error => console.warn("Vela: a folder could not be put in order", error));
     }
   }
   async #twin(guid, value, parent, state, apart) {

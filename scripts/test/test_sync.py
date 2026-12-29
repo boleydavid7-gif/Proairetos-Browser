@@ -27,7 +27,8 @@ class Account:
 
     def turn(self, state="ready", account=ACCOUNT) -> None:
         for each in self.devices:
-            each.js(MODULE + "await VelaSync.run(); await VelaSync.run()")
+            problem = each.js(MODULE + "await VelaSync.run(); await VelaSync.run(); return VelaSync.status.error")
+            assert problem is None, problem
             file = each.shared / "out.json"
             if file.exists():
                 out = json.loads(file.read_text())
@@ -97,6 +98,38 @@ class Sync(unittest.TestCase):
             [[_, inside]] = [part for part in each.js(TREE) if isinstance(part, list)]
             self.assertEqual(sorted(inside), ["Lentil soup|https://example.org/soup", "salad|https://example.org/salad"])
 
+    def test_3b_a_change_made_while_a_look_is_running_is_kept(self):
+        # Just after the bookmarks were read, before the look ends: the moment a change used to be taken for an old copy.
+        self.two.js(MODULE + "await bookmarks.update({ guid: (await bookmarks.fetch({ url: 'https://example.org/salad' })).guid, title: 'Green salad' })")
+        self.account.turn()
+        self.one.js(MODULE + """
+          const read = PlacesUtils.promiseBookmarksTree; let done = false;
+          const guid = (await bookmarks.fetch({ url: 'https://example.org/soup' })).guid;
+          PlacesUtils.promiseBookmarksTree = async function (root, ...more) {
+            const out = await read.call(this, root, ...more);
+            if (root === 'mobile______' && !done) {
+              done = true;
+              await bookmarks.update({ guid, title: 'Pea soup' });
+              await bookmarks.insert({ parentGuid: (await bookmarks.fetch(guid)).parentGuid, url: 'https://example.org/late', title: 'Late' });
+              Services.prefs.setStringPref('vela.theme.colors', 'system');
+            }
+            return out;
+          };
+          try { await VelaSync.run(); } finally { PlacesUtils.promiseBookmarksTree = read; }
+          if (!done) throw new Error('The look did not read the bookmarks');""")
+        self.account.settle()
+        for each in (self.one, self.two):
+            [[_, inside]] = [part for part in each.js(TREE) if isinstance(part, list)]
+            self.assertEqual(sorted(inside), ["Green salad|https://example.org/salad", "Late|https://example.org/late", "Pea soup|https://example.org/soup"])
+            self.assertEqual(each.js("return Services.prefs.getStringPref('vela.theme.colors')"), "system")
+        self.one.js("Services.prefs.setStringPref('vela.theme.colors', 'vela')")
+        self.one.js(MODULE + "const { children } = await PlacesUtils.promiseBookmarksTree((await PlacesUtils.promiseBookmarksTree('toolbar_____')).children.find(c => c.title === 'Cooking').guid); await bookmarks.remove(children.find(c => c.title === 'Late').guid)")
+        self.account.settle()
+        # And nothing keeps sync going once both agree.
+        before = (self.one.shared / "out.json").stat().st_mtime_ns
+        self.account.settle()
+        self.assertEqual((self.one.shared / "out.json").stat().st_mtime_ns, before)
+
     def test_4_an_added_bookmark_keeps_its_folder_when_the_folder_was_removed_elsewhere(self):
         self.two.js(MODULE + "await bookmarks.remove((await PlacesUtils.promiseBookmarksTree('toolbar_____')).children.find(c => c.title === 'Cooking').guid)")
         self.one.js(MODULE + "await bookmarks.insert({ parentGuid: (await PlacesUtils.promiseBookmarksTree('toolbar_____')).children.find(c => c.title === 'Cooking').guid, url: 'https://example.org/new', title: 'New' })")
@@ -147,7 +180,7 @@ class Sync(unittest.TestCase):
         self.assertEqual(self.two.js(TREE), before)
         self.assertEqual(self.two.js("return [Services.prefs.getStringPref('browser.startup.homepage'), Services.prefs.getBoolPref('vela.sync.enabled'), Services.prefs.getStringPref('vela.theme.colors')]"), ["about:newtab", True, "vela"])
         self.assertNotIn("Bad", self.two.js("return gZenWorkspaces.getWorkspaces().map(s => s.name)"))
-        self.account.copies.pop("ffffffff-0000-4000-8000-000000000000")
+        # It stays in the account for the next test: one device's bad copy does not hold up the others.
 
     def test_8_a_great_loss_here_is_not_passed_on(self):
         self.one.js(MODULE + "await bookmarks.insertTree({ guid: 'toolbar_____', children: Array.from({ length: 60 }, (_, i) => ({ url: 'https://example.org/many/' + i, title: 'Many ' + i })) })")

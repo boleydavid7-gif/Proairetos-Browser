@@ -8,12 +8,12 @@
 #   scripts/package-vela-deb.sh [out dir]           default: dist/
 #   VELA_REVISION=2 scripts/package-vela-deb.sh      a second package of the same Zen release
 #
-# Needs curl, unzip, zip, python3, rsvg-convert (librsvg2-bin) and dpkg-deb.
+# Needs curl, unzip, zip, python3, rsvg-convert (librsvg2-bin), dpkg-deb and node.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
 out="${1:-$root/dist}"
-for tool in curl unzip zip python3 rsvg-convert dpkg-deb sha256sum; do
+for tool in curl unzip zip python3 rsvg-convert dpkg-deb sha256sum node; do
   command -v "$tool" >/dev/null || { echo "Missing: $tool" >&2; exit 1; }
 done
 read -r zen sum < <(python3 -c 'import json;d=json.load(open("scripts/vela-release.json"));print(d["zen"],d["sha256"])')
@@ -165,6 +165,11 @@ fi
 SH
 chmod 755 "$stage/DEBIAN/postinst" "$stage/DEBIAN/prerm"
 python3 scripts/vela-overlay.py check "$app"
+# Every script that differs from the release still parses: one broken script takes a whole feature with it.
+rm -rf "$work/original"; mkdir -p "$work/original"
+tar -xJf "$tarball" -C "$work/original" zen/omni.ja zen/browser/omni.ja
+python3 scripts/vela-overlay.py scripts "$work/original/zen" "$app"
+rm -rf "$work/original"
 deb="$out/vela_${version}_amd64.deb"
 dpkg-deb --root-owner-group -Zxz --build "$stage" "$deb" >/dev/null
 rm -rf "$stage"
