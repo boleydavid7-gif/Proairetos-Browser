@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="philia-tile" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#9e6e79"/><stop offset=".55" stop-color="#885d68"/><stop offset="1" stop-color="#724c56"/></linearGradient>
+    <linearGradient id="philia-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".09"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="philia-foot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".05"/></linearGradient>
+    <radialGradient id="philia-light" cx="800" cy="120" r="900" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#EDA8B7" stop-opacity="0.26"/><stop offset=".45" stop-color="#EDA8B7" stop-opacity="0.078"/><stop offset="1" stop-color="#EDA8B7" stop-opacity="0"/></radialGradient>
+    <filter id="philia-lift" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="-8" dy="20" stdDeviation="20" flood-color="#000000" flood-opacity="0.34"/></filter>
+    <clipPath id="philia-clip"><rect width="1024" height="1024" rx="229"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="229" fill="url(#philia-tile)"/>
+  <g clip-path="url(#philia-clip)">
+    <rect width="1024" height="1024" fill="url(#philia-light)"/>
+    <path d="M0 0 H1024 V360 C820 470 204 470 0 360Z" fill="url(#philia-sheen)"/>
+    <rect y="600" width="1024" height="424" fill="url(#philia-foot)"/>
+  </g>
+  <g filter="url(#philia-lift)"><g transform="translate(512 512) scale(1.02) translate(-512 -512)">
+      <circle cx="652" cy="356" r="82" fill="#e8bac9"/>
+      <path d="M476 760 C476 612 556 536 652 536 C748 536 828 612 828 760 Z" fill="#e8bac9"/>
+      <circle cx="388" cy="392" r="94" fill="#fbf6ec"/>
+      <path d="M186 800 C186 624 276 548 388 548 C500 548 590 624 590 800 Z" fill="#fbf6ec"/></g></g>
+</svg>

@@ -1,20 +1,15 @@
 /* about:vela. Each section reads what it shows when it opens and again on the actions in it; nothing is kept here. */
-import { el, icon, button, iconButton, browserWindow, say, followColors, watchPref } from "chrome://browser/content/vela/dom.js";
+import { el, icon, button, iconButton, browserWindow, say, ask, followColors, watchPref, size, number } from "chrome://browser/content/vela/dom.js";
 
 const { VelaBridge } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaBridge.sys.mjs");
 const { VelaSecurity } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaSecurity.sys.mjs");
+const { VelaHome } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaHome.sys.mjs");
+const { DESTINATIONS, railItems, setRailItems, moveRailItem } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaRail.sys.mjs");
 const { VelaSync } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaSync.sys.mjs");
 
 const page = document.getElementById("page");
 const day = time => new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(time);
 const moment = time => new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(time);
-const number = value => new Intl.NumberFormat().format(value);
-const size = bytes => {
-  const units = ["byte", "kilobyte", "megabyte", "gigabyte"];
-  let step = 0, value = bytes;
-  while (value >= 1000 && step < 3) { value /= 1000; step += 1; }
-  return new Intl.NumberFormat(undefined, { style: "unit", unit: units[step], unitDisplay: "short", maximumFractionDigits: value < 10 && step ? 1 : 0 }).format(value);
-};
 
 // ---------- Parts ----------
 const group = (title, ...rows) => el("section", { class: "v-group" }, title && el("h2", {}, title), el("div", { class: "v-card" }, ...rows));
@@ -29,6 +24,78 @@ function toggle(title, { detail, on, set, disabled }) {
 const prefToggle = (title, name, fallback, extra = {}) => toggle(title, {
   ...extra, on: Services.prefs.getBoolPref(name, fallback), set: value => Services.prefs.setBoolPref(name, value),
 });
+
+// ---------- Appearance ----------
+/** One choice of a few, stored in a text setting. */
+function choice(title, name, fallback, options) {
+  const now = Services.prefs.getStringPref(name, fallback);
+  return el("div", { class: "v-row", role: "radiogroup", "aria-label": title }, el("span", { class: "v-row__text" }, title),
+    el("div", { class: "v-segments" }, ...options.map(([value, label]) => el("label", {},
+      el("input", { type: "radio", name, checked: value === now, onchange: () => Services.prefs.setStringPref(name, value) }), el("span", {}, label)))));
+}
+async function appearance() {
+  const { can } = await VelaBridge.about();
+  return [
+    group("Colors",
+      choice("Colors", "vela.theme.colors", "system", [["system", VelaBridge.app ? "ProairetOS" : "System"], ["vela", "Vela"]]),
+      VelaBridge.app && fact("Transparency", can.includes("material") ? "On, from ProairetOS" : "Off"),
+      row("Light or dark for websites", null, button("Change", () => openPreferences("general")))),
+    group("Window",
+      prefToggle("Tab details on pointing", "vela.tabs.hoverPreview", true),
+      prefToggle("Floating find bar", "vela.mods.findbar", true),
+      prefToggle("Vela address bar results", "vela.mods.urlbar", true),
+      prefToggle("Vela menus", "vela.mods.menus", true)),
+  ];
+}
+
+// ---------- Sidebar ----------
+function sidebar() {
+  const items = railItems();
+  const off = DESTINATIONS.filter(each => !items.includes(each.id));
+  const on = name => Services.prefs.getBoolPref("vela.rail." + name, false);
+  const move = (id, to) => {
+    moveRailItem(id, to);
+    // The list is drawn again; the keyboard stays with the place that moved.
+    focusAfter = `[data-place="${id}"] button:not(:disabled)`;
+  };
+  return [
+    group("Layout",
+      toggle("Show sidebar", { on: !on("hidden"), set: value => Services.prefs.setBoolPref("vela.rail.hidden", !value) }),
+      prefToggle("Expanded, with names beside the icons", "vela.rail.expanded", false, { disabled: on("hidden") }),
+      prefToggle("Names under the icons", "vela.rail.labels", false, { disabled: on("hidden") || on("expanded") })),
+    group("In the sidebar", ...(items.length ? items.map((id, at) => {
+      const place = DESTINATIONS.find(each => each.id === id);
+      return el("div", { class: "v-row", "data-place": id }, icon(place.icon), el("span", { class: "v-row__text" }, place.name),
+        iconButton("chevron-up", `Move ${place.name} up`, () => move(id, at - 1), { disabled: at === 0 }),
+        iconButton("chevron-down", `Move ${place.name} down`, () => move(id, at + 1), { disabled: at === items.length - 1 }),
+        button("Remove", () => setRailItems(items.filter(each => each !== id)), { "aria-label": `Remove ${place.name}` }));
+    }) : [el("p", { class: "v-empty" }, "Nothing but Vela settings.")])),
+    off.length > 0 && group("Not in the sidebar", ...off.map(place => el("div", { class: "v-row" }, icon(place.icon), el("span", { class: "v-row__text" }, place.name),
+      button("Add", () => setRailItems([...items, place.id]), { "aria-label": `Add ${place.name}` })))),
+    el("p", {}, button("Restore defaults", () => {
+      const before = JSON.stringify(items);
+      Services.prefs.clearUserPref("vela.rail.items");
+      if (JSON.stringify(railItems()) !== before) say("Sidebar restored.", { label: "Undo", run: () => setRailItems(JSON.parse(before)) });
+    })),
+  ];
+}
+
+// ---------- New tab page ----------
+const NEW_TAB = "browser.newtabpage.activity-stream.";
+async function newTab() {
+  const picture = await VelaHome.hasWallpaper();
+  return [
+    group("Sections",
+      prefToggle("Search", NEW_TAB + "showSearch", true),
+      prefToggle("Shortcuts", NEW_TAB + "feeds.topsites", true),
+      prefToggle("Continue browsing", "vela.home.continue", false, { detail: "Tabs you closed lately and your last session, on this device." })),
+    group("Shortcuts", el("label", { class: "v-row" }, el("span", { class: "v-row__text" }, "Rows"),
+      el("select", { class: "v-select", onchange: event => Services.prefs.setIntPref(NEW_TAB + "topSitesRows", Number(event.target.value)) },
+        ...[1, 2, 3, 4].map(rows => el("option", { value: String(rows), selected: rows === Services.prefs.getIntPref(NEW_TAB + "topSitesRows", 1) }, String(rows)))))),
+    group("Background", prefToggle("ProairetOS wallpaper", "vela.home.wallpaper", false, { disabled: !picture,
+      detail: picture ? null : VelaBridge.app ? "Not in this version of ProairetOS." : "Vela isn’t running in a ProairetOS session on this device." })),
+  ];
+}
 
 // ---------- ProairetOS ----------
 async function proairetos() {
@@ -194,24 +261,18 @@ function siteDataGroup() {
     card.replaceChildren(
       row("All sites", data.cache === null ? null : `Cached pages and images: ${size(data.cache)}`, el("span", { class: "v-value" }, size(total)), button("Clear data…", () => openPreferences("privacy-sitedata"))),
       ...shown.map(each => row(each.site, [each.usage > 0 && size(each.usage), each.cookies > 0 && (each.cookies === 1 ? "1 cookie" : `${number(each.cookies)} cookies`)].filter(Boolean).join(", "),
-        button("Remove", event => ask(event.currentTarget, `Remove what ${each.site} keeps here? You may be signed out of it.`, async () => { await VelaSecurity.removeSiteData(each.site); say(`Data removed for ${each.site}.`); await load(); })))),
+        button("Remove", event => ask(event.currentTarget, `Remove what ${each.site} keeps here? You may be signed out of it.`, "Remove", async () => { await VelaSecurity.removeSiteData(each.site); say(`Data removed for ${each.site}.`); await load(); })))),
       data.sites.length > shown.length && el("div", { class: "v-row" }, button(`Show all ${number(data.sites.length)}`, () => { all = true; void load(); }, { class: "v-button v-button--quiet" })));
   };
   void load();
   return el("section", { class: "v-group" }, el("h2", {}, "Data kept by sites"), card);
 }
 
-/** One question before something that cannot be taken back. Starts on Cancel. */
-function ask(from, words, run) {
-  const dialog = el("dialog", { class: "v-dialog", "aria-label": words, onclose: () => { dialog.remove(); from.focus(); } }, el("p", {}, words),
-    el("div", { class: "v-actions" }, button("Cancel", () => dialog.close(), { autofocus: true }),
-      button("Remove", () => { dialog.close(); void run(); }, { class: "v-button v-button--danger" })));
-  document.body.append(dialog);
-  dialog.showModal();
-}
-
 // ---------- The page ----------
 const SECTIONS = {
+  appearance: { name: "Appearance", icon: "palette", draw: appearance },
+  sidebar: { name: "Sidebar", icon: "sidebar", draw: sidebar },
+  newtab: { name: "New tab page", icon: "new-tab", draw: newTab },
   proairetos: { name: "ProairetOS", icon: "grid", draw: proairetos },
   sync: { name: "Sync", icon: "sync", draw: sync },
   security: { name: "Security and privacy", icon: "shield", draw: security },
@@ -219,6 +280,7 @@ const SECTIONS = {
 const places = document.getElementById("places");
 let shown = "";
 let drawing = 0;
+let focusAfter = null;
 async function draw() {
   const wanted = location.hash.slice(1);
   const id = Object.hasOwn(SECTIONS, wanted) ? wanted : Object.keys(SECTIONS)[0];
@@ -226,16 +288,27 @@ async function draw() {
   for (const link of places.querySelectorAll("a")) link.toggleAttribute("aria-current", link.dataset.id === id);
   const parts = await SECTIONS[id].draw();
   if (mine !== drawing) return;
-  const top = shown === id ? page.scrollTop : 0;
+  const same = shown === id;
+  const top = same ? page.scrollTop : 0;
+  // A change drawn again is the same page: nothing moves in, and the keyboard keeps its place.
+  const controls = () => [...page.querySelectorAll("button, input, select")];
+  const held = same ? controls().indexOf(document.activeElement) : -1;
+  page.toggleAttribute("data-same", same);
   page.replaceChildren(el("h1", {}, SECTIONS[id].name), ...parts.filter(Boolean));
   page.scrollTop = top;
   page.dataset.section = id;
   shown = id;
+  const next = focusAfter ? page.querySelector(focusAfter) : held >= 0 ? controls()[Math.min(held, controls().length - 1)] : null;
+  focusAfter = null;
+  next?.focus({ preventScroll: true });
 }
 followColors();
 places.append(el("h1", {}, "Vela"), ...Object.entries(SECTIONS).map(([id, each]) => el("a", { href: `#${id}`, "data-id": id }, icon(each.icon), el("span", {}, each.name))),
   el("button", { type: "button", class: "v-place", onclick: () => openPreferences() }, icon("settings"), el("span", {}, "Browser settings")));
 window.addEventListener("hashchange", () => void draw());
 window.addEventListener("unload", VelaSync.onChange(() => { if (shown === "sync") void draw(); }), { once: true });
-watchPref("vela.", () => { if (shown && shown !== "security") void draw(); });
+let soon = 0;
+const again = () => { if (shown && shown !== "security") { cancelAnimationFrame(soon); soon = requestAnimationFrame(() => void draw()); } };
+watchPref("vela.", again);
+watchPref(NEW_TAB, again);
 void draw();

@@ -12,6 +12,13 @@ from pathlib import Path
 
 here = Path(__file__).resolve().parent
 css = (here / "vela-home.css").read_text(encoding="utf-8")
+# The design system, for a page that has no attribute of its own: the setting itself says which colors are in use.
+tokens = (here / "vela/tokens.css").read_text(encoding="utf-8")
+system = re.compile(r':root\[vela-colors="system"\] (\{[^}]*\})')
+if len(system.findall(tokens)) != 1:
+    raise SystemExit("tokens.css should set the system colors in one place")
+tokens = system.sub(r'@media -moz-pref("vela.theme.colors", "system") { :root \1 }', tokens).replace(":root[vela-colors]", ":root")
+css = css.replace("/* @tokens */", tokens)
 logo = base64.b64encode((here / "vela.svg").read_bytes()).decode("ascii")
 wordmark = base64.b64encode((here / "vela-wordmark.svg").read_bytes()).decode("ascii")
 def data(svg):

@@ -9,7 +9,7 @@
 #   ../firefox/newtab.yaml: browser.newtabpage.activity-stream.feeds.topsites true
 
 # "system" (the system's scheme and accent; in the ProairetOS session, its Lamplight palette, the mark included) or
-# "vela" (the Vela palette, light and dark, with the gold mark). Chosen from the Vela button's menu.
+# "vela" (the Vela palette, light and dark, with the gold mark). Chosen in Vela settings, Appearance.
 - name: vela.theme.colors
   value: "system"
 
@@ -43,7 +43,21 @@
 - name: vela.sync.tabs
   value: true
 
+# The sidebar (scripts/vela/VelaRail.sys.mjs). vela.rail.items, its places in order, is set only once it is changed.
 - name: vela.rail.hidden
+  value: false
+
+- name: vela.rail.expanded
+  value: false
+
+- name: vela.rail.labels
+  value: false
+
+# What the new tab page adds, both off until chosen in Vela settings (scripts/vela/VelaHome.sys.mjs).
+- name: vela.home.continue
+  value: false
+
+- name: vela.home.wallpaper
   value: false
 
 - name: vela.mods.findbar

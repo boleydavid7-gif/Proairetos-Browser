@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="therapeia-tile" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#628c82"/><stop offset=".55" stop-color="#527970"/><stop offset="1" stop-color="#42655e"/></linearGradient>
+    <linearGradient id="therapeia-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".09"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="therapeia-foot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".05"/></linearGradient>
+    <radialGradient id="therapeia-light" cx="800" cy="120" r="900" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#9AD1C2" stop-opacity="0.26"/><stop offset=".45" stop-color="#9AD1C2" stop-opacity="0.078"/><stop offset="1" stop-color="#9AD1C2" stop-opacity="0"/></radialGradient>
+    <filter id="therapeia-lift" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="-8" dy="20" stdDeviation="20" flood-color="#000000" flood-opacity="0.34"/></filter>
+    <clipPath id="therapeia-clip"><rect width="1024" height="1024" rx="229"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="229" fill="url(#therapeia-tile)"/>
+  <g clip-path="url(#therapeia-clip)">
+    <rect width="1024" height="1024" fill="url(#therapeia-light)"/>
+    <path d="M0 0 H1024 V360 C820 470 204 470 0 360Z" fill="url(#therapeia-sheen)"/>
+    <rect y="600" width="1024" height="424" fill="url(#therapeia-foot)"/>
+  </g>
+  <g filter="url(#therapeia-lift)"><g transform="translate(512 512) scale(1) translate(-512 -512)">
+      <g transform="rotate(-45 512 512)">
+        <path d="M512 376 H364 A136 136 0 0 0 364 648 H512Z" fill="#fbf6ec"/>
+        <path d="M512 376 H660 A136 136 0 0 1 660 648 H512Z" fill="#b9dbcc"/>
+      </g></g></g>
+</svg>

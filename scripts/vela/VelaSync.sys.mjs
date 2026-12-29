@@ -53,7 +53,8 @@ export const SETTINGS = {
   "vela.rail.labels": ["bool"],
   "vela.rail.items": ["string", isList(/^[a-z]{2,20}$/)],
   "vela.home.continue": ["bool"],
-  "vela.home.shortcuts": ["bool"],
+  "browser.newtabpage.activity-stream.feeds.topsites": ["bool"],
+  "browser.newtabpage.activity-stream.showSearch": ["bool"],
   "vela.home.wallpaper": ["bool"],
 };
 

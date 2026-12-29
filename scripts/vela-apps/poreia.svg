@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="poreia-tile" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#9e6d66"/><stop offset=".55" stop-color="#875d5c"/><stop offset="1" stop-color="#704d51"/></linearGradient>
+    <linearGradient id="poreia-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".09"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="poreia-foot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".05"/></linearGradient>
+    <radialGradient id="poreia-light" cx="800" cy="120" r="900" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#F0A58B" stop-opacity="0.26"/><stop offset=".45" stop-color="#F0A58B" stop-opacity="0.078"/><stop offset="1" stop-color="#F0A58B" stop-opacity="0"/></radialGradient>
+    <filter id="poreia-lift" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="-8" dy="20" stdDeviation="20" flood-color="#000000" flood-opacity="0.34"/></filter>
+    <clipPath id="poreia-clip"><rect width="1024" height="1024" rx="229"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="229" fill="url(#poreia-tile)"/>
+  <g clip-path="url(#poreia-clip)">
+    <rect width="1024" height="1024" fill="url(#poreia-light)"/>
+    <path d="M0 0 H1024 V360 C820 470 204 470 0 360Z" fill="url(#poreia-sheen)"/>
+    <rect y="600" width="1024" height="424" fill="url(#poreia-foot)"/>
+  </g>
+  <g filter="url(#poreia-lift)"><g transform="translate(512 512) scale(1) translate(-512 -512)">
+      <defs><mask id="poreia-cut"><rect width="1024" height="1024" fill="white"/><g transform="rotate(45 512 512)"><path d="M512 196 C544 196 560 234 560 270 V436 L816 574 V638 L560 570 V690 L668 754 V800 L512 762 L356 800 V754 L464 690 V570 L208 638 V574 L464 436 V270 C464 234 480 196 512 196Z" fill="black" stroke="black" stroke-width="56" stroke-linejoin="round"/></g></mask></defs>
+      <circle cx="512" cy="512" r="300" stroke="#bac0e3" stroke-width="30" fill="none" mask="url(#poreia-cut)"/>
+      <g transform="rotate(45 512 512)"><path d="M512 196 C544 196 560 234 560 270 V436 L816 574 V638 L560 570 V690 L668 754 V800 L512 762 L356 800 V754 L464 690 V570 L208 638 V574 L464 436 V270 C464 234 480 196 512 196Z" fill="#fbf6ec" stroke="#fbf6ec" stroke-width="12" stroke-linejoin="round"/></g></g></g>
+</svg>

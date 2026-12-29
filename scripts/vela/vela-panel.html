@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- A panel in the browser's sidebar: ?panel=workspaces, apps, downloads or devices. A browser page, never web content. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src chrome: resource:; img-src chrome: resource: data: page-icon: moz-icon:; object-src 'none'; style-src chrome: resource: 'unsafe-inline'" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Vela</title>
+    <link rel="stylesheet" href="chrome://browser/content/vela/tokens.css" />
+    <link rel="stylesheet" href="chrome://browser/content/vela/vela-page.css" />
+    <script type="module" src="chrome://browser/content/vela/vela-panel.js"></script>
+  </head>
+  <body class="v-panel">
+    <main id="panel"></main>
+    <div id="notice" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

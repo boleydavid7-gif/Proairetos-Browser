@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+"""Vela's window in the real browser: the tab row, the sidebar and its panels, and the new tab page.
+python3 scripts/test/test_window.py <patched release folder>"""
+import json
+import shutil
+import sys
+import unittest
+from pathlib import Path
+
+from vela_browser import FakeApp, Site, Vela, gtk_block
+
+APP = Path(sys.argv.pop()) if len(sys.argv) > 1 else Path(".vela-preview/app")
+DARK = {"page": "#17130f", "surface": "#211c16", "raised": "#2b241c", "text": "#f4e8d1", "accent": "#ebb25f"}
+ADD = "const add = url => gBrowser.addTab(url, { triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}) });"
+# The middle of an element on the screen.
+AT = "const at = e => { const r = e.getBoundingClientRect(); return [mozInnerScreenX + r.x + r.width / 2, mozInnerScreenY + r.y + r.height / 2, r.width, r.height]; };"
+PREFS = ("vela.rail.items", "vela.rail.expanded", "vela.rail.labels", "vela.rail.hidden", "vela.home.continue", "vela.home.wallpaper", "ui.systemUsesDarkTheme")
+
+
+class Window(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.fake = FakeApp().__enter__()
+        cls.site = Site().__enter__()
+        cls.vela = Vela(APP)
+        cls.vela.js("window.moveTo(0, 0); window.firstTab = gBrowser.selectedTab")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.vela.close()
+        cls.site.__exit__()
+
+    def setUp(self):
+        self.js, self.wait = self.vela.js, self.vela.wait
+
+    def tearDown(self):
+        self.js("""for (const name of args[0]) Services.prefs.clearUserPref(name);
+          SidebarController.hide();
+          for (const popup of document.querySelectorAll('menupopup, panel')) if (popup.state === 'open') popup.hidePopup();
+          gBrowser.selectedTab = firstTab;
+          for (const tab of [...gBrowser.tabs]) if (tab !== firstTab && !tab.hasAttribute('zen-empty-tab') && !tab.closing) gBrowser.removeTab(tab);
+          for (const other of Services.wm.getEnumerator('navigator:browser')) if (other !== window) other.close();
+          await sleep(300);""", list(PREFS))
+        self.assertEqual(self.vela.errors(), [])
+
+    def size(self, width, height=800):
+        self.js("window.resizeTo(args[0], args[1]); await sleep(450)", width, height)
+
+    def tabs(self):
+        return self.js("return gBrowser.visibleTabs.filter(t => !t.closing).map(t => t.linkedBrowser.currentURI.spec)")
+
+    def panel(self, name):
+        self.js("SidebarController.isOpen && SidebarController.hide(); document.getElementById('vela-rail-' + args[0]).doCommand()", name)
+        self.wait("return SidebarController.isOpen && SidebarController.browser.contentDocument?.readyState === 'complete' && SidebarController.browser.currentURI.spec !== 'about:blank'", f"the {name} panel")
+        self.js("await sleep(250)")
+
+    # ---------- The frame ----------
+    def test_every_size_keeps_its_controls_and_the_selected_tab(self):
+        self.js(ADD + "for (let i = 0; i < 9; i++) add(args[0] + '/long-name-' + i); gBrowser.selectedTab = gBrowser.tabs.at(-1); await sleep(500)", self.site.url)
+        for shape in ("compact", "labels", "expanded"):
+            self.js("Services.prefs.setBoolPref('vela.rail.labels', args[0] === 'labels'); Services.prefs.setBoolPref('vela.rail.expanded', args[0] === 'expanded')", shape)
+            for width in (480, 640, 760, 900, 1280, 1920, 2560):
+                with self.subTest(shape=shape, width=width):
+                    self.size(width)
+                    out = self.js("""const box = s => document.querySelector(s).getBoundingClientRect(); const wide = innerWidth;
+                      const outside = ['#vela-rail-toggle', '#vela-new-tab', '#vela-all-tabs-button', '#vela-minimize', '#vela-maximize', '#vela-close', '#back-button', '#urlbar', '#PanelUI-menu-button', '#vela-rail-settings']
+                        .filter(s => { const r = box(s); return !r.width || r.left < -0.5 || r.right > wide + 0.5 || r.bottom > innerHeight + 0.5; });
+                      const tab = box('.vela-tab[selected]'), row = box('#vela-tabs'), page = gBrowser.selectedBrowser.getBoundingClientRect(), bar = box('#nav-bar');
+                      const controls = ['#vela-new-tab', '#vela-all-tabs-button', '#vela-minimize', '#vela-maximize', '#vela-close'].map(box);
+                      return { outside, seen: tab.left >= row.left - 1 && tab.right <= row.right + 1, share: page.width / wide, over: controls.some((r, i) => i && r.left < controls[i - 1].right - 0.5),
+                        under: page.top - bar.bottom, urlbar: box('#urlbar').width };""")
+                    self.assertEqual(out["outside"], [])
+                    self.assertTrue(out["seen"], "the selected tab is out of sight")
+                    self.assertFalse(out["over"], "the window's buttons lie over each other")
+                    self.assertGreater(out["share"], 0.7)
+                    self.assertGreaterEqual(out["under"], -1)
+                    self.assertGreater(out["urlbar"], 180)
+
+    def test_an_open_panel_leaves_the_page_most_of_the_window(self):
+        for width in (480, 700, 1280):
+            self.size(width)
+            self.panel("apps")
+            panel, page = self.js("return [document.getElementById('sidebar-box'), gBrowser.selectedBrowser].map(e => { const r = e.getBoundingClientRect(); return [r.left, r.right]; })")
+            self.assertLessEqual(panel[1], page[0] + 1, "the panel covers the page")
+            self.assertGreater(page[1] - page[0], width * 0.42)
+        self.size(1280)
+
+    def test_tabs_drag_with_the_mouse_and_pinned_tabs_stay_together(self):
+        self.size(1280)
+        self.js(ADD + "for (const each of ['a', 'b', 'c']) add(args[0] + '/' + each); await sleep(900)", self.site.url)
+        order = lambda: [each.rsplit("/", 1)[-1] for each in self.tabs() if each.startswith(self.site.url)]
+        self.assertEqual(order(), ["a", "b", "c"])
+        spots = self.js(AT + "return [...document.querySelectorAll('.vela-tab')].slice(-3).map(at)")
+        self.vela.drag(spots[0][:2], (spots[2][0] + 10, spots[2][1]))
+        self.wait("return !document.querySelector('.vela-tab[vela-dragging]')", "the tab to land")
+        self.assertEqual(order(), ["b", "c", "a"])
+        self.assertEqual(self.js("return [...document.querySelectorAll('.vela-tab')].filter(e => e.style.translate).length"), 0)
+        self.vela.drag((spots[2][0], spots[2][1]), (spots[1][0] - 10, spots[1][1]))
+        self.assertEqual(order(), ["b", "a", "c"])
+        # A pinned tab leads the row, and nothing can be dropped before it.
+        self.js("gBrowser.pinTab(gBrowser.visibleTabs.find(t => t.linkedBrowser.currentURI.spec.endsWith('/b'))); await sleep(500)")
+        spots = self.js(AT + "return [...document.querySelectorAll('.vela-tab')].map(at)")
+        self.vela.drag(spots[-1][:2], (spots[0][0] - 20, spots[0][1]))
+        self.assertTrue(self.js("return gBrowser.visibleTabs.filter(t => !t.closing)[0].pinned"))
+
+    def test_tabs_by_keyboard_and_what_assistive_technology_reads(self):
+        self.js(ADD + "add(args[0] + '/a'); await sleep(700); document.querySelector('.vela-tab[selected]').focus()", self.site.url)
+        self.vela.key("key", "Right")
+        self.wait("return gBrowser.selectedBrowser.currentURI.spec.endsWith('/a')", "the next tab")
+        read = self.js("return [document.getElementById('vela-tabs').getAttribute('role'), ...[...document.querySelectorAll('.vela-tab')].map(e => [e.getAttribute('role'), e.getAttribute('aria-selected'), e.getAttribute('tabindex'), Boolean(e.getAttribute('aria-label'))].join())]")
+        self.assertEqual(read[0], "tablist")
+        self.assertEqual(sorted(read[1:]), ["tab,false,-1,true", "tab,true,0,true"])
+        self.vela.key("key", "Delete")
+        self.wait("return gBrowser.selectedTab === firstTab", "the tab to close")
+
+    def test_a_tabs_own_menu_opens_with_its_names(self):
+        self.js(ADD + "add(args[0] + '/a'); await sleep(700)", self.site.url)
+        x, y, *_ = self.js(AT + "return at(document.querySelectorAll('.vela-tab')[1])")
+        self.vela.click(x, y, 3)
+        self.wait("return document.getElementById('tabContextMenu').state === 'open'", "the tab's menu")
+        nameless = self.js("await sleep(300); return [...document.querySelectorAll('#tabContextMenu > :is(menu, menuitem)')].filter(e => e.getBoundingClientRect().height && !e.getAttribute('label')).map(e => e.id)")
+        self.assertEqual(nameless, [])
+        self.assertTrue(self.js("return TabContextMenu.contextTab.linkedBrowser.currentURI.spec.endsWith('/a')"))
+
+    def test_the_list_of_all_tabs_finds_and_opens_one(self):
+        self.js(ADD + "for (const each of ['north', 'south']) add(args[0] + '/' + each); await sleep(900); document.getElementById('vela-all-tabs-button').doCommand(); await sleep(400)", self.site.url)
+        self.assertEqual(self.js("return document.activeElement.id"), "vela-tab-search")
+        self.vela.key("type", "south")
+        self.wait("return [...document.querySelectorAll('.vela-all-tabs-row')].filter(e => e.getBoundingClientRect().height).length === 1", "one result")
+        self.vela.key("key", "Return")
+        self.wait("return gBrowser.selectedBrowser.currentURI.spec.endsWith('/south')", "the tab it found")
+
+    # ---------- The sidebar ----------
+    def test_the_sidebar_folds_shows_names_hides_and_comes_back(self):
+        self.size(1280)
+        shape = lambda: self.js("await sleep(350); return [document.documentElement.getAttribute('vela-rail'), Math.round(document.getElementById('vela-rail').getBoundingClientRect().width)]")
+        self.assertEqual(shape()[0], "compact")
+        self.js("document.getElementById('vela-rail-toggle').doCommand()")
+        self.assertEqual(shape(), ["expanded", 220])
+        self.size(700)
+        self.assertEqual(shape()[0], "compact")
+        self.size(1280)
+        self.js("Services.prefs.setBoolPref('vela.rail.expanded', false); Services.prefs.setBoolPref('vela.rail.labels', true)")
+        self.assertEqual(shape(), ["labels", 80])
+        self.assertEqual(self.js("return [...document.querySelectorAll('.vela-rail-button > .toolbarbutton-text')].filter(e => { const r = e.getBoundingClientRect(); return !r.height || r.height > 20; }).length"), 0)
+        self.js("Services.prefs.setBoolPref('vela.rail.hidden', true)")
+        self.assertEqual(shape()[0], "hidden")
+        self.js("document.getElementById('vela-rail-toggle').doCommand()")
+        self.assertEqual(shape()[0], "labels")
+
+    def test_places_reorder_leave_and_survive_a_setting_that_cannot_be_read(self):
+        items = "return ChromeUtils.importESModule('chrome://browser/content/vela/VelaRail.sys.mjs').railItems()"
+        first = self.js(items)
+        apps, history = self.js(AT + "return ['apps', 'history'].map(id => at(document.getElementById('vela-rail-' + id)))")
+        self.vela.drag(apps[:2], history[:2])
+        self.wait("return !document.querySelector('.vela-rail-button[vela-dragging]')", "the place to land")
+        self.assertEqual(self.js(items), ["home", "workspaces", "bookmarks", "history", "apps", "downloads", "extensions"])
+        self.assertFalse(self.js("return SidebarController.isOpen"), "letting go of a drag opened a panel")
+        self.js("const e = document.getElementById('vela-rail-apps'); e.focus(); await sleep(100)")
+        self.vela.key("key", "alt+Up")
+        self.js("await sleep(150)")
+        self.assertEqual(self.js(items)[3], "apps")
+        self.js("Services.prefs.setStringPref('vela.rail.items', '[\"home\", \"unknown\", \"home\", \"devices\"]')")
+        self.assertEqual(self.js(items), ["home", "devices"])
+        self.assertEqual(self.js("return [...document.querySelectorAll('#vela-rail-items > *')].map(e => e.id)"), ["vela-rail-home", "vela-rail-devices"])
+        self.js("Services.prefs.setStringPref('vela.rail.items', '{not json')")
+        self.assertEqual(self.js(items), first)
+
+    def test_every_panel_opens_marks_its_place_and_closes(self):
+        for name in ("workspaces", "apps", "bookmarks", "history", "downloads"):
+            with self.subTest(panel=name):
+                self.panel(name)
+                out = self.js("""const e = document.getElementById('vela-rail-' + args[0]), d = SidebarController.browser.contentDocument;
+                  return [e.getAttribute('aria-expanded'), e.getAttribute('aria-current'), d.documentElement.scrollWidth - d.documentElement.clientWidth, document.getElementById('sidebar-title').getBoundingClientRect().width > 20]""", name)
+                self.assertEqual(out[:2], ["true", "true"])
+                self.assertLessEqual(out[2], 0)
+                self.assertTrue(out[3], "no title")
+                self.js("document.getElementById('vela-rail-' + args[0]).doCommand(); await sleep(150)", name)
+                self.assertFalse(self.js("return SidebarController.isOpen"))
+
+    def test_downloads_shows_what_really_happened(self):
+        self.panel("downloads")
+        self.js("""const { Downloads } = ChromeUtils.importESModule('resource://gre/modules/Downloads.sys.mjs'); const list = await Downloads.getList(Downloads.PUBLIC);
+          for (const [url, name] of [[args[0] + '/two', 'menu.html'], ['http://127.0.0.1:9/none', 'nowhere.zip']]) {
+            const each = await Downloads.createDownload({ source: url, target: PathUtils.join(PathUtils.profileDir, name) }); await list.add(each); await each.start().catch(() => {}); }
+          await sleep(500)""", self.site.url)
+        rows = self.js("return [...SidebarController.browser.contentDocument.querySelectorAll('.v-item')].map(e => e.querySelector('.v-item__text').innerText)")
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(any(row.startswith("nowhere.zip") and "Couldn’t download" in row for row in rows), rows)
+        self.assertTrue(any(row.startswith("menu.html") and "36 bytes" in row for row in rows), rows)
+        self.js("[...SidebarController.browser.contentDocument.querySelectorAll('button')].find(e => e.textContent === 'Clear finished').click(); await sleep(400)")
+        self.assertEqual(self.js("return [SidebarController.browser.contentDocument.querySelectorAll('.v-item').length, await IOUtils.exists(PathUtils.join(PathUtils.profileDir, 'menu.html'))]"), [0, True])
+
+    def test_workspaces_can_be_made_renamed_entered_and_deleted(self):
+        self.panel("workspaces")
+        self.js("window.firstSpace = gZenWorkspaces.activeWorkspace; SidebarController.browser.focus(); [...SidebarController.browser.contentDocument.querySelectorAll('button')].find(e => e.textContent === 'New workspace').click()")
+        self.wait("return SidebarController.browser.contentDocument.querySelector('.v-field') && SidebarController.browser.contentDocument.activeElement?.className === 'v-field'", "the name field")
+        self.vela.key("type", "Travel")
+        self.vela.key("key", "Return")
+        self.wait("return gZenWorkspaces.getWorkspaces().some(space => space.name === 'Travel')", "its name")
+        self.js("const d = SidebarController.browser.contentDocument; [...d.querySelectorAll('.v-item__open')].find(e => e.innerText.includes('Travel')).click(); await sleep(900)")
+        self.assertIn("Travel", self.js("return document.getElementById('vela-rail-workspaces').getAttribute('aria-label')"))
+        self.js("""const all = gZenWorkspaces.getWorkspaces(), travel = all.find(space => space.name === 'Travel'); await gZenWorkspaces.changeWorkspaceWithID(firstSpace); await gZenWorkspaces.removeWorkspace(travel.uuid);
+          gBrowser.selectedTab = firstTab; await sleep(500)""")
+        self.assertEqual(self.js("return SidebarController.browser.contentDocument.querySelectorAll('.v-item').length"), 1)
+
+    def test_the_browsers_own_panels_take_the_colors_in_use(self):
+        (self.vela.config / "gtk-3.0").mkdir(exist_ok=True)
+        sheet = self.vela.config / "gtk-3.0" / "gtk.css"
+        sheet.write_text(gtk_block(DARK))
+        try:
+            self.wait("return document.documentElement.hasAttribute('vela-desktop-palette')", "ProairetOS's colors")
+            for name in ("history", "bookmarks", "apps"):
+                self.panel(name)
+                same = self.js("const read = root => getComputedStyle(root).getPropertyValue('--vela-layer').trim(); return [read(document.documentElement), read(SidebarController.browser.contentDocument.documentElement)]")
+                self.assertEqual(same[0], same[1])
+        finally:
+            sheet.unlink()
+            self.wait("return !document.documentElement.hasAttribute('vela-desktop-palette')", "the colors to go")
+
+    # ---------- The new tab page ----------
+    def home(self):
+        self.js("gBrowser.selectedTab = gBrowser.addTrustedTab('about:newtab'); await sleep(600)")
+        for _ in range(40):
+            if self.vela.page("return Boolean(document.querySelector('.top-sites-list li'))"):
+                return
+            self.js("await sleep(150)")
+        self.fail("The new tab page has no shortcuts.")
+
+    def test_the_new_tab_page_fits_every_width(self):
+        self.js("Services.prefs.setBoolPref('vela.home.continue', true)" + ";" + ADD + "const gone = add(args[0] + '/closed'); await sleep(700); gBrowser.removeTab(gone); await sleep(300)", self.site.url)
+        self.home()
+        for width in (480, 640, 900, 1280, 1920, 2560):
+            self.size(width)
+            out = self.vela.page("""const box = s => document.querySelector(s)?.getBoundingClientRect(); const tiles = [...document.querySelectorAll('.top-sites-list > li')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+              return [document.documentElement.scrollWidth - document.documentElement.clientWidth, new Set(tiles.map(r => Math.round(r.top))).size, tiles.length, box('.vela-resume')?.width ?? 0, innerWidth, Math.max(...tiles.map(r => r.right))]""")
+            with self.subTest(width=width):
+                self.assertLessEqual(out[0], 0, "the page scrolls sideways")
+                self.assertLess(out[1], out[2], "the shortcuts stand in one column")
+                self.assertGreater(out[3], 200)
+                self.assertLessEqual(out[5], out[4])
+        self.size(1280)
+
+    def test_the_new_tab_page_has_no_news_and_nothing_sponsored(self):
+        self.home()
+        self.assertEqual(self.vela.page("return [...document.querySelectorAll('.ds-card, .sponsored-label, .ad-banner-wrapper, .weather, .wallpaper-feature-highlight')].filter(e => e.getBoundingClientRect().height).length"), 0)
+        self.assertEqual(self.js("""return ['showSponsored', 'showSponsoredTopSites', 'feeds.section.topstories', 'feeds.system.topstories', 'system.showWeather'].filter(name => Services.prefs.getBoolPref('browser.newtabpage.activity-stream.' + name, false))"""), [])
+
+    def test_continue_browsing_opens_what_was_closed(self):
+        self.js(ADD + "const gone = add(args[0] + '/reopen-me'); await sleep(700); gBrowser.removeTab(gone); await sleep(300)", self.site.url)
+        self.home()
+        self.assertFalse(self.vela.page("return Boolean(document.querySelector('.vela-resume'))"), "shown without being chosen")
+        self.js("Services.prefs.setBoolPref('vela.home.continue', true); await sleep(700)")
+        self.assertIn("reopen-me", self.vela.page("return document.querySelector('.vela-resume')?.innerText ?? ''"))
+        self.vela.page("document.querySelector('.vela-resume button').click()")
+        self.wait("return gBrowser.visibleTabs.some(t => t.linkedBrowser.currentURI.spec.endsWith('/reopen-me') || t.label.includes('reopen-me'))", "the tab to come back")
+
+    def test_the_wallpaper_is_asked_for_only_once_chosen(self):
+        try:
+            self.home()
+            self.assertFalse((self.vela.shared / "want-wallpaper").exists())
+            self.vela.can("answer", "capture", "note-text", "long", "sync", "wallpaper")
+            shutil.copy(Path(__file__).with_name("wallpaper.jpg"), self.vela.shared / "wallpaper.jpg")
+            self.js("Services.prefs.setBoolPref('vela.home.wallpaper', true); await sleep(1500)")
+            self.assertTrue((self.vela.shared / "want-wallpaper").exists())
+            self.assertTrue(self.vela.page("return document.documentElement.hasAttribute('vela-wallpaper')"))
+            self.js("Services.prefs.setBoolPref('vela.home.wallpaper', false); await sleep(700)")
+            self.assertFalse((self.vela.shared / "want-wallpaper").exists())
+            self.assertFalse(self.vela.page("return document.documentElement.hasAttribute('vela-wallpaper')"))
+        finally:
+            self.vela.can("answer", "capture", "note-text", "long", "sync")
+            for name in ("wallpaper.jpg", "want-wallpaper"):
+                (self.vela.shared / name).unlink(missing_ok=True)
+
+    # ---------- Private windows, and windows that close ----------
+    def test_a_private_window_shows_and_keeps_nothing(self):
+        self.js("Services.prefs.setBoolPref('vela.home.continue', true)")
+        self.js("window.other = OpenBrowserWindow({ private: true }); await new Promise(r => other.addEventListener('load', r, { once: true }))")
+        self.wait("return other.document.documentElement.getAttribute('vela-ready')", "the private window")
+        out = self.js("""const b = other.gBrowser, tab = b.addTab(args[0] + '/secret-page', { triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}) });
+          await sleep(900); b.removeTab(tab); await sleep(300);
+          const open = async id => { await other.SidebarController.show(id); await sleep(500); return other.SidebarController.browser.contentDocument.body.innerText; };
+          return { closed: JSON.stringify(SessionStore.getClosedTabData({ private: false, closedTabsFromAllWindows: true })), workspaces: await open('velaWorkspacesSidebar'), devices: await open('velaDevicesSidebar'),
+            rail: other.document.documentElement.getAttribute('vela-rail') };""", self.site.url)
+        self.assertNotIn("secret-page", out["closed"])
+        self.assertIn("Private windows", out["workspaces"])
+        self.assertIn("Private windows", out["devices"])
+        self.assertEqual(out["rail"], "compact")
+
+    def test_a_closed_window_stops_everything_of_velas(self):
+        # Counting windows still in memory says nothing here: under automation Zen's own are kept too.
+        out = self.js("""const other = OpenBrowserWindow(); await new Promise(r => other.addEventListener('load', r, { once: true }));
+          for (let n = 0; n < 80 && !other.document.documentElement.hasAttribute('vela-ready'); n++) await sleep(100);
+          await other.SidebarController.show('velaAppsSidebar'); await sleep(300);
+          const root = other.document.documentElement; let changes = 0;
+          const had = Boolean(other.document.getElementById('vela-rail')); other.close(); await sleep(600);
+          const watch = new MutationObserver(all => { changes += all.length; }); watch.observe(root, { attributes: true, subtree: true, childList: true });
+          for (const name of ['vela.rail.labels', 'vela.mods.menus', 'vela.apps.test', 'vela.theme.test']) { Services.prefs.setBoolPref(name, !Services.prefs.getBoolPref(name, true)); }
+          await sleep(500); for (const name of ['vela.rail.labels', 'vela.mods.menus', 'vela.apps.test', 'vela.theme.test']) Services.prefs.clearUserPref(name);
+          await sleep(300); watch.disconnect();
+          return { had, left: ['vela-tabstrip', 'vela-rail', 'vela-tab-hover'].filter(id => other.document.getElementById(id)), changes };""")
+        self.assertEqual(out, {"had": True, "left": [], "changes": 0})
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

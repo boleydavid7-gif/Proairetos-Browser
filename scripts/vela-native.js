@@ -1,56 +1,28 @@
-/* Vela browser chrome. Loaded only in the privileged browser window (browser.xhtml), never in web content.
+/* Vela's window. Loaded only in the privileged browser window (browser.xhtml), never in web content.
  *
- * Builds the parts of the design Zen does not have, around Zen's own toolbar and sidebar:
+ * Builds the parts Zen does not have around Zen's own toolbar and sidebar:
  *   - #vela-tabstrip: the tab row. It shows Firefox's real tabs (gBrowser), which stay where Zen keeps them;
  *     nothing here moves or replaces tabbrowser-tabs.
- *   - #vela-rail: Proairetos Apps and Vela's own places, in Zen's collapsed sidebar.
- *   - The grid and Vela buttons on Zen's toolbar, and the color choice (vela.theme.colors: "vela" or "system").
- * Styles: vela-chrome.css. Preferences: prefs/zen/vela.yaml.
+ *   - The sidebar's rail (VelaRail.sys.mjs), the page menu's Capture and Mneme, and the Vela button.
+ * Styles: vela-chrome.css on the design system, vela/tokens.css. Settings: about:vela and prefs/zen/vela.yaml.
  */
 (() => {
   "use strict";
 
   const HOME_PAGES = new Set(["about:home", "about:newtab", "about:blank", "about:privatebrowsing"]);
-  const PLACES = {
-    downloads: "about:downloads",
-    extensions: "about:addons",
-    settings: "about:preferences",
-    vela: "about:vela",
-  };
   /** Favicons Firefox has already resolved; nothing else is loaded into privileged chrome. */
   const TRUSTED_ICON = /^(?:chrome:|resource:|page-icon:|cached-favicon:|moz-remote-image:|data:image\/)/i;
-  const PROAIRETOS_ORIGIN = "https://proairetos.com";
-  const APP_PINS_PREF = "vela.apps.pinned";
-  const DEFAULT_APP_PINS = ["proairetos", "mneme", "theoria"];
-  // BEGIN GENERATED APPS
-  const PROAIRETOS_APPS = [
-    {"id":"proairetos","name":"Proairetos","path":"/","line":"A calm planner for your days"},
-    {"id":"askesis","name":"Askesis","path":"/askesis/","line":"A running plan for any level"},
-    {"id":"hydros","name":"Hydros","path":"/hydros/","line":"Water and drink tracking"},
-    {"id":"soma","name":"Soma","path":"/soma/","line":"Recipes, meal plans and groceries"},
-    {"id":"oikonomia","name":"Oikonomia","path":"/oikonomia/","line":"Bills, budgets and spending"},
-    {"id":"poreia","name":"Poreia","path":"/poreia/","line":"Trip planning and time off"},
-    {"id":"theoria","name":"Theoria","path":"/theoria/","line":"Books, PDFs and highlights"},
-    {"id":"diaita","name":"Diaita","path":"/diaita/","line":"Sleep planning for any schedule"},
-    {"id":"philia","name":"Philia","path":"/philia/","line":"Birthdays and staying in touch"},
-    {"id":"ergon","name":"Ergon","path":"/ergon/","line":"Shared household chores"},
-    {"id":"therapeia","name":"Therapeia","path":"/therapeia/","line":"Medicines and appointments"},
-    {"id":"dynamis","name":"Dynamis","path":"/dynamis/","line":"Strength training and mobility"},
-    {"id":"ktema","name":"Ktema","path":"/ktema/","line":"Important records and home upkeep"},
-    {"id":"phyton","name":"Phyton","path":"/phyton/","line":"Plant care and reminders"},
-    {"id":"mneme","name":"Mneme","path":"/mneme/","line":"Notes, collections and voice notes"},
-    {"id":"melete","name":"Meletē","path":"/melete/","line":"Study time and subjects"},
-  ];
-  // END GENERATED APPS
-  const APP_BY_ID = new Map(PROAIRETOS_APPS.map(app => [app.id, app]));
-  const normalizeAppSearch = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
   const VELA = "chrome://browser/content/vela/";
   const { VelaBridge } = ChromeUtils.importESModule(VELA + "VelaBridge.sys.mjs");
   const { VelaPages } = ChromeUtils.importESModule(VELA + "VelaPages.sys.mjs");
   const { VelaSync } = ChromeUtils.importESModule(VELA + "VelaSync.sys.mjs");
+  const { VelaApps } = ChromeUtils.importESModule(VELA + "VelaApps.sys.mjs");
+  const { VelaHome } = ChromeUtils.importESModule(VELA + "VelaHome.sys.mjs");
+  const { VelaPalette } = ChromeUtils.importESModule(VELA + "VelaPalette.sys.mjs");
+  const { VelaRail } = ChromeUtils.importESModule(VELA + "VelaRail.sys.mjs");
   // Before any tab loads, so an about:vela tab left open last time comes back.
   VelaPages.register();
+  VelaHome.register();
 
   function webPageURL(spec) {
     if (!spec || spec.length > 8192) return null;
@@ -69,7 +41,10 @@
     if (!toolbox || !appWrapper || !window.gBrowser) return;
     const { Services } = globalThis;
     const cleanups = [];
-    window.addEventListener("unload", () => { for (const run of cleanups) run(); }, { once: true });
+    // Every listener here takes this signal, so nothing of a closed window is kept.
+    const closing = new AbortController();
+    const { signal } = closing;
+    window.addEventListener("unload", () => { closing.abort(); for (const run of cleanups) run(); }, { once: true });
 
     const xul = (tag, props = {}) => {
       const element = document.createXULElement(tag);
@@ -107,9 +82,7 @@
     /* ---------- Tab row ---------- */
     const strip = xul("hbox", { id: "vela-tabstrip" });
     const lead = xul("hbox", { id: "vela-tabstrip-lead" });
-    const railToggle = button({ id: "vela-rail-toggle", label: "Hide sidebar" }, () => {
-      Services.prefs.setBoolPref("vela.rail.hidden", !Services.prefs.getBoolPref("vela.rail.hidden", false));
-    });
+    const railToggle = button({ id: "vela-rail-toggle", label: "Expand sidebar" }, () => rail.toggle());
     lead.append(railToggle);
     const tabsBox = xul("hbox", { id: "vela-tabs", role: "tablist", "aria-label": "Tabs" });
     const newTab = button({ id: "vela-new-tab", label: "New tab", tooltiptext: "New tab (Ctrl+T)" }, () => {
@@ -120,6 +93,11 @@
     space.addEventListener("dblclick", event => {
       if (event.target !== space) return;
       if (window.windowState === window.STATE_MAXIMIZED) window.restore(); else window.maximize();
+    });
+    const allTabsButton = button({ id: "vela-all-tabs-button", label: "All tabs", "aria-haspopup": "dialog" }, () => {
+      if (allTabs.state === "open" || allTabs.state === "showing") { allTabs.hidePopup(); return; }
+      fillAllTabs();
+      allTabs.openPopup(allTabsButton, "after_end", 0, 4);
     });
     const controls = xul("hbox", { id: "vela-window-controls" });
     controls.append(
@@ -132,7 +110,7 @@
         else window.close();
       }),
     );
-    strip.append(lead, tabsBox, newTab, space, controls);
+    strip.append(lead, tabsBox, newTab, space, allTabsButton, controls);
     appWrapper.before(strip);
     cleanups.push(() => strip.remove());
 
@@ -145,11 +123,11 @@
       maximize?.setAttribute("tooltiptext", window.windowState === window.STATE_MAXIMIZED ? "Restore" : "Maximize");
     };
     ownControls();
-    window.addEventListener("sizemodechange", ownControls);
+    window.addEventListener("sizemodechange", ownControls, { signal });
     watchPref("browser.tabs.inTitlebar", ownControls);
 
     const items = new Map();
-    const strings = { home: "Vela", byline: "by Proairet", os: "OS" };
+    const HOME_NAME = "Vela";
 
     // A lightweight hover card: no network fetches, page activation or screenshot capture.
     const hoverPanel = xul("panel", { id: "vela-tab-hover", type: "arrow", noautofocus: "true", "aria-hidden": "true" });
@@ -191,12 +169,8 @@
       }, 550);
     }
     watchPref("vela.tabs.hoverPreview", () => { dismissTabHover(); scheduleTabs(); });
-    window.addEventListener("blur", dismissTabHover);
-    cleanups.push(() => {
-      dismissTabHover();
-      window.removeEventListener("blur", dismissTabHover);
-      hoverPanel.remove();
-    });
+    window.addEventListener("blur", dismissTabHover, { signal });
+    cleanups.push(() => { dismissTabHover(); hoverPanel.remove(); });
 
     function makeItem(tab) {
       const item = xul("hbox", { class: "vela-tab", role: "tab" });
@@ -204,13 +178,7 @@
       const glyph = xul("toolbarbutton", { class: "vela-icon-button vela-tab-glyph", tabindex: "-1", "aria-hidden": "true" });
       const title = xul("hbox", { class: "vela-tab-title" });
       const label = xul("label", { class: "vela-tab-label" });
-      const byline = xul("label", { class: "vela-tab-byline" });
-      byline.append(document.createTextNode(strings.byline));
-      const os = document.createElementNS("http://www.w3.org/1999/xhtml", "span");
-      os.className = "vela-os";
-      os.textContent = strings.os;
-      byline.append(os);
-      title.append(label, byline);
+      title.append(label);
       const audio = xul("toolbarbutton", { class: "vela-icon-button vela-tab-audio", tooltiptext: "Mute tab" });
       audio.addEventListener("mousedown", event => event.stopPropagation());
       audio.addEventListener("command", event => {
@@ -223,7 +191,7 @@
         window.gBrowser.removeTab(tab, { animate: true });
       });
       close.addEventListener("mousedown", event => event.stopPropagation());
-      item.append(icon, glyph, title, audio, close, xul("box", { class: "vela-tab-corner" }));
+      item.append(icon, glyph, title, audio, close, xul("box", { class: "vela-tab-corner vela-tab-corner--start" }), xul("box", { class: "vela-tab-corner vela-tab-corner--end" }));
       item.velaParts = { icon, glyph, label, audio, close };
       item.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") showTabHover(item, tab); });
       item.addEventListener("pointerleave", dismissTabHover);
@@ -261,7 +229,7 @@
       audio.setAttribute("tooltiptext", muted ? "Unmute tab" : "Mute tab");
       audio.setAttribute("aria-label", muted ? "Unmute tab" : "Mute tab");
       item.toggleAttribute("vela-audible", playing || muted);
-      const text = home ? strings.home : (tab.label || "New tab");
+      const text = home ? HOME_NAME : (tab.label || "New tab");
       if (label.getAttribute("value") !== text) label.setAttribute("value", text);
       item.setAttribute("aria-label", text);
       if (Services.prefs.getBoolPref("vela.tabs.hoverPreview", true)) item.removeAttribute("tooltiptext");
@@ -314,8 +282,11 @@
       // Background loading and audio events must not yank the strip away from the user.
       if (selected && selected !== lastSelectedItem && !dragState) selected.scrollIntoView({ block: "nearest", inline: "nearest" });
       lastSelectedItem = selected;
-      updateRail();
+      rail?.update();
     }
+
+    // A narrower window keeps the selected tab in sight.
+    window.addEventListener("resize", () => { if (!dragState) lastSelectedItem?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, { signal });
 
     let pending = false;
     function scheduleTabs() {
@@ -338,8 +309,12 @@
       else if (event.key === "Delete") { event.preventDefault(); window.gBrowser.removeTab(tab, { animate: true }); return; }
       if (target < 0) return;
       event.preventDefault();
+      if (tabs[target] === tab) return;
       window.gBrowser.selectedTab = tabs[target];
-      window.requestAnimationFrame(() => items.get(tabs[target])?.focus());
+      // The switch hands the keyboard to the page once it is done; here it stays in the row, as in any row of tabs.
+      const stay = () => items.get(window.gBrowser.selectedTab)?.focus();
+      stay();
+      window.addEventListener("TabSwitchDone", () => window.requestAnimationFrame(stay), { once: true, signal });
     }
 
     // Firefox's own tab menu (Reload, Duplicate, Pin, Move, Close others…), for the tab that was right-clicked.
@@ -347,6 +322,8 @@
       const menu = document.getElementById("tabContextMenu");
       if (!menu) return;
       event.preventDefault();
+      // The menu's names arrive with its first use; Firefox asks for them from its own tabs only.
+      window.gBrowser.translateTabContextMenu?.();
       if (window.TabContextMenu) window.TabContextMenu.contextTab = tab;
       const realTab = tab;
       const onShowing = popupEvent => {
@@ -387,35 +364,52 @@
         if (event.button !== 0 || event.target.closest(".vela-tab-close, .vela-tab-audio")) return;
         dragState = { item, tab, startX: event.clientX, moved: false, pointer: event.pointerId };
       });
-      item.addEventListener("pointermove", event => {
+      const move = event => {
         if (!dragState || dragState.item !== item) return;
         const dx = event.clientX - dragState.startX;
         if (!dragState.moved && Math.abs(dx) < 6) return;
-        if (!dragState.moved) { dragState.moved = true; item.setPointerCapture(dragState.pointer); item.setAttribute("vela-dragging", "true"); }
-        item.style.transform = `translateX(${dx}px)`;
-      });
+        if (!dragState.moved) {
+          // Where every tab rests, before any is drawn elsewhere. Pinned tabs stay among the pinned.
+          const all = [...tabsBox.children].filter(other => !other.hasAttribute("vela-leaving") && other.hasAttribute("pinned") === item.hasAttribute("pinned"));
+          Object.assign(dragState, { moved: true, all, at: all.indexOf(item), boxes: all.map(other => other.getBoundingClientRect()), to: all.indexOf(item) });
+          item.setPointerCapture(dragState.pointer);
+          item.setAttribute("vela-dragging", "true");
+          tabsBox.setAttribute("vela-moving", "true");
+        }
+        const { all, at, boxes } = dragState;
+        const own = boxes[at];
+        const travel = Math.max(boxes[0].left - own.left, Math.min(dx, boxes.at(-1).right - own.right));
+        item.style.translate = `${travel}px`;
+        const middle = own.left + travel + own.width / 2;
+        dragState.to = all.filter((other, index) => {
+          const center = boxes[index].left + boxes[index].width / 2;
+          // At either end of the row the middles meet, since no tab is drawn past it.
+          return index !== at && (index > at ? center <= middle + 0.5 : center < middle - 0.5);
+        }).length;
+        all.forEach((other, index) => {
+          if (index === at) return;
+          const shift = index > at && index <= dragState.to ? -own.width : index < at && index >= dragState.to ? own.width : 0;
+          other.style.translate = shift ? `${shift}px` : "";
+        });
+      };
+      item.addEventListener("pointermove", move);
       const finish = event => {
         if (!dragState || dragState.item !== item) return;
+        // A quick hand lets go further on than the last move that was told.
+        if (event.type === "pointerup" && dragState.moved) move(event);
         const state = dragState;
         dragState = null;
-        item.style.transform = "";
+        if (!state.moved) return;
+        // No glide on letting go: every tab is already drawn where it will be.
+        tabsBox.removeAttribute("vela-moving");
+        for (const other of state.all) other.style.translate = "";
         item.removeAttribute("vela-dragging");
-        if (!state.moved || event.type !== "pointerup" || tab.closing || tab.hidden) return;
-        const others = [...tabsBox.children].filter(other => other !== item && !other.hasAttribute("vela-leaving"));
-        let index = others.findIndex(other => {
-          const box = other.getBoundingClientRect();
-          return event.clientX < box.left + box.width / 2;
-        });
-        if (index < 0) index = others.length;
-        const tabs = visibleTabs();
-        const targetTab = tabs.filter(other => other !== tab)[index];
-        if (!tabs.length || !tabs.includes(tab)) return;
-        const position = targetTab ? targetTab._tPos : tabs[tabs.length - 1]._tPos + 1;
-        const to = position > tab._tPos ? position - 1 : position;
-        if (to === tab._tPos) return;
-        try { window.gBrowser.moveTabTo(tab, { tabIndex: to }); } catch {
-          try { window.gBrowser.moveTabTo(tab, to); } catch (error) { console.warn("Vela: could not move the tab", error); }
-        }
+        if (event.type !== "pointerup" || state.to === state.at || tab.closing || tab.hidden) return;
+        const tabOf = element => [...items].find(([, each]) => each === element)?.[0];
+        const other = tabOf(state.all[state.to]);
+        if (!other || other.closing) return;
+        window.gBrowser.moveTabTo(tab, { tabIndex: other.index });
+        renderTabs();
       };
       item.addEventListener("pointerup", finish);
       item.addEventListener("pointercancel", finish);
@@ -424,8 +418,7 @@
 
     const tabEvents = ["TabOpen", "TabClose", "TabSelect", "TabMove", "TabAttrModified", "TabHide", "TabShow", "TabPinned", "TabUnpinned"];
     const container = window.gBrowser.tabContainer;
-    for (const name of tabEvents) container.addEventListener(name, scheduleTabs);
-    cleanups.push(() => { for (const name of tabEvents) container.removeEventListener(name, scheduleTabs); });
+    for (const name of tabEvents) container.addEventListener(name, scheduleTabs, { signal });
     const progress = { onLocationChange: () => scheduleTabs(), onStateChange: () => scheduleTabs() };
     window.gBrowser.addTabsProgressListener(progress);
     cleanups.push(() => window.gBrowser.removeTabsProgressListener(progress));
@@ -435,170 +428,24 @@
     busyWatch.observe(container, { subtree: true, attributes: true, attributeFilter: ["busy"] });
     cleanups.push(() => busyWatch.disconnect());
     // Zen's spaces show and hide tabs as one moves between them.
-    window.addEventListener("ZenWorkspaceChanged", scheduleTabs);
-    window.addEventListener("ZenWorkspacesUIUpdate", scheduleTabs);
+    for (const name of ["ZenWorkspaceChanged", "ZenWorkspacesUIUpdate"]) window.addEventListener(name, scheduleTabs, { signal });
 
-    /* ---------- Rail ---------- */
-    const rail = xul("vbox", { id: "vela-rail", role: "toolbar", "aria-label": "Vela", orient: "vertical" });
-    const light = xul("box", { id: "vela-rail-light" });
-    const workspaceButton = button({ id: "vela-rail-workspaces", class: "vela-icon-button vela-rail-button", label: "Workspaces", "aria-haspopup": "menu", "aria-expanded": "false" }, () => {
-      fillWorkspaces();
-      workspacePopup.openPopup(workspaceButton, "after_end", 4, 0);
-    });
-    const workspacePopup = xul("panel", { id: "vela-workspaces-popup", type: "arrow", role: "menu", "aria-label": "Workspaces" });
-    const workspaceList = xul("vbox", { id: "vela-workspaces-list" });
-    workspacePopup.append(workspaceList);
-    (document.getElementById("mainPopupSet") || root).append(workspacePopup);
-    cleanups.push(() => workspacePopup.remove());
-    function workspaceManager() {
-      try { return typeof gZenWorkspaces !== "undefined" ? gZenWorkspaces : window.gZenWorkspaces; }
-      catch { return window.gZenWorkspaces || null; }
-    }
-    function fillWorkspaces() {
-      workspaceList.replaceChildren();
-      const manager = workspaceManager();
-      const spaces = manager?.workspaceEnabled ? manager.getWorkspaces() : [];
-      const active = manager?.activeWorkspace;
-      workspaceButton.hidden = !spaces || spaces.length < 2;
-      const current = spaces.find(space => space.uuid === active);
-      workspaceButton.setAttribute("tooltiptext", current?.name ? `Workspace: ${current.name}` : "Workspaces");
-      workspaceButton.setAttribute("aria-label", current?.name ? `Current workspace: ${current.name}` : "Workspaces");
-      for (const space of spaces) {
-        const item = xul("toolbarbutton", { class: "subviewbutton subviewbutton-iconic vela-workspace-item", type: "radio", name: "vela-workspace", role: "menuitemradio", label: space.name || "Workspace" });
-        item.setAttribute("aria-checked", String(space.uuid === active));
-        if (space.uuid === active) item.setAttribute("checked", "true");
-        if (space.icon && TRUSTED_ICON.test(space.icon)) item.setAttribute("image", space.icon);
-        item.addEventListener("command", () => {
-          const manager = workspaceManager();
-          if (manager?.getWorkspaceFromId(space.uuid)) void manager.changeWorkspaceWithID(space.uuid);
-          workspacePopup.hidePopup();
-        });
-        workspaceList.append(item);
-      }
-      if (!spaces.length) {
-        workspaceList.append(xul("label", { class: "vela-workspaces-empty", value: "Workspaces unavailable" }));
-      }
-    }
-    const refreshWorkspaces = () => {
-      const manager = workspaceManager();
-      workspaceButton.hidden = !manager?.workspaceEnabled || manager.getWorkspaces().length < 2;
-      if (!workspaceButton.hidden) fillWorkspaces();
-    };
-    workspacePopup.addEventListener("popupshowing", () => {
-      workspaceButton.setAttribute("aria-expanded", "true");
-      fillWorkspaces();
-    });
-    workspacePopup.addEventListener("popuphidden", () => workspaceButton.setAttribute("aria-expanded", "false"));
-    window.addEventListener("ZenWorkspaceChanged", refreshWorkspaces);
-    window.addEventListener("ZenWorkspacesUIUpdate", refreshWorkspaces);
-    cleanups.push(() => {
-      window.removeEventListener("ZenWorkspaceChanged", refreshWorkspaces);
-      window.removeEventListener("ZenWorkspacesUIUpdate", refreshWorkspaces);
-    });
-    refreshWorkspaces();
-
-    /* Apps use the same tabs and containers as ordinary web pages. */
+    /* ---------- Sidebar (VelaRail.sys.mjs) ---------- */
     const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
     const privateWindow = PrivateBrowsingUtils.isWindowPrivate(window);
     const tabContainer = tab => Number(tab?.getAttribute("usercontextid") || 0);
-    const appURL = app => new URL(app.path, PROAIRETOS_ORIGIN);
-    function openApp(app) {
-      const url = appURL(app);
-      const userContextId = tabContainer(window.gBrowser.selectedTab);
-      const other = visibleTabs().find(tab => {
-        if (tabContainer(tab) !== userContextId) return false;
-        const current = URL.parse(urlOf(tab));
-        return current?.origin === url.origin && (current.pathname === url.pathname ||
-          (url.pathname !== "/" && current.pathname.startsWith(url.pathname)));
-      });
-      if (other) window.gBrowser.selectedTab = other;
-      else window.openWebLinkIn(url.href, "tab", { userContextId, inBackground: false });
-    }
-
-    const appsButton = button({ id: "vela-rail-apps", class: "vela-icon-button vela-rail-button", label: "Apps", "aria-haspopup": "dialog", "aria-expanded": "false", "aria-controls": "vela-apps-popup" }, () => {
-      appsPopup.openPopup(appsButton, "after_end", 4, 0);
+    /** Vela's settings at a section, in the tab that has them open or a new one. */
+    const openVela = (section = "") => window.switchToTabHavingURI("about:vela" + (section && "#" + section), true, {
+      triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(), ignoreFragment: "whenComparingAndReplace",
     });
-    const appsPopup = xul("panel", { id: "vela-apps-popup", type: "arrow", role: "dialog", "aria-label": "Proairetos apps" });
-    const appSearch = document.createElementNS("http://www.w3.org/1999/xhtml", "input");
-    appSearch.id = "vela-app-search";
-    appSearch.type = "search";
-    appSearch.placeholder = "Search apps";
-    appSearch.setAttribute("aria-label", "Search Proairetos apps");
-    const appList = xul("vbox", { id: "vela-app-list" });
-    const noApps = xul("label", { id: "vela-apps-empty", value: "No apps found", role: "status", hidden: "true" });
-    const appPanelBody = xul("vbox", { id: "vela-apps-body" });
-    appPanelBody.append(appSearch, appList, noApps);
-    appsPopup.append(appPanelBody);
-    (document.getElementById("mainPopupSet") || root).append(appsPopup);
-    cleanups.push(() => appsPopup.remove());
-
-    function appPins() {
-      if (privateWindow) return DEFAULT_APP_PINS;
-      try {
-        const pins = JSON.parse(Services.prefs.getStringPref(APP_PINS_PREF, JSON.stringify(DEFAULT_APP_PINS)));
-        if (Array.isArray(pins)) return [...new Set(pins.filter(id => APP_BY_ID.has(id)))];
-      } catch { /* Use the starting pins if the preference cannot be read. */ }
-      return DEFAULT_APP_PINS;
-    }
-
-    const appRows = new Map();
-    for (const app of PROAIRETOS_APPS) {
-      const row = xul("hbox", { class: "vela-app-row", align: "center" });
-      const launch = button({ class: "subviewbutton vela-app-open", label: app.name, flex: "1", crop: "end", tabindex: "0" }, () => {
-        appsPopup.hidePopup();
-        openApp(app);
-      });
-      row.append(launch);
-      let pin;
-      if (!privateWindow) {
-        pin = button({ class: "subviewbutton subviewbutton-iconic vela-app-pin", label: `Pin ${app.name}`, "aria-label": `Pin ${app.name}`, "aria-pressed": "false", tabindex: "0" }, () => {
-          const pins = appPins();
-          Services.prefs.setStringPref(APP_PINS_PREF, JSON.stringify(pins.includes(app.id) ? pins.filter(id => id !== app.id) : [...pins, app.id]));
-          pin.focus();
-        });
-        row.append(pin);
-      }
-      appRows.set(app.id, { row, pin, search: normalizeAppSearch(`${app.name} ${app.line}`) });
-      appList.append(row);
-    }
-    const appIds = [...PROAIRETOS_APPS].sort((first, second) => first.name.localeCompare(second.name)).map(app => app.id);
-    function refreshApps() {
-      const pins = appPins();
-      const words = normalizeAppSearch(appSearch.value || "").trim().split(/\s+/).filter(Boolean);
-      let matches = 0;
-      let next = appList.firstElementChild;
-      for (const id of new Set([...pins, ...appIds])) {
-        const { row, pin, search } = appRows.get(id);
-        if (row !== next) appList.insertBefore(row, next);
-        next = row.nextElementSibling;
-        row.hidden = !words.every(word => search.includes(word));
-        if (!row.hidden) matches++;
-        if (pin) {
-          const pinned = pins.includes(id);
-          pin.setAttribute("aria-pressed", String(pinned));
-          pin.setAttribute("tooltiptext", `${pinned ? "Unpin" : "Pin"} ${APP_BY_ID.get(id).name}`);
-        }
-      }
-      noApps.hidden = matches > 0;
-    }
-    watchPref(APP_PINS_PREF, refreshApps);
-    appSearch.addEventListener("input", refreshApps);
-    appSearch.addEventListener("keydown", event => {
-      if (!["ArrowDown", "Enter"].includes(event.key)) return;
-      const first = appList.querySelector(".vela-app-row:not([hidden]) .vela-app-open");
-      if (!first) return;
-      event.preventDefault();
-      if (event.key === "ArrowDown") first.focus();
-      else first.doCommand();
+    const rail = new VelaRail(window, {
+      xul, signal, watchPref, openVela, cleanup: run => cleanups.push(run),
+      shaped: shape => {
+        const text = shape === "hidden" ? "Show sidebar" : shape === "expanded" ? "Collapse sidebar" : "Expand sidebar";
+        railToggle.setAttribute("tooltiptext", text);
+        railToggle.setAttribute("aria-label", text);
+      },
     });
-    appsPopup.addEventListener("popupshowing", () => {
-      appSearch.value = "";
-      appList.scrollTop = 0;
-      refreshApps();
-      appsButton.setAttribute("aria-expanded", "true");
-    });
-    appsPopup.addEventListener("popupshown", () => appSearch.focus());
-    appsPopup.addEventListener("popuphidden", () => appsButton.setAttribute("aria-expanded", "false"));
 
     /* ---------- The page menu: Capture, Mneme and ProairetOS ----------
      * What was right-clicked goes along: the selected words, else the link, else the page. The words travel in the
@@ -676,8 +523,7 @@
       pageThere.setAttribute("label", "Open page in ProairetOS");
       savePage.after(toCapture, toMneme, pageThere);
       (document.getElementById("context-openlinkintab") || savePage).after(linkThere, linkHere);
-      pageMenu.addEventListener("popupshowing", update);
-      cleanups.push(() => pageMenu.removeEventListener("popupshowing", update));
+      pageMenu.addEventListener("popupshowing", update, { signal });
     }
 
     /** One line from the browser, in Firefox's own notification bar. */
@@ -688,99 +534,15 @@
       void box.appendNotification("vela-notice", { label: text, priority: box.PRIORITY_INFO_MEDIUM });
     }
 
-    // Moving to another place in the rail closes an open Bookmarks or History panel, so the light follows the click.
-    const closeSidebar = () => {
-      const controller = window.SidebarController;
-      if (controller?.isOpen) controller.hide?.();
-      window.setTimeout(updateRail, 0);
-    };
-    const openPlace = place => {
-      closeSidebar();
-      const url = PLACES[place];
-      if (place === "settings" && window.openPreferences) { window.openPreferences(); return; }
-      if (place === "extensions" && window.BrowserAddonUI?.openAddonsMgr) { window.BrowserAddonUI.openAddonsMgr(); return; }
-      window.switchToTabHavingURI(url, true, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() });
-    };
-    const sidebar = id => {
-      const controller = window.SidebarController;
-      if (controller?.toggle) { controller.toggle(id); return; }
-      window.PlacesCommandHook?.showPlacesOrganizer?.(id === "viewHistorySidebar" ? "History" : "AllBookmarks");
-    };
-    const railButtons = {
-      home: button({ id: "vela-rail-home", class: "vela-icon-button vela-rail-button", label: "Home" }, () => {
-        closeSidebar();
-        const tab = window.gBrowser.selectedTab;
-        // Loaded straight into this tab: openTrustedLinkIn's "current" turns into a new tab for a pinned tab.
-        if (!isHome(tab)) {
-          window.gBrowser.selectedBrowser.fixupAndLoadURIString("about:home", {
-            triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(),
-          });
-        }
-      }),
-      bookmarks: button({ id: "vela-rail-bookmarks", class: "vela-icon-button vela-rail-button", label: "Bookmarks" }, () => sidebar("viewBookmarksSidebar")),
-      history: button({ id: "vela-rail-history", class: "vela-icon-button vela-rail-button", label: "History" }, () => sidebar("viewHistorySidebar")),
-      downloads: button({ id: "vela-rail-downloads", class: "vela-icon-button vela-rail-button", label: "Downloads" }, () => openPlace("downloads")),
-      extensions: button({ id: "vela-rail-extensions", class: "vela-icon-button vela-rail-button", label: "Extensions" }, () => openPlace("extensions")),
-    };
-    const settings = button({ id: "vela-rail-settings", class: "vela-icon-button vela-rail-button", label: "Settings" }, () => openPlace("settings"));
-    rail.append(light, workspaceButton, appsButton, ...Object.values(railButtons), xul("box", { id: "vela-rail-spacer" }), xul("box", { id: "vela-rail-separator" }), settings);
-    toolbox.append(rail);
-    cleanups.push(() => rail.remove());
-
-    function currentPlace() {
-      const controller = window.SidebarController;
-      if (controller?.isOpen) {
-        if (controller.currentID === "viewBookmarksSidebar") return "bookmarks";
-        if (controller.currentID === "viewHistorySidebar") return "history";
-      }
-      const tab = window.gBrowser.selectedTab;
-      if (isHome(tab)) return "home";
-      const url = urlOf(tab).split(/[?#]/)[0];
-      for (const [place, address] of Object.entries(PLACES)) if (url === address) return place;
-      return null;
-    }
-
-    function updateRail() {
-      const place = currentPlace();
-      const all = { ...railButtons, settings };
-      let lit = null;
-      for (const [name, element] of Object.entries(all)) {
-        const current = name === place;
-        element.setAttribute("aria-current", String(current));
-        if (current) lit = element;
-      }
-      rail.toggleAttribute("vela-lit", Boolean(lit));
-      if (lit) light.style.setProperty("--vela-light-y", `${lit.offsetTop}px`);
-      if (!rail.hasAttribute("vela-ready")) window.requestAnimationFrame(() => rail.setAttribute("vela-ready", "true"));
-    }
-    window.addEventListener("SidebarShown", updateRail);
-    window.addEventListener("SidebarFocused", updateRail);
-    document.getElementById("sidebar-box")?.addEventListener("command", () => window.setTimeout(updateRail, 0));
-    const sidebarBox = document.getElementById("sidebar-box");
-    if (sidebarBox) {
-      const sidebarWatch = new MutationObserver(() => updateRail());
-      sidebarWatch.observe(sidebarBox, { attributes: true, attributeFilter: ["hidden", "sidebarcommand", "checked"] });
-      cleanups.push(() => sidebarWatch.disconnect());
-    }
-    window.addEventListener("resize", () => window.requestAnimationFrame(updateRail));
-
-    const applyRail = () => root.toggleAttribute("vela-rail-hidden", Services.prefs.getBoolPref("vela.rail.hidden", false));
-    applyRail();
-    watchPref("vela.rail.hidden", () => {
-      applyRail();
-      railToggle.setAttribute("tooltiptext", root.hasAttribute("vela-rail-hidden") ? "Show sidebar" : "Hide sidebar");
-    });
-
-    /* ---------- Toolbar: grid and Vela buttons ---------- */
+    /* ---------- All tabs, and the Vela button ---------- */
     const navBar = document.getElementById("nav-bar");
-    const grid = xul("toolbarbutton", {
-      id: "vela-grid-button", class: "toolbarbutton-1 chromeclass-toolbar-additional",
-      label: "All tabs", tooltiptext: "All tabs", removable: "false", "aria-haspopup": "dialog",
-    });
-    // The grid opens every tab as a list (Firefox's own list needs a button Zen hides).
+    // Every tab as a list, with the ones closed lately (Firefox's own list needs a button Zen hides).
     const allTabs = xul("panel", { id: "vela-all-tabs", type: "arrow", role: "dialog", "aria-label": "All tabs" });
     const allTabsContent = xul("vbox", { id: "vela-all-tabs-content" });
-    const tabSearch = xul("textbox", { id: "vela-tab-search", type: "search", placeholder: "Search tabs", "aria-label": "Search open tabs" });
+    // Firefox no longer has a XUL text box; this is an ordinary field.
+    const tabSearch = document.createElementNS("http://www.w3.org/1999/xhtml", "input");
+    Object.assign(tabSearch, { id: "vela-tab-search", type: "search", placeholder: "Search" });
+    tabSearch.setAttribute("aria-label", "Search tabs");
     const allTabsList = xul("vbox", { id: "vela-all-tabs-list", role: "listbox" });
     const closedTabsList = xul("vbox", { id: "vela-closed-tabs-list" });
     allTabsContent.append(tabSearch, allTabsList, closedTabsList);
@@ -841,7 +603,7 @@
         const open = xul("toolbarbutton", { class: "subviewbutton subviewbutton-iconic vela-all-tabs-open", role: "option", crop: "end" });
         const home = isHome(tab);
         const image = tab.getAttribute("image") || "";
-        const title = home ? strings.home : (tab.label || "New tab");
+        const title = home ? HOME_NAME : (tab.label || "New tab");
         open.setAttribute("label", title);
         open.setAttribute("image", home ? "chrome://browser/content/vela-logo.svg"
           : TRUSTED_ICON.test(image) ? image : "chrome://browser/content/vela-icons/page.svg");
@@ -900,94 +662,26 @@
       filterTabRows();
       window.setTimeout(() => tabSearch.focus(), 0);
     });
-    grid.addEventListener("command", () => {
-      if (allTabs.state === "open" || allTabs.state === "showing") { allTabs.hidePopup(); return; }
-      fillAllTabs();
-      allTabs.openPopup(grid, "after_start", 0, 2);
-    });
-    const separator = xul("box", { id: "vela-toolbar-separator" });
     const velaButton = xul("toolbarbutton", {
       id: "vela-menu-button", class: "toolbarbutton-1 chromeclass-toolbar-additional",
       type: "menu", label: "Vela", tooltiptext: "Vela", removable: "false",
     });
     const menu = xul("menupopup", { id: "vela-menu", position: "after_end" });
-    const colorsHeading = xul("menucaption", { label: "Colors" });
-    const velaColors = xul("menuitem", { type: "radio", name: "vela-colors", label: "Vela colors", value: "vela" });
-    const systemColors = xul("menuitem", { type: "radio", name: "vela-colors", label: "Match system colors", value: "system" });
-    for (const item of [velaColors, systemColors]) {
-      item.addEventListener("command", () => Services.prefs.setStringPref("vela.theme.colors", item.getAttribute("value")));
+    for (const [id, label, run] of [
+      ["vela-menu-settings", "Vela settings", () => openVela()],
+      ["vela-menu-security", "Security and privacy", () => openVela("security")],
+      ["vela-menu-proairetos", "Open Proairetos", () => VelaApps.open(window, "proairetos")],
+      ["vela-menu-browser", "Browser settings", () => window.openPreferences()],
+    ]) {
+      const item = xul("menuitem", { id, label });
+      item.addEventListener("command", run);
+      menu.append(item);
     }
-    const openProairetos = xul("menuitem", { label: "Open Proairetos" });
-    openProairetos.addEventListener("command", () => openApp(APP_BY_ID.get("proairetos")));
-    const openSettings = xul("menuitem", { label: "Browser settings" });
-    openSettings.addEventListener("command", () => openPlace("settings"));
-    // A privileged browser-owned settings panel; never expose preference writes to web content.
-    const appearance = xul("panel", { id: "vela-appearance", type: "arrow", role: "dialog", "aria-label": "Vela appearance" });
-    const appearanceBody = xul("vbox", { class: "vela-appearance-body" });
-    const heading = xul("label", { class: "vela-appearance-heading", value: "Appearance" });
-    const description = xul("description", { class: "vela-appearance-description" });
-    description.textContent = "Choose how Vela looks and feels.";
-    appearanceBody.append(heading, description);
-    const colorGroup = xul("radiogroup", { orient: "vertical", "aria-label": "Browser colors" });
-    for (const [value, label] of [["vela", "Vela colors"], ["system", "Match system colors"]]) {
-      colorGroup.append(xul("radio", { value, label }));
-    }
-    colorGroup.addEventListener("command", () => {
-      if (["vela", "system"].includes(colorGroup.value)) Services.prefs.setStringPref("vela.theme.colors", colorGroup.value);
-    });
-    appearanceBody.append(xul("label", { class: "vela-appearance-section", value: "Colors" }), colorGroup);
-    const switches = [
-      ["vela.rail.hidden", "Show sidebar", false, true],
-      ["vela.tabs.hoverPreview", "Tab hover previews", true, false],
-      ["vela.mods.findbar", "Refined find bar", true, false],
-      ["vela.mods.urlbar", "Refined address suggestions", true, false],
-      ["vela.mods.menus", "Refined menus", true, false],
-    ].map(([pref, label, fallback, invert]) => {
-      const control = xul("checkbox", { label });
-      control.addEventListener("command", () => Services.prefs.setBoolPref(pref, invert ? !control.checked : control.checked));
-      return { pref, control, fallback, invert };
-    });
-    appearanceBody.append(xul("label", { class: "vela-appearance-section", value: "Interface" }), ...switches.map(item => item.control));
-    const syncAppearance = () => {
-      colorGroup.value = Services.prefs.getStringPref("vela.theme.colors", "system") === "vela" ? "vela" : "system";
-      for (const { pref, control, fallback, invert } of switches) {
-        const value = Services.prefs.getBoolPref(pref, fallback);
-        control.checked = invert ? !value : value;
-      }
-    };
-    const actions = xul("hbox", { class: "vela-appearance-actions", align: "center" });
-    const reset = xul("button", { label: "Reset appearance" });
-    reset.addEventListener("command", () => {
-      Services.prefs.clearUserPref("vela.theme.colors");
-      for (const { pref } of switches) Services.prefs.clearUserPref(pref);
-      syncAppearance();
-    });
-    const done = xul("button", { label: "Done" });
-    done.addEventListener("command", () => appearance.hidePopup());
-    actions.append(reset, xul("spacer", { flex: "1" }), done);
-    appearanceBody.append(actions);
-    appearance.append(appearanceBody);
-    (document.getElementById("mainPopupSet") || root).append(appearance);
-    cleanups.push(() => appearance.remove());
-    appearance.addEventListener("popupshowing", syncAppearance);
-    watchPref("vela.", syncAppearance);
-    const openVela = xul("menuitem", { id: "vela-menu-settings", label: "Vela settings" });
-    openVela.addEventListener("command", () => openPlace("vela"));
-    const openAppearance = xul("menuitem", { label: "Appearance" });
-    openAppearance.addEventListener("command", () => {
-      window.setTimeout(() => {
-        if (!window.closed && appearance.isConnected) appearance.openPopup(velaButton, "after_end", 0, 4);
-      }, 0);
-    });
-    menu.append(colorsHeading, velaColors, systemColors, xul("menuseparator"), openAppearance, openProairetos, openVela, openSettings);
     velaButton.append(menu);
 
     function placeToolbarButtons() {
-      const target = document.getElementById("nav-bar-customization-target");
       const panelButton = document.getElementById("PanelUI-button");
-      if (target && grid.nextSibling !== target) target.before(grid);
       if (panelButton && velaButton.nextSibling !== panelButton) panelButton.before(velaButton);
-      if (velaButton.previousSibling !== separator) velaButton.before(separator);
     }
     placeToolbarButtons();
     // Zen rebuilds the toolbar when its layout settings change; put the buttons back where they belong.
@@ -996,7 +690,7 @@
       toolbarWatch.observe(navBar, { childList: true });
       cleanups.push(() => toolbarWatch.disconnect());
     }
-    cleanups.push(() => { grid.remove(); separator.remove(); velaButton.remove(); });
+    cleanups.push(() => velaButton.remove());
 
     /* ---------- Address bar ---------- */
     // The open address bar is a top-layer popover; keep it on the field's own line, below Vela's tab row.
@@ -1011,121 +705,13 @@
       };
       const urlbarWatch = new MutationObserver(placeUrlbar);
       urlbarWatch.observe(urlbar, { attributes: true, attributeFilter: ["breakout-extend", "open", "focused"] });
-      window.addEventListener("resize", placeUrlbar);
+      window.addEventListener("resize", placeUrlbar, { signal });
       placeUrlbar();
-      cleanups.push(() => { urlbarWatch.disconnect(); window.removeEventListener("resize", placeUrlbar); });
+      cleanups.push(() => urlbarWatch.disconnect());
     }
 
-    /* ---------- Colors ---------- */
-    const lamplightRoles = { page: "base", surface: "surface", raised: "raised", text: "text", accent: "accent" };
-    const gtkNames = { page: "window_bg_color", surface: "view_bg_color", raised: "card_bg_color", text: "window_fg_color", accent: "accent_bg_color" };
-    let paletteTimer = 0;
-    let reading = false;
-
-    // The new tab page runs in its own process and cannot read gtk.css, so the palette reaches it as a user sheet
-    // for Vela's own pages only. The sheet service carries it to every content process; one sheet for all windows.
-    const sheets = Cc["@mozilla.org/content/style-sheet-service;1"].getService(Ci.nsIStyleSheetService);
-    function pagePalette(values) {
-      // Registered sheets last only while the browser runs, so the remembered one is checked, never trusted: after a
-      // restart the palette is the same and the sheet must be registered again.
-      const previous = Services.prefs.getStringPref("vela.theme.page-sheet", "");
-      const next = values ? pageSheet(values) : "";
-      if (previous && previous !== next) {
-        const old = Services.io.newURI(previous);
-        if (sheets.sheetRegistered(old, sheets.USER_SHEET)) sheets.unregisterSheet(old, sheets.USER_SHEET);
-      }
-      if (next) {
-        const uri = Services.io.newURI(next);
-        if (!sheets.sheetRegistered(uri, sheets.USER_SHEET)) sheets.loadAndRegisterSheet(uri, sheets.USER_SHEET);
-      }
-      if (previous !== next) Services.prefs.setStringPref("vela.theme.page-sheet", next);
-    }
-    function pageSheet({ page, raised, text, accent }) {
-      const light = luminance(page) > 0.45;
-      const css = `@-moz-document url("about:home"), url("about:newtab"), url-prefix("about:home?"), url-prefix("about:newtab?") {
-:root {
-  color-scheme: ${light ? "light" : "dark"} !important;
-  --vela-page: ${page} !important;
-  --vela-card: ${raised} !important;
-  --vela-card-hover: color-mix(in srgb, ${raised} 90%, ${text} 10%) !important;
-  --vela-card-border: color-mix(in srgb, ${text} 11%, transparent) !important;
-  --vela-ink: ${text} !important;
-  --vela-ink-muted: color-mix(in srgb, ${text} 66%, ${page}) !important;
-  --vela-gold: ${accent} !important;
-  --vela-gold-soft: color-mix(in srgb, ${accent} 20%, transparent) !important;
-  --vela-glow-warm: color-mix(in srgb, ${accent} ${light ? 16 : 18}%, transparent) !important;
-  --vela-glow-cool: color-mix(in srgb, ${text} 5%, transparent) !important;
-  --vela-mark-back-1: color-mix(in oklab, ${accent} 72%, black) !important;
-  --vela-mark-back-2: color-mix(in oklab, ${accent} 40%, black) !important;
-  --vela-mark-sail-1: color-mix(in oklab, ${accent} 52%, white) !important;
-  --vela-mark-sail-2: ${accent} !important;
-  --vela-mark-sail-3: color-mix(in oklab, ${accent} 82%, black) !important;
-  --vela-mark-flame-1: color-mix(in oklab, ${accent} 8%, white) !important;
-  --vela-mark-flame-2: color-mix(in oklab, ${accent} 45%, white) !important;
-}
-}`;
-      return "data:text/css;charset=utf-8," + encodeURIComponent(css);
-    }
-    function luminance(hex) {
-      const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
-        .map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    }
-
-    function clearPalette() {
-      root.removeAttribute("vela-desktop-palette");
-      for (const role of Object.values(lamplightRoles)) root.style.removeProperty("--lamplight-" + role);
-      pagePalette(null);
-    }
-
-    // The ProairetOS session writes its Lamplight colors into GTK's user stylesheet; read them when present.
-    async function readDesktopPalette() {
-      if (reading || window.closed) return;
-      reading = true;
-      try {
-        // The home folder comes from the directory service (PathUtils has no home folder in this Firefox).
-        const home = Services.dirsvc.get("Home", Ci.nsIFile).path;
-        const config = Services.env.get("XDG_CONFIG_HOME") || PathUtils.join(home, ".config");
-        const file = PathUtils.join(config, "gtk-3.0", "gtk.css");
-        if (!(await IOUtils.exists(file))) { clearPalette(); return; }
-        const info = await IOUtils.stat(file);
-        if (info.size > 262144) { clearPalette(); return; }
-        const css = await IOUtils.readUTF8(file);
-        const block = css.match(/\/\* proairetos-session begin:[^]*?\*\/([^]*?)\/\* proairetos-session end \*\//)?.[1];
-        if (!block) { clearPalette(); return; }
-        const values = {};
-        for (const [role, name] of Object.entries(gtkNames)) {
-          const match = block.match(new RegExp("@define-color\\s+" + name + "\\s+(#[0-9a-fA-F]{6});"));
-          if (!match) { clearPalette(); return; }
-          values[role] = match[1];
-        }
-        for (const [role, color] of Object.entries(values)) root.style.setProperty("--lamplight-" + lamplightRoles[role], color);
-        root.setAttribute("vela-desktop-palette", "true");
-        pagePalette(values);
-      } catch (error) {
-        clearPalette();
-        console.warn("Vela: could not read the ProairetOS palette", error);
-      } finally {
-        reading = false;
-      }
-    }
-
-    function applyColors() {
-      const mode = Services.prefs.getStringPref("vela.theme.colors", "system") === "vela" ? "vela" : "system";
-      root.setAttribute("vela-colors", mode);
-      velaColors.setAttribute("checked", String(mode === "vela"));
-      systemColors.setAttribute("checked", String(mode === "system"));
-      window.clearInterval(paletteTimer);
-      if (mode === "system") {
-        readDesktopPalette();
-        paletteTimer = window.setInterval(readDesktopPalette, 3000);
-      } else {
-        clearPalette();
-      }
-    }
-    applyColors();
-    watchPref("vela.theme.colors", applyColors);
-    cleanups.push(() => window.clearInterval(paletteTimer));
+    /* ---------- Colors (VelaPalette.sys.mjs) ---------- */
+    cleanups.push(VelaPalette.follow(window));
 
     /* ---------- Proairetos's own pages and sync ----------
      * proairetos.com's pages go to ProairetOS (VelaBridge.watchPages); a tab made here stays in Vela.
@@ -1140,8 +726,7 @@
       VelaSync.start();
       const { tabContainer: realTabs } = window.gBrowser;
       const tabsMoved = () => VelaSync.tabsChanged();
-      for (const name of ["TabOpen", "TabClose", "TabAttrModified", "TabMove"]) realTabs.addEventListener(name, tabsMoved);
-      cleanups.push(() => { for (const name of ["TabOpen", "TabClose", "TabAttrModified", "TabMove"]) realTabs.removeEventListener(name, tabsMoved); });
+      for (const name of ["TabOpen", "TabClose", "TabAttrModified", "TabMove"]) realTabs.addEventListener(name, tabsMoved, { signal });
     }
 
     renderTabs();

@@ -40,7 +40,7 @@ The changes are browser-window code (`browser.xhtml`) and stylesheets, never scr
 | `scripts/vela-native.js` | The tab row, the rail, the grid and Vela buttons, the color choice |
 | `scripts/update-vela-apps.mjs` | Refresh the launcher catalog with Node 24 using a Proairetos checkout as the argument |
 | `scripts/vela-chrome.css` | The window's look: palette, tab row, toolbar, rail, panels, motion |
-| `scripts/vela-curated-mods.css` | The three refinements (each can be turned off, below) |
+| `scripts/vela-surfaces.css` | The three refinements (each can be turned off, below) |
 | `scripts/vela-home.css` | The new tab page; `build-vela-home.py` puts the logo and wordmark inside it |
 | `scripts/vela.svg`, `vela-wordmark.svg`, `vela-icons/` | Logo, wordmark (drawn by `make-vela-wordmark.py`), line icons |
 | `scripts/fonts/` | EB Garamond for the wordmark (SIL Open Font License, `OFL-EB-Garamond.txt`) |

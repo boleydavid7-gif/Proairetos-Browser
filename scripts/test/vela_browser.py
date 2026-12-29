@@ -47,6 +47,8 @@ class Vela:
         settings = {
             "marionette.port": self.port, "datareporting.policy.dataSubmissionEnabled": False, "browser.tabs.warnOnClose": False,
             "network.captive-portal-service.enabled": False, "browser.sessionstore.resume_from_crash": False,
+            # Automation turns the new tab page's own parts off; here it is what is looked at.
+            "browser.newtabpage.activity-stream.testing.shouldInitializeFeeds": True,
             "browser.tabs.inTitlebar": 1, "browser.aboutConfig.showWarning": False, **(prefs or {}),
         }
         (self.profile / "user.js").write_text("".join(f"user_pref({json.dumps(k)}, {json.dumps(v)});\n" for k, v in settings.items()))
@@ -127,6 +129,27 @@ class Vela:
             raise RuntimeError(value["e"])
         return value.get("v")
 
+    def page(self, code: str, *args, match: str = "about:newtab"):
+        """Runs `code` in the last tab whose address begins with `match`, as the page itself would."""
+        self.command("Marionette:SetContext", {"value": "content"})
+        try:
+            for handle in reversed(self.command("WebDriver:GetWindowHandles")):
+                self.command("WebDriver:SwitchToWindow", {"handle": handle, "focus": False})
+                if self.command("WebDriver:GetCurrentURL")["value"].startswith(match):
+                    return self.command("WebDriver:ExecuteScript", {"script": code, "args": list(args)})["value"]
+            raise AssertionError(f"No page at {match}")
+        finally:
+            self.command("Marionette:SetContext", {"value": "chrome"})
+
+    def drag(self, start: tuple[float, float], end: tuple[float, float]) -> None:
+        """A real drag with the mouse, in steps, as a hand moves."""
+        self.pointer("mousemove", "--sync", *(str(round(n)) for n in start))
+        self.pointer("mousedown", "1")
+        for step in range(1, 9):
+            self.pointer("mousemove", *(str(round(a + (b - a) * step / 8)) for a, b in zip(start, end)))
+            time.sleep(0.03)
+        self.pointer("mouseup", "1")
+
     def wait(self, code: str, what: str, *args, seconds: float = 20):
         end = time.time() + seconds
         while time.time() < end:
@@ -150,6 +173,12 @@ class Vela:
 
     def pointer(self, *arguments: str) -> None:
         subprocess.run(["xdotool", *arguments], env={**os.environ, "DISPLAY": self.display}, check=True, timeout=10)
+
+    def key(self, *arguments: str) -> None:
+        """Real keys. There is no window manager on the virtual screen, so keys go to the window under the pointer."""
+        x, y = self.js("return [mozInnerScreenX + innerWidth / 2, mozInnerScreenY + innerHeight - 6].map(Math.round)")
+        self.pointer("mousemove", str(x), str(y))
+        self.pointer(*arguments)
 
     def can(self, *abilities: str, vela: dict | None = None) -> None:
         (self.shared / "app.json").write_text(json.dumps({"format": 1, "can": list(abilities), "vela": vela}))

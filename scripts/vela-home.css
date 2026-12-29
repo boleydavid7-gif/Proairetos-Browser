@@ -1,647 +1,252 @@
-/* Vela's new tab and home page: Firefox's own page (about:home, about:newtab), restyled.
- * Appended to the new tab page's stylesheets by apply-vela-native.sh, after build-vela-home.py puts the logo and the
- * wordmark into it as data (@VELA_LOGO@, @VELA_WORDMARK@). The page's content rules allow images but no web fonts,
- * so the serif "Vela" is a drawing (make-vela-wordmark.py), used as a mask in the text color.
- * Colors: the Vela palette in light and dark; with vela.theme.colors = "system", the system's scheme and accent. */
+/* Vela's new tab and home page: Firefox's own page (about:home, about:newtab), restyled. build-vela-home.py puts the design
+ * system (vela/tokens.css), the logo and the wordmark into it, since the page loads nothing from outside its own sheet
+ * (its content rules allow images but no web fonts, so the serif "Vela" is a drawing: make-vela-wordmark.py). Continue
+ * browsing and the wallpaper are drawn by vela/VelaHomeChild.sys.mjs, both off until chosen in Vela settings.
+ */
+/* @tokens */
 
 :root {
-  --vela-page: light-dark(#efe9dd, #20252d);
-  --vela-glow-warm: light-dark(rgba(240, 168, 48, .22), rgba(230, 170, 110, .22));
-  --vela-glow-cool: light-dark(rgba(120, 140, 160, .16), rgba(110, 130, 160, .18));
-  --vela-card: light-dark(rgba(255, 255, 255, .72), rgba(255, 255, 255, .08));
-  --vela-card-hover: light-dark(#ffffff, rgba(255, 255, 255, .12));
-  --vela-card-border: light-dark(rgba(60, 40, 10, .1), rgba(255, 255, 255, .1));
-  --vela-ink: light-dark(#2a2118, #f3f1ec);
-  --vela-ink-muted: light-dark(#6b5f50, #b4bcc6);
-  --vela-gold: light-dark(#b06d12, #f0a830);
-  --vela-gold-soft: light-dark(rgba(214, 140, 30, .18), rgba(240, 168, 48, .2));
-  --vela-lift: light-dark(0 10px 30px rgba(60, 40, 10, .12), 0 12px 32px rgba(0, 0, 0, .35));
-  /* The mark in Vela's own colors (vela.svg). */
-  --vela-mark-back-1: #b8743a;
-  --vela-mark-back-2: #5e2f14;
-  --vela-mark-sail-1: #ffd27a;
-  --vela-mark-sail-2: #f2a52e;
-  --vela-mark-sail-3: #d9801b;
-  --vela-mark-flame-1: #fff6d8;
-  --vela-mark-flame-2: #ffc34d;
-  --vela-mark-shadow: light-dark(rgba(90, 50, 10, .22), rgba(0, 0, 0, .34));
-  /* In the ProairetOS session the window hands the page its palette (vela-native.js, pageSheet), which also draws
-   * the mark from the accent; elsewhere the mark stays Vela's gold, as in the tab. */
-  --vela-ease: cubic-bezier(.2, .8, .2, 1);
-  --vela-spring: cubic-bezier(.34, 1.4, .5, 1);
+  /* The mark in Vela's own gold (vela.svg); with the ProairetOS palette, from its accent. */
+  --mark-back-1: color-mix(in oklab, var(--mark-accent, #b8743a) var(--mark-shade, 100%), black);
+  --mark-back-2: color-mix(in oklab, var(--mark-accent, #5e2f14) var(--mark-shade, 100%), black);
+  --mark-sail-1: color-mix(in oklab, var(--mark-accent, #ffd27a) var(--mark-pale, 100%), white);
+  --mark-sail-2: var(--mark-accent, #f2a52e);
+  --mark-sail-3: var(--mark-accent, #d9801b);
+  --mark-flame-1: #fff6d8;
+  --mark-flame-2: color-mix(in oklab, var(--mark-accent, #ffc34d) var(--mark-pale, 100%), white);
+  --mark: 80px;
+  --name-h: 58px;
+  --byline-h: 15px;
+  --lockup-gap: var(--vela-space-2);
+  --tile: 112px;
+  --tile-icon: 32px;
+  --page-width: 712px;
 }
 @media -moz-pref("vela.theme.colors", "system") {
-  :root {
-    --vela-page: color-mix(in srgb, Canvas 94%, CanvasText 6%);
-    --vela-glow-warm: color-mix(in srgb, var(--vela-gold) 14%, transparent);
-    --vela-glow-cool: color-mix(in srgb, CanvasText 6%, transparent);
-    --vela-card: color-mix(in srgb, CanvasText 6%, transparent);
-    --vela-card-hover: color-mix(in srgb, CanvasText 11%, transparent);
-    --vela-card-border: color-mix(in srgb, CanvasText 10%, transparent);
-    --vela-ink: CanvasText;
-    --vela-ink-muted: color-mix(in srgb, CanvasText 65%, Canvas);
-    /* The toolkit's accent can be near black on some themes; "OS" and the focus ring keep Vela's gold unless the
-     * ProairetOS palette is handed over (it sets --vela-gold). */
-  }
+  /* --vela-session-accent is set only by the sheet that hands ProairetOS's palette over (VelaPalette.sys.mjs). */
+  :root { --mark-accent: var(--vela-session-accent); }
 }
 
 html, body, body.activity-stream {
-  --newtab-background-color: var(--vela-page);
-  --newtab-text-primary-color: var(--vela-ink);
-  --newtab-wordmark-color: var(--vela-ink);
-  background-color: var(--vela-page) !important;
-  background-image:
-    radial-gradient(ellipse 45% 55% at 88% 92%, var(--vela-glow-warm), transparent 70%),
-    radial-gradient(ellipse 40% 45% at 6% 100%, var(--vela-glow-warm), transparent 70%),
-    radial-gradient(ellipse 50% 50% at 18% 8%, var(--vela-glow-cool), transparent 70%),
-    radial-gradient(ellipse 35% 40% at 96% 18%, var(--vela-glow-cool), transparent 70%) !important;
-  background-attachment: fixed !important;
-  color: var(--vela-ink);
+  --newtab-background-color: var(--vela-window);
+  --newtab-background-color-secondary: var(--vela-surface);
+  --newtab-text-primary-color: var(--vela-text);
+  --newtab-text-secondary-color: var(--vela-muted);
+  --newtab-wordmark-color: var(--vela-text);
+  --newtab-primary-action-background: var(--vela-accent);
+  background: var(--vela-window) !important;
+  color: var(--vela-text);
+  font: var(--vela-body)/var(--vela-body-line) var(--vela-font) !important;
+}
+/* The wallpaper, under as much of the page's own color as its words need to read (worked out from the picture). */
+:root[vela-wallpaper], :root[vela-wallpaper] body { background: transparent !important; }
+:root[vela-wallpaper]::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(color-mix(in srgb, var(--vela-window) var(--vela-veil, 92%), transparent) 0 0),
+    var(--vela-wallpaper) center / cover no-repeat,
+    var(--vela-window);
 }
 
-/* The logo and the name, one lockup centered over the search field: the mark, then "Vela" in the serif over
- * "by ProairetOS". The mark is three masks (its back stroke, its sail and its flame) filled from --vela-mark-*, so it
- * is Vela's gold by default and the system accent with system colors. The byline is two masks over one box
- * (make-vela-byline.py): "by Proairet" in the muted ink and "OS" in the accent, meeting exactly. */
-.logo-and-wordmark-wrapper {
-  width: 100% !important;
+/* ---------- The page: one column, a third of the way down ---------- */
+main.newtab-main {
+  box-sizing: border-box;
   display: flex !important;
-  justify-content: center !important;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: max(var(--vela-space-10), 18vh) var(--vela-space-6) var(--vela-space-12) !important;
 }
+main.newtab-main > * { box-sizing: border-box; width: min(100%, var(--page-width)) !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; }
+.outer-wrapper { padding: 0 !important; }
+
+/* ---------- The logo and the name ----------
+ * One lockup over the search field: the mark, then "Vela" in the serif over "by ProairetOS". The mark is three masks (its
+ * back stroke, its sail, its flame) filled from --mark-*; the byline is two masks over one box (make-vela-byline.py),
+ * "by Proairet" in the muted ink and "OS" in the accent. */
+.logo-and-wordmark-wrapper { display: flex !important; justify-content: center !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
 .logo-and-wordmark {
-  --vela-mark: 116px;
-  --vela-name-h: 84px;
-  --vela-byline-h: 21px;
-  --vela-lockup-gap: 22px;
+  position: relative;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
+  gap: var(--lockup-gap);
   width: max-content !important;
-  gap: var(--vela-lockup-gap);
-  margin: 0 auto 40px !important;
-  position: relative;
+  margin: 0 auto var(--vela-space-8) !important;
 }
-.logo-and-wordmark .logo {
-  position: relative;
-  flex: none;
-  width: var(--vela-mark) !important;
-  height: var(--vela-mark) !important;
-  background: linear-gradient(135deg, var(--vela-mark-back-1), var(--vela-mark-back-2)) !important;
-  mask: url("@VELA_MARK_BACK@") center / contain no-repeat;
-  filter: drop-shadow(0 8px 18px var(--vela-mark-shadow));
-}
-/* The sail and the flame sit on the logo box; a mask on .logo would cut them, so they draw on the wrapper. */
-.logo-and-wordmark::before,
-.logo-and-wordmark .wordmark::before,
-.logo-and-wordmark .wordmark::after,
-.logo-and-wordmark::after {
-  content: "";
-  display: block;
-  flex: none;
-}
+.logo-and-wordmark .logo { flex: none; width: var(--mark) !important; height: var(--mark) !important; background: linear-gradient(135deg, var(--mark-back-1), var(--mark-back-2)) !important; mask: url("@VELA_MARK_BACK@") center / contain no-repeat; }
+.logo-and-wordmark::before, .logo-and-wordmark::after, .logo-and-wordmark .wordmark::before, .logo-and-wordmark .wordmark::after { content: ""; display: block; flex: none; }
+/* The sail and the flame lie on the logo's box; a mask on .logo would cut them, so they draw on the lockup. */
 .logo-and-wordmark::before {
   position: absolute;
   inset-inline-start: 0;
-  top: 50%;
-  width: var(--vela-mark);
-  height: var(--vela-mark);
-  margin-top: calc(var(--vela-mark) / -2);
-  background:
-    radial-gradient(circle at 54% 52%, var(--vela-mark-flame-1) 0 7%, var(--vela-mark-flame-2) 14%, transparent 22%),
-    linear-gradient(160deg, var(--vela-mark-sail-1), var(--vela-mark-sail-2) 55%, var(--vela-mark-sail-3));
+  inset-block-start: calc(50% - var(--mark) / 2);
+  width: var(--mark);
+  height: var(--mark);
+  background: radial-gradient(circle at 54% 52%, var(--mark-flame-1) 0 7%, var(--mark-flame-2) 14%, transparent 22%), linear-gradient(160deg, var(--mark-sail-1), var(--mark-sail-2) 55%, var(--mark-sail-3));
   mask: url("@VELA_MARK_SAIL@") center / contain no-repeat, url("@VELA_MARK_FLAME@") center / contain no-repeat;
-  mask-composite: add;
   pointer-events: none;
 }
-.logo-and-wordmark .wordmark {
-  display: flex !important;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 8px;
-  width: auto !important;
-  height: auto !important;
-  margin: 0 !important;
-  background: none !important;
-  font-size: 0 !important;
-  line-height: 0;
-}
-.logo-and-wordmark .wordmark::before {
-  width: calc(var(--vela-name-h) * 1664 / 736);
-  height: var(--vela-name-h);
-  background: var(--vela-ink);
-  mask: url("@VELA_WORDMARK@") left center / contain no-repeat;
-}
-.logo-and-wordmark .wordmark::after {
-  width: calc(var(--vela-byline-h) * 12692 / 1927);
-  height: var(--vela-byline-h);
-  margin-inline-start: 3px;
-  background: var(--vela-ink-muted);
-  mask: url("@VELA_BYLINE_BY@") left center / contain no-repeat;
-}
-/* "OS": the same box as the byline, right over it. The wordmark column is centered in the lockup, so the byline's
- * box sits a fixed distance below the lockup's middle. */
+.logo-and-wordmark .wordmark { display: flex !important; flex-direction: column; align-items: flex-start; gap: 6px; width: auto !important; height: auto !important; margin: 0 !important; background: none !important; font-size: 0 !important; line-height: 0; }
+.logo-and-wordmark .wordmark::before { width: calc(var(--name-h) * 1664 / 736); height: var(--name-h); background: var(--vela-text); mask: url("@VELA_WORDMARK@") left center / contain no-repeat; }
+.logo-and-wordmark .wordmark::after { width: calc(var(--byline-h) * 12692 / 1927); height: var(--byline-h); margin-inline-start: 2px; background: var(--vela-muted); mask: url("@VELA_BYLINE_BY@") left center / contain no-repeat; }
 .logo-and-wordmark::after {
   position: absolute;
-  inset-inline-start: calc(var(--vela-mark) + var(--vela-lockup-gap) + 3px);
-  top: calc(50% + (var(--vela-name-h) + 8px + var(--vela-byline-h)) / 2 - var(--vela-byline-h));
-  width: calc(var(--vela-byline-h) * 12692 / 1927);
-  height: var(--vela-byline-h);
-  background: var(--vela-gold);
+  inset-inline-start: calc(var(--mark) + var(--lockup-gap) + 2px);
+  inset-block-start: calc(50% + (var(--name-h) + 6px - var(--byline-h)) / 2);
+  width: calc(var(--byline-h) * 12692 / 1927);
+  height: var(--byline-h);
+  background: var(--vela-accent);
   mask: url("@VELA_BYLINE_OS@") left center / contain no-repeat;
   pointer-events: none;
 }
 
-/* The search field: one wide pill. */
-.search-inner-wrapper {
-  max-width: 760px !important;
-  width: 100% !important;
-  margin-inline: auto !important;
-}
+/* ---------- The search field ---------- */
+.search-wrapper { margin: 0 !important; padding: 0 0 var(--vela-space-8) !important; }
+.search-inner-wrapper { width: 100% !important; max-width: 640px !important; margin-inline: auto !important; }
 content-search-handoff-ui {
-  --content-search-handoff-ui-background-color: var(--vela-card);
-  --content-search-handoff-ui-color: var(--vela-ink);
-  --content-search-handoff-ui-fill: var(--vela-ink-muted);
-  --content-search-handoff-ui-caret-color: var(--vela-gold);
-  --content-search-handoff-ui-border-radius: 999px;
-  --content-search-handoff-ui-unfocused-border-color: var(--vela-card-border);
-  --content-search-handoff-ui-fakefocus-border-color: var(--vela-gold);
-  --content-search-handoff-ui-fakefocus-box-shadow-inner: var(--vela-gold-soft);
+  --content-search-handoff-ui-background-color: var(--vela-surface);
+  --content-search-handoff-ui-color: var(--vela-text);
+  --content-search-handoff-ui-fill: var(--vela-muted);
+  --content-search-handoff-ui-caret-color: var(--vela-text);
+  --content-search-handoff-ui-border-radius: var(--vela-radius-pill);
+  --content-search-handoff-ui-unfocused-border-color: var(--vela-edge);
+  --content-search-handoff-ui-fakefocus-border-color: var(--vela-accent);
+  --content-search-handoff-ui-fakefocus-box-shadow-inner: transparent;
   --content-search-handoff-ui-fakefocus-box-shadow-outer: transparent;
-  --newtab-search-icon: var(--vela-search-glass);
-  --content-search-handoff-ui-engine-icon: var(--vela-search-glass);
-  --vela-search-glass: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a8b0bb' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5'/%3E%3Cpath d='m15.5 15.5 4.5 4.5'/%3E%3C/svg%3E");
-  --box-shadow-level-3: var(--vela-lift);
-  height: 58px;
+  --box-shadow-level-3: none;
+  height: var(--vela-space-12);
 }
 
-/* Shortcut tiles: rounded cards with the site's icon and name. */
+/* ---------- Shortcuts ---------- */
+.body-wrapper { opacity: 1 !important; }
+.body-wrapper :is(.ds-layout, .ds-column, .ds-column-grid, .ds-column-grid > div, .ds-top-sites, .top-sites, .top-sites-list-wrapper) { display: block !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
 .top-sites-list {
-  gap: 20px !important;
-  justify-content: center !important;
-}
-.top-site-outer {
-  width: 132px !important;
-  padding: 0 !important;
-  margin: 0 !important;
-}
-.top-site-outer .top-site-inner,
-.top-site-outer .top-site-button {
-  width: 100% !important;
-}
-.top-site-outer .top-site-button {
-  display: flex !important;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 20px 8px 14px !important;
-  border: 1px solid var(--vela-card-border) !important;
-  border-radius: 20px !important;
-  background: var(--vela-card) !important;
-  box-shadow: var(--vela-lift);
-  transition: background-color 160ms ease, transform 260ms var(--vela-spring), box-shadow 260ms var(--vela-ease) !important;
-}
-.top-site-outer .top-site-button:hover {
-  background: var(--vela-card-hover) !important;
-  transform: translateY(-3px);
-}
-.top-site-outer .top-site-button:active {
-  transform: translateY(0) scale(.97);
-}
-.top-site-outer .top-site-button:focus-visible {
-  outline: 2px solid var(--vela-gold) !important;
-  outline-offset: 2px;
-}
-.top-site-outer .tile {
-  align-self: center !important;
-  width: 48px !important;
-  height: 48px !important;
-  margin: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  border-radius: 12px !important;
-}
-.top-site-outer .tile .icon-stack,
-.top-site-outer .tile .icon-wrapper,
-.top-site-outer .tile .top-site-icon {
-  width: 48px !important;
-  height: 48px !important;
-  border-radius: 12px !important;
-  background-color: transparent !important;
-  box-shadow: none !important;
-}
-.top-site-outer .title {
-  width: 100% !important;
-  padding: 0 !important;
-  color: var(--vela-ink) !important;
-  font-size: 15px !important;
-}
-.top-site-outer .title,
-.top-site-outer .title .title-label {
-  display: block !important;
-  text-align: center !important;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* Pinned tiles keep their pin out of sight so the name centers. */
-.top-site-outer .title .icon,
-.top-site-outer .title::before {
-  display: none !important;
-}
-.top-site-outer .title {
-  padding-inline: 0 !important;
-  justify-content: center !important;
-}
-.top-site-outer .title .title-label {
-  width: auto !important;
-  min-height: 0 !important;
-  padding-inline: 0 !important;
-  margin-inline: 0 !important;
-}
-.top-site-outer .context-menu-button {
-  top: 6px !important;
-  inset-inline-end: 6px !important;
-}
-/* The Add tile: the same card, a plus over the word Add. */
-.top-site-outer.add-button-tile {
-  display: flex !important;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  align-self: stretch;
-  min-height: 0 !important;
-  height: auto !important;
-  padding-top: 20px !important;
-  box-sizing: border-box;
-  border: 1px solid var(--vela-card-border);
-  border-radius: 20px;
-  background: var(--vela-card);
-  box-shadow: var(--vela-lift);
-  transition: background-color 160ms ease, transform 260ms var(--vela-spring);
-}
-.top-site-outer.add-button-tile:hover {
-  background: var(--vela-card-hover);
-  transform: translateY(-3px);
-}
-.top-site-outer.add-button-tile::after {
-  content: "Add";
-  color: var(--vela-ink);
-  font-size: 15px;
-  pointer-events: none;
-}
-.top-site-outer.add-button-tile moz-button.add-button {
-  --button-background-color-primary: transparent;
-  --button-background-color-primary-hover: transparent;
-  --button-background-color-primary-active: transparent;
-  --button-border-color-primary: transparent;
-  --button-text-color-primary: var(--vela-ink);
-  --button-text-color-primary-hover: var(--vela-ink);
-  --button-background-color: transparent;
-  --button-background-color-hover: transparent;
-  --button-background-color-active: transparent;
-  --button-icon-fill: var(--vela-ink);
-  --button-size-icon: 48px;
-  --icon-size: 30px;
-}
-.top-site-outer.add-button-tile moz-button.add-button {
-  position: static !important;
-  inset: auto !important;
-  margin: 0 !important;
-}
-.top-site-outer.add-button-tile moz-button.add-button::part(button) {
-  width: 48px !important;
-  height: 48px !important;
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  color: var(--vela-ink) !important;
-  fill: var(--vela-ink) !important;
-}
-/* The whole card adds a shortcut, not only the plus. */
-.top-site-outer.add-button-tile moz-button.add-button::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-.top-site-outer.add-button-tile { position: relative; }
-
-/* Customize stays available, without its colored badge. */
-.personalizeButtonWrapper moz-button {
-  --button-background-color-primary: var(--vela-card);
-  --button-background-color-primary-hover: var(--vela-card-hover);
-  --button-background-color-primary-active: var(--vela-card-hover);
-  --button-border-color-primary: var(--vela-card-border);
-  --button-text-color-primary: var(--vela-ink-muted);
-  --button-text-color-primary-hover: var(--vela-ink);
-}
-.personalizeButtonWrapper moz-button::part(button) {
-  background: var(--vela-card) !important;
-  border: 1px solid var(--vela-card-border) !important;
-  color: var(--vela-ink-muted) !important;
-  fill: var(--vela-ink-muted) !important;
-}
-
-/* The page comes in: the logo settles, the field rises, then the tiles one after another. */
-@media (prefers-reduced-motion: no-preference) {
-  .logo-and-wordmark .logo, .logo-and-wordmark::before { animation: vela-logo-in 700ms var(--vela-spring) both; }
-  .logo-and-wordmark::after { animation: vela-rise 600ms var(--vela-ease) 80ms both; }
-  .logo-and-wordmark .wordmark { animation: vela-rise 600ms var(--vela-ease) 80ms both; }
-  .search-inner-wrapper { animation: vela-rise 600ms var(--vela-ease) 160ms both; }
-  .top-site-outer { animation: vela-rise 520ms var(--vela-ease) both; }
-  .top-site-outer:nth-child(1) { animation-delay: 240ms; }
-  .top-site-outer:nth-child(2) { animation-delay: 280ms; }
-  .top-site-outer:nth-child(3) { animation-delay: 320ms; }
-  .top-site-outer:nth-child(4) { animation-delay: 360ms; }
-  .top-site-outer:nth-child(5) { animation-delay: 400ms; }
-  .top-site-outer:nth-child(6) { animation-delay: 440ms; }
-  .top-site-outer:nth-child(n + 7) { animation-delay: 480ms; }
-}
-@keyframes vela-logo-in {
-  from { opacity: 0; transform: scale(.82) rotate(-8deg); }
-}
-@keyframes vela-rise {
-  from { opacity: 0; transform: translateY(14px); }
-}
-
-/* ---------- Responsive layout and accessibility ---------- */
-/* Size the actual grid tracks and tiles together; fixed-width children must
- * never spill out of narrower tracks or overlap native shortcut menus. */
-.top-sites-list-wrapper {
-  grid-column: 1 / -1 !important;
-  justify-self: center !important;
-  /* From the window, not the parent: Firefox's own wrapper shrinks to its content, so a percentage here became one
-   * tile wide and the shortcuts stacked in a column. */
-  width: min(892px, calc(100vw - 48px)) !important;
-  max-width: none !important;
-  margin-inline: auto !important;
-}
-.top-sites-list {
-  --vela-tile-size: 132px;
-  --vela-tile-gap: 16px;
-  --vela-tile-icon: 48px;
   display: grid !important;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), var(--vela-tile-size))) !important;
-  width: 100% !important;
-  margin-inline: auto !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 88px), var(--tile))) !important;
   justify-content: center !important;
-  align-items: stretch;
-  gap: var(--vela-tile-gap) !important;
+  gap: var(--vela-space-2) !important;
+  width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
-.top-site-outer {
+.top-site-outer { position: relative; box-sizing: border-box; width: 100% !important; min-width: 0; max-width: var(--tile); margin: 0 !important; padding: 0 !important; }
+.top-site-outer .top-site-inner { width: 100% !important; height: 100%; }
+.top-site-outer .top-site-button, .top-site-outer.add-button-tile {
   box-sizing: border-box;
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--vela-space-3);
   width: 100% !important;
   min-width: 0;
-  max-width: var(--vela-tile-size);
-  justify-self: center;
-}
-.top-site-outer .top-site-button {
-  box-sizing: border-box;
-  height: 100%;
-  min-width: 0;
-  border-radius: 14px !important;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--vela-ink) 7%, transparent);
-}
-.top-site-outer.add-button-tile {
-  border-radius: 14px;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--vela-ink) 7%, transparent);
-}
-.top-site-outer .tile,
-.top-site-outer .tile .icon-stack,
-.top-site-outer .tile .icon-wrapper,
-.top-site-outer .tile .top-site-icon {
-  width: var(--vela-tile-icon) !important;
-  height: var(--vela-tile-icon) !important;
-}
-.top-site-outer.add-button-tile moz-button.add-button::part(button) {
-  width: var(--vela-tile-icon) !important;
-  height: var(--vela-tile-icon) !important;
-}
-.top-site-outer.add-button-tile moz-button.add-button { --button-size-icon: var(--vela-tile-icon); }
-.top-site-outer.add-button-tile:focus-within,
-.top-site-outer .context-menu-button:focus-visible {
-  outline: 2px solid var(--vela-gold);
-  outline-offset: 2px;
-}
-.personalizeButtonWrapper moz-button:focus-visible::part(button) {
-  outline: 2px solid var(--vela-gold) !important;
-  outline-offset: 2px;
-}
-@media (max-width: 760px), (max-height: 620px) {
-  .logo-and-wordmark { --vela-mark: 92px; --vela-name-h: 66px; --vela-byline-h: 17px; --vela-lockup-gap: 16px; margin-block-end: 28px !important; }
-  content-search-handoff-ui { height: 54px; }
-  .top-sites-list { --vela-tile-size: 112px; --vela-tile-gap: 12px; --vela-tile-icon: 44px; }
-  .top-site-outer .top-site-button { padding: 16px 6px 12px !important; }
-  .top-site-outer.add-button-tile { padding-top: 16px !important; }
-}
-@media (max-width: 520px), (max-height: 430px) {
-  .logo-and-wordmark { --vela-mark: 72px; --vela-name-h: 50px; --vela-byline-h: 13px; --vela-lockup-gap: 12px; margin-block-end: 20px !important; }
-  .top-sites-list-wrapper { max-width: calc(100vw - 24px) !important; }
-  .top-sites-list { --vela-tile-size: 104px; --vela-tile-gap: 10px; --vela-tile-icon: 40px; }
-  .top-site-outer .top-site-button { gap: 8px; padding: 14px 6px 10px !important; }
-  .top-site-outer.add-button-tile { gap: 8px; padding-top: 14px !important; }
-  .top-site-outer .title, .top-site-outer.add-button-tile::after { font-size: 13px !important; }
-  content-search-handoff-ui { height: 50px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .top-site-outer .top-site-button,
-  .top-site-outer.add-button-tile,
-  .personalizeButtonWrapper moz-button {
-    transition: none !important;
-    animation: none !important;
-  }
-  .top-site-outer .top-site-button:is(:hover, :active),
-  .top-site-outer.add-button-tile:hover { transform: none; }
-}
-@media (forced-colors: active) {
-  .top-site-outer .top-site-button,
-  .top-site-outer.add-button-tile { border: 1px solid ButtonText !important; box-shadow: none; }
-}
-
-/* A site with no icon of its own shows its first letter: in the page's ink on a soft accent disc, not Firefox's
- * faint gray. */
-.top-site-outer .tile .icon-wrapper.letter-fallback::before {
-  color: var(--vela-ink) !important;
-  font-size: 22px !important;
-  font-weight: 600 !important;
-}
-.top-site-outer .tile .icon-wrapper.letter-fallback {
-  border-radius: 14px !important;
-  background: var(--vela-gold-soft) !important;
-}
-/* The card draws its own plus, first in its column like the other cards' icons, so it lines up with them however
- * Firefox's button lays itself out; the button covers the whole card, unseen, and still adds the shortcut. */
-.top-site-outer.add-button-tile::before {
-  content: "";
-  display: block;
-  flex: none;
-  width: var(--vela-tile-icon, 48px);
-  height: var(--vela-tile-icon, 48px);
-  background: var(--vela-ink);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / 30px no-repeat;
-  pointer-events: none;
-}
-.top-site-outer.add-button-tile moz-button.add-button {
-  position: absolute !important;
-  inset: 0 !important;
-  width: auto !important;
-  height: auto !important;
-  opacity: 0;
-}
-.top-site-outer.add-button-tile moz-button.add-button::part(button) {
-  width: 100% !important;
+  min-height: 96px !important;
   height: 100% !important;
-}
-.top-site-outer.add-button-tile:focus-within {
-  outline: 2px solid var(--vela-gold);
-  outline-offset: 2px;
-}
-
-/* ---------- New shortcut and Edit shortcut ---------- */
-/* Firefox's dialog in Vela's look: a rounded card in the page's colors over a dimmed page, the fields stacked at
- * full width beside a preview card like the shortcut tiles, and Vela's buttons. */
-.modalOverlayOuter {
-  background: color-mix(in srgb, var(--vela-page) 55%, transparent) !important;
-  backdrop-filter: blur(6px);
-}
-.edit-topsites-wrapper .modal,
-.nova-enabled .edit-topsites .modal {
-  width: min(560px, calc(100vw - 48px)) !important;
-  border: 1px solid var(--vela-card-border) !important;
-  border-radius: 20px !important;
-  background: color-mix(in srgb, var(--vela-page) 70%, var(--vela-ink) 6%) !important;
-  box-shadow: var(--vela-lift), 0 24px 60px rgba(0, 0, 0, .28) !important;
-  color: var(--vela-ink) !important;
-  overflow: hidden;
-}
-.topsite-form .form-input-container,
-.nova-enabled .edit-topsites .topsite-form .form-input-container {
-  padding: 24px 24px 8px !important;
-  max-width: none !important;
-}
-.topsite-form .section-title,
-.topsite-form .form-input-container > .title,
-.topsite-form .title.section-title {
-  margin: 0 0 18px !important;
-  font-size: 18px !important;
-  font-weight: 600 !important;
-  color: var(--vela-ink) !important;
-}
-.topsite-form .fields-and-preview,
-.nova-enabled .edit-topsites .topsite-form .fields-and-preview {
-  display: flex !important;
-  align-items: flex-start !important;
-  gap: 20px !important;
-}
-.topsite-form .form-wrapper {
-  flex: 1 1 auto !important;
-  min-width: 0;
-  width: auto !important;
-}
-.topsite-form label,
-.nova-enabled .edit-topsites .topsite-form label {
-  display: block;
-  margin: 0 0 6px !important;
-  font-size: 13px !important;
-  font-weight: 500 !important;
-  color: var(--vela-ink-muted) !important;
-}
-.topsite-form .form-wrapper .field { margin-bottom: 14px !important; }
-.topsite-form .form-wrapper input[type=text],
-.nova-enabled .edit-topsites .topsite-form .form-wrapper input[type=text] {
-  box-sizing: border-box;
-  width: 100% !important;
-  height: 40px !important;
-  padding: 0 12px !important;
-  border: 1px solid var(--vela-card-border) !important;
-  border-radius: 10px !important;
-  background: var(--vela-page) !important;
-  color: var(--vela-ink) !important;
-  font-size: 15px !important;
-  outline: none !important;
+  padding: var(--vela-space-5) var(--vela-space-2) var(--vela-space-3) !important;
+  border: 1px solid var(--vela-hairline) !important;
+  border-radius: var(--vela-radius-card) !important;
+  background: var(--vela-surface) !important;
   box-shadow: none !important;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
+  transition: background-color var(--vela-fast) !important;
 }
-.topsite-form .form-wrapper input[type=text]::placeholder { color: var(--vela-ink-muted); opacity: .8; }
-.topsite-form .form-wrapper input[type=text]:focus,
-.topsite-form .form-wrapper input[type=text]:focus-visible,
-.nova-enabled .edit-topsites .topsite-form .form-wrapper input[type=text]:focus-visible {
-  border-color: var(--vela-gold) !important;
-  box-shadow: 0 0 0 3px var(--vela-gold-soft) !important;
-}
-/* The preview: the same card as the shortcut tiles, its icon or letter over the name. */
-.topsite-form .fields-and-preview .top-site-outer,
-.nova-enabled .edit-topsites .topsite-form .top-site-outer {
-  flex: none !important;
-  width: 132px !important;
-  max-width: 132px !important;
-  margin: 22px 0 0 !important;
-  animation: none !important;
-}
-.topsite-form .top-site-outer .top-site-button {
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
-  gap: 10px !important;
-  box-sizing: border-box;
-  min-height: 112px !important;
-  padding: 20px 8px 14px !important;
-  border: 1px solid var(--vela-card-border) !important;
-  background: var(--vela-card) !important;
-}
-/* Until the site's icon is known, the preview shows an empty soft square where it goes, never a stray dot. */
-.topsite-form .top-site-outer .tile {
-  width: var(--vela-tile-icon, 48px) !important;
-  height: var(--vela-tile-icon, 48px) !important;
-  border-radius: 14px !important;
-  background-color: var(--vela-gold-soft) !important;
-  color: transparent;
-}
+.top-site-outer .top-site-button:hover, .top-site-outer.add-button-tile:hover { background: color-mix(in srgb, var(--vela-surface), var(--vela-text) 5%) !important; }
+.top-site-outer .top-site-button:active { background: color-mix(in srgb, var(--vela-surface), var(--vela-text) 3%) !important; }
+.top-site-outer .top-site-button:focus-visible, .top-site-outer.add-button-tile:focus-within, .top-site-outer .context-menu-button:focus-visible { outline: var(--vela-focus-ring) !important; outline-offset: 2px; }
+.top-site-outer :is(.tile, .icon-stack, .icon-wrapper, .top-site-icon) { align-self: center !important; width: var(--tile-icon) !important; height: var(--tile-icon) !important; margin: 0 !important; border-radius: var(--vela-radius) !important; background-color: transparent !important; box-shadow: none !important; }
+/* A site with no icon of its own shows its first letter. */
+.top-site-outer .icon-wrapper.letter-fallback { background: var(--vela-selected) !important; }
+.top-site-outer .icon-wrapper.letter-fallback::before { color: var(--vela-text) !important; font: var(--vela-strong) var(--vela-body)/1 var(--vela-font) !important; }
+.top-site-outer .title, .top-site-outer .title-label { display: block !important; box-sizing: border-box; width: 100% !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden; color: var(--vela-text) !important; font: var(--vela-label)/var(--vela-label-line) var(--vela-font) !important; text-align: center !important; text-overflow: ellipsis; white-space: nowrap; }
+.top-site-outer .title .icon, .top-site-outer .title::before { display: none !important; }
+.top-site-outer .context-menu-button { inset-block-start: var(--vela-space-1) !important; inset-inline-end: var(--vela-space-1) !important; }
+/* The Add tile: the same card. Firefox's button covers all of it, unseen; the plus and the word are drawn here. */
+.top-site-outer.add-button-tile::before { content: ""; flex: none; width: var(--tile-icon); height: var(--tile-icon); background: var(--vela-text); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / var(--vela-icon) no-repeat; pointer-events: none; }
+.top-site-outer.add-button-tile::after { content: "Add"; color: var(--vela-text); font: var(--vela-label)/var(--vela-label-line) var(--vela-font); pointer-events: none; }
+.top-site-outer.add-button-tile moz-button.add-button { position: absolute !important; inset: 0 !important; width: auto !important; height: auto !important; margin: 0 !important; opacity: 0; }
+.top-site-outer.add-button-tile moz-button.add-button::part(button) { width: 100% !important; height: 100% !important; }
+
+/* ---------- Continue browsing ---------- */
+main.newtab-main > .vela-resume { padding-block-start: var(--vela-space-8) !important; }
+.vela-resume__head { display: flex; align-items: center; min-height: var(--vela-control); padding: 0 var(--vela-space-3) var(--vela-space-1); }
+.vela-resume h2 { flex: 1; margin: 0; font: var(--vela-strong) var(--vela-body)/var(--vela-body-line) var(--vela-font); }
+.vela-resume ul { margin: 0; padding: var(--vela-space-1); border: 1px solid var(--vela-hairline); border-radius: var(--vela-radius-card); background: var(--vela-surface); list-style: none; }
+.vela-resume li { margin: 0; }
+.vela-resume button { appearance: none; border: 0; border-radius: var(--vela-radius); background: none; color: var(--vela-text); font: var(--vela-label)/var(--vela-label-line) var(--vela-font); transition: background-color var(--vela-fast); }
+.vela-resume li button { display: flex; align-items: center; gap: var(--vela-space-3); width: 100%; min-height: var(--vela-control-large); padding: 0 var(--vela-space-3); text-align: start; }
+.vela-resume button:hover { background: var(--vela-hover); }
+.vela-resume button:active { background: var(--vela-press); }
+.vela-resume button:focus-visible { outline: var(--vela-focus-ring); outline-offset: -2px; }
+.vela-resume__restore { min-height: var(--vela-control); padding: 0 var(--vela-space-3); }
+.vela-resume :is(img, .vela-resume__page) { flex: none; width: var(--vela-icon-small); height: var(--vela-icon-small); }
+.vela-resume__page { background: var(--vela-muted); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18M12 3c2.5 2.6 3.6 5.6 3.6 9s-1.1 6.400-3.6 9c-2.500-2.600-3.600-5.600-3.600-9s1.100-6.4 3.600-9z'/%3E%3C/svg%3E") center / contain no-repeat; }
+.vela-resume__title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vela-resume__host { flex: 0 1 auto; max-width: 40%; overflow: hidden; color: var(--vela-muted); font-size: var(--vela-caption); text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Customize ---------- */
+.personalize-button { box-sizing: border-box; display: grid !important; place-items: center; width: var(--vela-control-large) !important; height: var(--vela-control-large) !important; padding: 0 !important; border: 1px solid var(--vela-hairline) !important; border-radius: var(--vela-radius) !important; background: var(--vela-surface) !important; box-shadow: none !important; color: var(--vela-text) !important; transition: background-color var(--vela-fast) !important; }
+.personalize-button > label { display: none !important; }
+.personalize-button:hover { background: color-mix(in srgb, var(--vela-surface), var(--vela-text) 5%) !important; }
+.personalize-button:focus-visible { outline: var(--vela-focus-ring) !important; outline-offset: 2px; }
+
+/* ---------- New shortcut and Edit shortcut: Firefox's dialog, as a dialog of Vela's ---------- */
+.modalOverlayOuter { background: rgb(0 0 0 / .32) !important; }
+.edit-topsites-wrapper .modal { box-sizing: border-box; width: min(520px, calc(100vw - 32px)) !important; overflow: hidden; border: 1px solid var(--vela-hairline) !important; border-radius: var(--vela-radius-panel) !important; background: var(--vela-layer) !important; box-shadow: var(--vela-float) !important; color: var(--vela-text) !important; }
+.topsite-form .form-input-container { max-width: none !important; padding: var(--vela-space-6) var(--vela-space-6) var(--vela-space-2) !important; }
+.topsite-form .section-title { margin: 0 0 var(--vela-space-4) !important; color: var(--vela-text) !important; font: var(--vela-strong) var(--vela-subtitle)/var(--vela-subtitle-line) var(--vela-font) !important; }
+.topsite-form .fields-and-preview { display: flex !important; align-items: flex-start !important; gap: var(--vela-space-5) !important; }
+.topsite-form .form-wrapper { flex: 1 1 auto !important; width: auto !important; min-width: 0; }
+.topsite-form label { display: block; margin: 0 0 var(--vela-space-1) !important; color: var(--vela-text) !important; font: var(--vela-label)/var(--vela-label-line) var(--vela-font) !important; }
+.topsite-form .form-wrapper .field { margin-block-end: var(--vela-space-4) !important; }
+.topsite-form .form-wrapper input[type="text"] { box-sizing: border-box; width: 100% !important; height: var(--vela-control) !important; padding: 0 var(--vela-space-3) !important; border: 1px solid var(--vela-edge) !important; border-radius: var(--vela-radius) !important; outline: none !important; background: var(--vela-surface) !important; box-shadow: none !important; color: var(--vela-text) !important; font: var(--vela-body)/var(--vela-body-line) var(--vela-font) !important; }
+.topsite-form .form-wrapper input[type="text"]:focus { border-color: var(--vela-accent) !important; box-shadow: inset 0 0 0 1px var(--vela-accent) !important; }
+.topsite-form .form-wrapper .field.invalid input[type="text"], .topsite-form .form-wrapper input[type="text"]:invalid { border-color: var(--vela-danger) !important; }
+.topsite-form .fields-and-preview .top-site-outer { flex: none !important; width: var(--tile) !important; margin: calc(var(--vela-label-line) + var(--vela-space-1)) 0 0 !important; }
 .topsite-form .top-site-outer .tile .icon-wrapper:not(.letter-fallback)::before { content: none !important; }
-.topsite-form .top-site-outer .title,
-.nova-enabled .edit-topsites .topsite-form .top-site-outer .title { color: var(--vela-ink) !important; }
-/* Footer: "Use a custom image" as a quiet link at the start, Cancel and Add at the end. */
-.topsite-form .topsite-form-footer,
-.nova-enabled .edit-topsites .topsite-form .topsite-form-footer {
-  display: flex !important;
-  align-items: center !important;
-  gap: 12px;
-  padding: 14px 24px 20px !important;
-  border-top: 0 !important;
-  background: transparent !important;
-}
-.topsite-form .enable-custom-image-input,
-.nova-enabled .edit-topsites .topsite-form .enable-custom-image-input {
-  color: var(--vela-ink-muted) !important;
-  font-size: 13px !important;
-  text-decoration: none !important;
-}
-.topsite-form .enable-custom-image-input:hover { color: var(--vela-ink) !important; text-decoration: underline !important; }
+.topsite-form .topsite-form-footer { display: flex !important; align-items: center !important; gap: var(--vela-space-3); padding: var(--vela-space-4) var(--vela-space-6) var(--vela-space-6) !important; border: 0 !important; background: none !important; }
+.topsite-form .enable-custom-image-input { color: var(--vela-text) !important; font-size: var(--vela-label) !important; }
 .topsite-form .topsite-form-footer .actions { margin-inline-start: auto !important; padding: 0 !important; border: 0 !important; }
 .topsite-form .topsite-form-footer .actions moz-button {
-  --button-border-radius: 999px;
-  --button-min-height: 38px;
-  --button-padding: 0 18px;
-  --button-background-color: var(--vela-card);
-  --button-background-color-hover: var(--vela-card-hover);
-  --button-background-color-active: var(--vela-card-hover);
-  --button-text-color: var(--vela-ink);
-  --button-border-color: var(--vela-card-border);
-  --button-background-color-primary: var(--vela-gold);
-  --button-background-color-primary-hover: color-mix(in oklab, var(--vela-gold) 88%, white);
-  --button-background-color-primary-active: color-mix(in oklab, var(--vela-gold) 85%, black);
-  --button-text-color-primary: color-mix(in oklab, var(--vela-gold) 18%, black);
+  --button-background-color: var(--vela-surface);
+  --button-background-color-hover: color-mix(in srgb, var(--vela-surface), var(--vela-text) 6%);
+  --button-background-color-active: color-mix(in srgb, var(--vela-surface), var(--vela-text) 3%);
+  --button-text-color: var(--vela-text);
+  --button-border-color: var(--vela-edge);
+  --button-background-color-primary: var(--vela-accent);
+  --button-background-color-primary-hover: color-mix(in srgb, var(--vela-accent) 90%, var(--vela-window));
+  --button-background-color-primary-active: color-mix(in srgb, var(--vela-accent) 80%, var(--vela-window));
+  --button-text-color-primary: var(--vela-accent-ink);
   --button-border-color-primary: transparent;
-  --button-font-weight: 600;
 }
-.topsite-form .topsite-form-footer .actions moz-button::part(button) {
-  min-height: 38px !important;
-  padding-inline: 18px !important;
-  border-radius: 999px !important;
+.topsite-form .topsite-form-footer .actions moz-button::part(button) { min-height: var(--vela-control) !important; padding-inline: var(--vela-space-4) !important; border-radius: var(--vela-radius) !important; font-weight: 400 !important; }
+
+/* ---------- Smaller windows ---------- */
+@media (max-width: 760px), (max-height: 620px) {
+  :root { --mark: 64px; --name-h: 46px; --byline-h: 12px; --lockup-gap: var(--vela-space-1); --tile: 88px; }
+  main.newtab-main { padding: max(var(--vela-space-6), 8vh) var(--vela-space-4) var(--vela-space-10) !important; }
+  .logo-and-wordmark { margin-block-end: var(--vela-space-6) !important; }
+  .search-wrapper { padding-block-end: var(--vela-space-6) !important; }
 }
-@media (max-width: 520px) {
+@media (max-width: 520px), (max-height: 430px) {
+  :root { --mark: 52px; --name-h: 38px; --byline-h: 11px; }
+  .top-site-outer .top-site-button, .top-site-outer.add-button-tile { gap: var(--vela-space-2); min-height: 80px !important; padding: var(--vela-space-4) var(--vela-space-1) var(--vela-space-2) !important; }
   .topsite-form .fields-and-preview { flex-direction: column-reverse !important; align-items: stretch !important; }
   .topsite-form .fields-and-preview .top-site-outer { margin: 0 auto !important; }
+}
+
+/* The page comes in once, as one. */
+@media (prefers-reduced-motion: no-preference) {
+  main.newtab-main { animation: vela-in var(--vela-slow) var(--vela-ease); }
+}
+@keyframes vela-in { from { opacity: 0; translate: 0 8px; } }
+@media (forced-colors: active) {
+  .logo-and-wordmark :is(.logo, .wordmark::before, .wordmark::after), .logo-and-wordmark:is(::before, ::after), .top-site-outer.add-button-tile::before { forced-color-adjust: none; }
+  .top-site-outer .top-site-button, .top-site-outer.add-button-tile { border-color: ButtonText !important; }
+  .vela-resume button:hover { color: HighlightText; forced-color-adjust: none; }
 }

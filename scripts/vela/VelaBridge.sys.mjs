@@ -5,6 +5,7 @@
  *   app.json        written by ProairetOS: what this version of it can do, and Vela's last verified update check
  *   open-<token>    written by ProairetOS once it has taken the page a launch asked for
  *   out.json        written by Vela, in.json by ProairetOS: sync (VelaSync.sys.mjs)
+ *   want-wallpaper  written by Vela while its new tab page shows the wallpaper, answered with wallpaper.jpg
  * packages/desktop-app/velaBridge.cjs in Proairetos is the other side, and siteLink.cjs checks every address again.
  */
 import { setTimeout } from "resource://gre/modules/Timer.sys.mjs";
@@ -66,6 +67,30 @@ export const VelaBridge = {
       if (info.type !== "regular" || info.size > limit) return null;
       const value = JSON.parse(await IOUtils.readUTF8(path));
       return value && typeof value === "object" ? value : null;
+    } catch {
+      return null;
+    }
+  },
+
+  /** Asks ProairetOS for the wallpaper in use, or stops asking. */
+  async wantWallpaper(wanted) {
+    if (!this.folder) return;
+    const path = PathUtils.join(this.folder, "want-wallpaper");
+    try {
+      if (wanted) await IOUtils.write(path, new Uint8Array(), { mode: "create", permissions: 0o600 }); else await IOUtils.remove(path, { ignoreAbsent: true });
+    } catch { /* Asked for already, or ProairetOS has not made the folder yet. */ }
+  },
+  /** The wallpaper ProairetOS last left here: `{ at, bytes }`, `{ at }` when it is the one from `since`, or null. */
+  async wallpaper(since = 0) {
+    if (!this.folder) return null;
+    const path = PathUtils.join(this.folder, "wallpaper.jpg");
+    try {
+      if ((await IOUtils.getFile(path)).isSymlink()) return null;
+      const info = await IOUtils.stat(path);
+      if (info.type !== "regular" || info.size > 8 * 1024 * 1024) return null;
+      if (info.lastModified === since) return { at: since };
+      const bytes = await IOUtils.read(path);
+      return bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff ? { at: info.lastModified, bytes } : null;
     } catch {
       return null;
     }

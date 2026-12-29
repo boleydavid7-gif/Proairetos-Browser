@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts Vela into the checked-out engine before a build (run after `npm run init`, before `npm run build`):
-#   - browser.xhtml links vela-styles.css (vela-chrome.css + vela-curated-mods.css) and vela-native.js after
+#   - browser.xhtml links vela-styles.css (vela-chrome.css + vela-surfaces.css) and vela-native.js after
 #     browser-main.js, and jar.mn packages them with the logo, the icons and the serif under chrome://browser/content/;
 #   - the new tab page's stylesheets get vela-home.css (with the logo and wordmark inside it, build-vela-home.py)
 #     between marker comments, replaced on every run;
@@ -32,6 +32,7 @@ if tag not in s or style not in s:
 assets = [("vela-native.js", "vela-native.js"), ("vela-logo.svg", "vela.svg"), ("vela-logo-tint.svg", "vela-logo-tint.svg"), ("vela-styles.css", None),
           ("fonts/eb-garamond-500.woff2", "fonts/eb-garamond-500.woff2")]
 assets += [("vela/" + part.name, "vela/" + part.name) for part in sorted(Path("scripts/vela").iterdir()) if part.is_file()]
+assets += [("vela-apps/" + icon.name, "vela-apps/" + icon.name) for icon in sorted(Path("scripts/vela-apps").iterdir())]
 assets += [("vela-icons/" + icon.name, "vela-icons/" + icon.name) for icon in sorted(Path("scripts/vela-icons").glob("*.svg"))]
 
 lines = m.splitlines(keepends=True)
@@ -54,16 +55,17 @@ jar.write_text("".join(lines))
 
 shutil.rmtree(content / "vela-icons", ignore_errors=True)
 shutil.rmtree(content / "vela", ignore_errors=True)
+shutil.rmtree(content / "vela-apps", ignore_errors=True)
 for name, source in assets:
     target = content / name
     target.parent.mkdir(parents=True, exist_ok=True)
     if source:
         shutil.copyfile(Path("scripts") / source, target)
     else:
-        # The window's stylesheet and the curated mods, embedded in Firefox's own files:
+        # The window's stylesheets, embedded in Firefox's own files:
         # no extension, Sine, or user profile stylesheet needed.
         target.write_bytes(b"\n".join(Path("scripts", part).read_bytes() for part in
-                           ("vela/tokens.css", "vela-chrome.css", "vela-curated-mods.css")))
+                           ("vela/tokens.css", "vela-chrome.css", "vela-surfaces.css")))
 
 # The new tab page (about:home, about:newtab) loads its own stylesheets; Vela's goes at their end.
 begin, end = "/* vela-home begin */", "/* vela-home end */"
@@ -78,4 +80,6 @@ for sheet in sheets:
     sheet.write_text(text.rstrip("\n") + "\n\n" + begin + "\n" + home + end + "\n")
     print("Vela home page added to", sheet)
 PY
+# Firefox's own Bookmarks and History panels.
+python3 scripts/vela-overlay.py places engine/browser/themes/shared/places/sidebar.css
 bash scripts/apply-vela-branding.sh

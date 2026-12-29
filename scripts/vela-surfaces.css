@@ -1,0 +1,125 @@
+/* What opens over the browser's window: menus, panels, address results, the find bar, notices. On vela/tokens.css.
+ * Firefox's own elements keep their contents, order, keyboard use and warning colors; only their surfaces, spacing and
+ * states are set here. The find bar, address results and menus take their layout from three small community mods, each
+ * with a switch in Vela settings (vela.mods.*); VELA_MODS_NOTICES.md names their authors and licenses.
+ */
+
+/* ---------- One surface for everything that floats ---------- */
+:root[vela] :is(panel, menupopup, tooltip) {
+  --panel-background: var(--vela-layer) !important;
+  --panel-background-color: var(--vela-layer) !important;
+  --panel-color: var(--vela-text) !important;
+  --panel-text-color: var(--vela-text) !important;
+  --panel-border-color: var(--vela-edge) !important;
+  --panel-border-radius: var(--vela-radius-panel) !important;
+  --panel-separator-color: var(--vela-hairline) !important;
+}
+:root[vela] {
+  --arrowpanel-background: var(--vela-layer) !important;
+  --arrowpanel-color: var(--vela-text) !important;
+  --arrowpanel-border-color: var(--vela-edge) !important;
+  --arrowpanel-border-radius: var(--vela-radius-panel) !important;
+  --panel-separator-color: var(--vela-hairline) !important;
+  --arrowpanel-menuitem-border-radius: var(--vela-radius) !important;
+  --panel-menuitem-border-radius: var(--vela-radius) !important;
+}
+:root[vela] panelview { color: var(--vela-text); }
+
+/* Rows in Firefox's own panels: the app menu, extensions, downloads, permissions, site information. */
+:root[vela] .subviewbutton {
+  min-height: var(--vela-control);
+  border-radius: var(--vela-radius) !important;
+  transition: background-color var(--vela-fast);
+}
+:root[vela] .subviewbutton:not([disabled]):is(:hover, [open]) { background-color: var(--vela-hover) !important; color: inherit !important; }
+:root[vela] .subviewbutton:not([disabled]):hover:active { background-color: var(--vela-press) !important; }
+:root[vela] .subviewbutton[disabled] { color: var(--vela-disabled) !important; opacity: 1; }
+:root[vela] :is(.subviewbutton, panel button, panel toolbarbutton):focus-visible { outline: var(--vela-focus-ring) !important; outline-offset: -2px !important; }
+
+/* ---------- Menus ---------- */
+:root[vela][vela-mod-menus="true"] menupopup { --menuitem-border-radius: var(--vela-radius) !important; --menuitem-padding: var(--vela-space-1) var(--vela-space-3) !important; }
+:root[vela][vela-mod-menus="true"] menupopup:not([type="arrow"]) { --panel-padding: var(--vela-space-1) !important; --panel-padding-block: var(--vela-space-1) !important; }
+:root[vela][vela-mod-menus="true"] menupopup > :is(menu, menuitem) { min-height: 28px; margin-inline: var(--vela-space-1); border-radius: var(--vela-radius); }
+:root[vela][vela-mod-menus="true"] menupopup > :is(menu, menuitem):not([disabled="true"]):is([_moz-menuactive="true"], [open="true"]) { background-color: var(--vela-hover) !important; color: var(--vela-text) !important; }
+:root[vela][vela-mod-menus="true"] menupopup > :is(menu, menuitem)[disabled="true"] { color: var(--vela-disabled) !important; }
+:root[vela][vela-mod-menus="true"] menupopup > menuseparator { margin: var(--vela-space-1) 0 !important; padding: 0 !important; border-color: var(--vela-hairline) !important; }
+
+/* ---------- Address results ---------- */
+:root[vela][vela-mod-urlbar="true"] #urlbar .urlbarView { width: 100% !important; margin-inline: 0 !important; border: 0 !important; }
+:root[vela][vela-mod-urlbar="true"] #urlbar-results { box-sizing: border-box; width: 100% !important; margin: 0 !important; padding: var(--vela-space-1) !important; }
+/* One surface a result: the row draws it, and neither Zen's accent fill nor its white words. */
+:root[vela][vela-mod-urlbar="true"] .urlbarView-row { box-sizing: border-box; width: 100%; padding-block: 0 !important; border: 0 !important; border-radius: var(--vela-radius) !important; color: var(--vela-text) !important; }
+:root[vela][vela-mod-urlbar="true"] .urlbarView-row > .urlbarView-row-inner { align-items: center !important; min-height: var(--vela-control-large) !important; padding-block: 0 !important; border-radius: inherit !important; background: none !important; }
+:root[vela][vela-mod-urlbar="true"] .urlbarView-row:hover:not([type="tip"], [selected]) { background: var(--vela-hover) !important; }
+:root[vela][vela-mod-urlbar="true"] .urlbarView-row:is([selected], :has(> .urlbarView-row-inner[selected])) { background: var(--vela-selected) !important; }
+:root[vela][vela-mod-urlbar="true"] .urlbarView-row[selected] :is(*, .urlbarView-title-separator::before) { color: var(--vela-text) !important; }
+:root[vela][vela-mod-urlbar="true"] .urlbarView-row .urlbarView-favicon { background-color: transparent !important; }
+:root[vela][vela-mod-urlbar="true"] .urlbarView-row :is(.urlbarView-url, .urlbarView-action) { color: var(--vela-muted) !important; }
+
+/* ---------- Find bar ---------- */
+:root[vela][vela-mod-findbar="true"] findbar:not([hidden]) {
+  position: fixed !important;
+  z-index: 10 !important;
+  inset: auto var(--vela-space-4) var(--vela-space-4) auto !important;
+  box-sizing: border-box;
+  width: min(440px, calc(100vw - 32px)) !important;
+  margin: 0 !important;
+  padding: var(--vela-space-2) !important;
+  border: 1px solid var(--vela-edge) !important;
+  border-radius: var(--vela-radius-panel) !important;
+  background: var(--vela-layer) !important;
+  color: var(--vela-text) !important;
+  box-shadow: var(--vela-float) !important;
+  height: auto !important;
+  max-height: none !important;
+  align-items: start !important;
+}
+:root[vela][vela-mod-findbar="true"] findbar .findbar-container { display: flex !important; flex-wrap: wrap; height: auto !important; margin: 0 !important; overflow: visible !important; align-items: center; gap: var(--vela-space-1); min-width: 0; }
+:root[vela] findbar .findbar-textbox {
+  flex: 1 1 160px;
+  min-width: 120px !important;
+  height: var(--vela-control) !important;
+  border: 1px solid var(--vela-edge) !important;
+  border-radius: var(--vela-radius) !important;
+  background: var(--vela-surface) !important;
+  color: var(--vela-text) !important;
+}
+:root[vela] findbar .findbar-textbox:focus { border-color: var(--vela-accent) !important; outline: 1px solid var(--vela-accent) !important; outline-offset: -2px; }
+:root[vela] findbar .findbar-textbox[status="notfound"] { border-color: var(--vela-danger) !important; }
+:root[vela] findbar :is(toolbarbutton, checkbox) { min-height: var(--vela-control); border-radius: var(--vela-radius) !important; color: var(--vela-text) !important; }
+:root[vela] findbar :is(toolbarbutton, checkbox):hover { background: var(--vela-hover) !important; }
+
+/* ---------- All tabs ---------- */
+#vela-all-tabs { --panel-padding: 0; }
+#vela-all-tabs-content { box-sizing: border-box; display: flex; flex-direction: column; gap: var(--vela-space-1); width: min(360px, calc(100vw - 32px)); max-height: min(560px, 72vh); padding: var(--vela-space-2); overflow: hidden; font: var(--vela-label)/var(--vela-label-line) var(--vela-font); }
+#vela-tab-search { box-sizing: border-box; flex: none; height: var(--vela-control); margin: 0 0 var(--vela-space-1); padding: 0 var(--vela-space-3); border: 1px solid var(--vela-edge); border-radius: var(--vela-radius); background: var(--vela-surface); color: var(--vela-text); font: inherit; }
+#vela-tab-search:focus { border-color: var(--vela-accent); outline: 1px solid var(--vela-accent); outline-offset: -2px; }
+#vela-tab-search::placeholder { color: var(--vela-muted); opacity: 1; }
+#vela-all-tabs-list, #vela-closed-tabs-list { min-width: 0; min-height: 0; overflow-y: auto; }
+#vela-all-tabs-list { flex: 0 1 auto; }
+#vela-closed-tabs-list { flex: 0 2 auto; }
+:is(#vela-all-tabs-list, #vela-closed-tabs-list)[data-empty]::after { display: block; padding: var(--vela-space-2) var(--vela-space-3); color: var(--vela-muted); }
+#vela-all-tabs-list[data-empty]::after { content: "No open tabs found"; }
+#vela-closed-tabs-list[data-empty]::after { content: "No closed tabs found"; }
+.vela-all-tabs-row, .vela-closed-tab-row { align-items: center; min-height: var(--vela-control); border-radius: var(--vela-radius); transition: background-color var(--vela-fast); }
+.vela-all-tabs-row:hover, .vela-closed-tab-row:hover { background: var(--vela-hover); }
+.vela-all-tabs-row[selected] { background: var(--vela-selected); }
+.vela-all-tabs-row[selected]:hover { background: var(--vela-selected-hover); }
+:root[vela] :is(.vela-all-tabs-open, .vela-closed-tab-open) { flex: 1; min-width: 0; margin: 0 !important; background: transparent !important; }
+:is(.vela-all-tabs-open, .vela-closed-tab-open) > .toolbarbutton-text { overflow: hidden; text-overflow: ellipsis; }
+:is(.vela-all-tabs-open, .vela-all-tabs-new) > .toolbarbutton-icon { width: var(--vela-icon-small); height: var(--vela-icon-small); -moz-context-properties: fill; fill: currentColor; }
+.vela-all-tabs-close { width: var(--vela-control-small); height: var(--vela-control-small); margin-inline-end: var(--vela-space-1) !important; list-style-image: url("vela-icons/close.svg"); opacity: 0; }
+.vela-all-tabs-close > .toolbarbutton-icon { width: var(--vela-icon-small) !important; height: var(--vela-icon-small) !important; }
+.vela-all-tabs-row:is(:hover, [selected], :focus-within) .vela-all-tabs-close { opacity: 1; }
+.vela-all-tabs-heading { margin: 0; padding: var(--vela-space-2) var(--vela-space-3) var(--vela-space-1); color: var(--vela-muted); font-size: var(--vela-caption); line-height: var(--vela-caption-line); }
+
+/* ---------- A tab's details, on pointing at it ---------- */
+#vela-tab-hover { --panel-padding: 0; pointer-events: none; }
+.vela-tab-hover-body { width: 260px; max-width: 80vw; padding: var(--vela-space-2) var(--vela-space-3); color: var(--vela-text); font: var(--vela-label)/var(--vela-label-line) var(--vela-font); }
+.vela-tab-hover-body > label { margin: 0; }
+.vela-tab-hover-title { font-weight: var(--vela-strong); }
+.vela-tab-hover-host, .vela-tab-hover-status { color: var(--vela-muted); font-size: var(--vela-caption); line-height: var(--vela-caption-line); }
+
+@media (forced-colors: active) {
+  :root[vela] :is(.subviewbutton:hover, .vela-all-tabs-row:is(:hover, [selected]), .vela-closed-tab-row:hover, .urlbarView-row[selected] > .urlbarView-row-inner), :root[vela] menupopup > :is(menu, menuitem)[_moz-menuactive="true"] { color: HighlightText !important; forced-color-adjust: none; }
+}

@@ -5,6 +5,7 @@ Used by vela-preview.sh (a quick look) and package-vela-deb.sh (the .deb Proaire
 unpacked app archive (omni.ja) or on the release folder:
 
   vela-overlay.py window  <omni dir> <vela-home.css>   Vela's window code, look, icons, font and new tab page
+  vela-overlay.py places  <sidebar.css>                 Firefox's Bookmarks and History panels (window does it too)
   vela-overlay.py brand   <omni dir>                    English strings and brand names read Vela (keys untouched)
   vela-overlay.py prefs   <out file> [user|default]     Vela's settings as user.js or a defaults file
   vela-overlay.py icons   <release dir>                 The window icons drawn from vela.svg (needs rsvg-convert)
@@ -29,15 +30,28 @@ LAYOUT = {
     "zen.urlbar.replace-newtab", "zen.view.use-single-toolbar", "zen.view.sidebar-expanded",
     "zen.view.show-newtab-button-top", "zen.urlbar.behavior", "zen.welcome-screen.seen",
     "browser.newtabpage.activity-stream.feeds.topsites",
-    "browser.newtabpage.activity-stream.nova.enabled",
+    "browser.newtabpage.activity-stream.nova.enabled", "browser.newtabpage.activity-stream.newtabWallpapers.enabled",
     # Zen's online services: sharing and the mods store point at names that never resolve (see README).
     "zen.share.enabled", "zen.share.base-url", "zen.injections.match-urls",
     "zen.welcome-screen.always-show", "browser.startup.homepage", "browser.startup.page",
 }
 
 
-# The window's stylesheet: the design system first, then the window, then the curated mods.
-STYLES = ("vela/tokens.css", "vela-chrome.css", "vela-curated-mods.css")
+# The window's stylesheet: the design system first, then the window, then what opens over it.
+STYLES = ("vela/tokens.css", "vela-chrome.css", "vela-surfaces.css")
+
+
+PLACES = ("/* vela-places begin */", "/* vela-places end */")
+
+
+def places(sheet: Path) -> None:
+    """Firefox's Bookmarks and History panels: the design system imported first, Vela's rules after Firefox's own."""
+    if not sheet.is_file():
+        raise SystemExit("The Bookmarks and History panels' stylesheet was not found in this release.")
+    begin, end = PLACES
+    text = re.sub(re.escape(begin) + r".*?" + re.escape(end) + r"\n?", "", sheet.read_text(), flags=re.S)
+    rules = (ROOT / "scripts/vela-places.css").read_text()
+    sheet.write_text(f'{begin}\n@import url("chrome://browser/content/vela/tokens.css");\n{end}\n{text}{begin}\n{rules}{end}\n')
 
 
 def window(omni: Path, home: Path) -> None:
@@ -53,10 +67,13 @@ def window(omni: Path, home: Path) -> None:
     shutil.copyfile(ROOT / "scripts/vela.svg", content / "vela-logo.svg")
     shutil.copyfile(ROOT / "scripts/vela-logo-tint.svg", content / "vela-logo-tint.svg")
     shutil.copyfile(ROOT / "scripts/vela-native.js", content / "vela-native.js")
+    shutil.rmtree(content / "vela-apps", ignore_errors=True)
+    shutil.copytree(ROOT / "scripts/vela-apps", content / "vela-apps")
     # Vela's modules, its pages and the design system's sheet (chrome://browser/content/vela/).
     shutil.rmtree(content / "vela", ignore_errors=True)
     shutil.copytree(ROOT / "scripts/vela", content / "vela")
     (content / "vela-styles.css").write_bytes(b"\n".join((ROOT / "scripts" / name).read_bytes() for name in STYLES))
+    places(omni / "chrome/browser/skin/classic/browser/places/sidebar.css")
     s = xhtml.read_text()
     if "vela-native.js" not in s:
         anchors = list(re.finditer(
@@ -342,6 +359,8 @@ if __name__ == "__main__":
     command, *args = sys.argv[1:] or ["help"]
     if command == "window":
         window(Path(args[0]), Path(args[1]))
+    elif command == "places":
+        places(Path(args[0]))
     elif command == "newtab":
         newtab(Path(args[0]), Path(args[1]))
     elif command == "brand":

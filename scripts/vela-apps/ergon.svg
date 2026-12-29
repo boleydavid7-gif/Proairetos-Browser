@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="ergon-tile" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#627c91"/><stop offset=".55" stop-color="#536b7e"/><stop offset="1" stop-color="#455a6b"/></linearGradient>
+    <linearGradient id="ergon-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".09"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="ergon-foot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".05"/></linearGradient>
+    <radialGradient id="ergon-light" cx="800" cy="120" r="900" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#95B9D5" stop-opacity="0.26"/><stop offset=".45" stop-color="#95B9D5" stop-opacity="0.078"/><stop offset="1" stop-color="#95B9D5" stop-opacity="0"/></radialGradient>
+    <filter id="ergon-lift" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="-8" dy="20" stdDeviation="20" flood-color="#000000" flood-opacity="0.34"/></filter>
+    <clipPath id="ergon-clip"><rect width="1024" height="1024" rx="229"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="229" fill="url(#ergon-tile)"/>
+  <g clip-path="url(#ergon-clip)">
+    <rect width="1024" height="1024" fill="url(#ergon-light)"/>
+    <path d="M0 0 H1024 V360 C820 470 204 470 0 360Z" fill="url(#ergon-sheen)"/>
+    <rect y="600" width="1024" height="424" fill="url(#ergon-foot)"/>
+  </g>
+  <g filter="url(#ergon-lift)"><g transform="translate(512 512) scale(1) translate(-512 -512)">
+      <path d="M512 236 L792 486 H732 V770 H292 V486 H232Z" fill="#fbf6ec" stroke="#fbf6ec" stroke-width="20" stroke-linejoin="round"/>
+      <path d="M404 584 L486 664 L630 504" stroke="#2c445f" stroke-width="58" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g></g>
+</svg>

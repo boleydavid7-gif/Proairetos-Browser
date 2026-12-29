@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="diaita-tile" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#7371a2"/><stop offset=".55" stop-color="#61608c"/><stop offset="1" stop-color="#4f4e76"/></linearGradient>
+    <linearGradient id="diaita-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".09"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="diaita-foot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".05"/></linearGradient>
+    <radialGradient id="diaita-light" cx="800" cy="120" r="900" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#B1AFF1" stop-opacity="0.26"/><stop offset=".45" stop-color="#B1AFF1" stop-opacity="0.078"/><stop offset="1" stop-color="#B1AFF1" stop-opacity="0"/></radialGradient>
+    <filter id="diaita-lift" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="-8" dy="20" stdDeviation="20" flood-color="#000000" flood-opacity="0.34"/></filter>
+    <clipPath id="diaita-clip"><rect width="1024" height="1024" rx="229"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="229" fill="url(#diaita-tile)"/>
+  <g clip-path="url(#diaita-clip)">
+    <rect width="1024" height="1024" fill="url(#diaita-light)"/>
+    <path d="M0 0 H1024 V360 C820 470 204 470 0 360Z" fill="url(#diaita-sheen)"/>
+    <rect y="600" width="1024" height="424" fill="url(#diaita-foot)"/>
+  </g>
+  <g filter="url(#diaita-lift)"><g transform="translate(512 512) scale(1) translate(-512 -512)">
+      <path d="M600 248 A272 272 0 1 0 760 640 A220 220 0 1 1 600 248Z" fill="#f2cf86"/>
+      <path d="M700 300 l16 44 44 16 -44 16 -16 44 -16 -44 -44 -16 44 -16Z" fill="#fbf6ec"/>
+      <path d="M760 470 l10 26 26 10 -26 10 -10 26 -10 -26 -26 -10 26 -10Z" fill="#fbf6ec" opacity=".8"/></g></g>
+</svg>

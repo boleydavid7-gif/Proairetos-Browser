@@ -18,11 +18,9 @@
 - name: browser.newtabpage.activity-stream.system.showWeather
   value: false
 
+# Vela draws the page's ground itself (its own colors, or ProairetOS's wallpaper), so Firefox's choice did nothing.
 - name: browser.newtabpage.activity-stream.newtabWallpapers.enabled
-  value: true
-
-- name: browser.newtabpage.activity-stream.newtabWallpapers.v2.enabled
-  value: true
+  value: false
 
 - name: browser.translations.newSettingsUI.enable
   value: true

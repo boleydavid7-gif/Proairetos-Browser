@@ -22,6 +22,37 @@ export function iconButton(name, label, onclick, props = {}) {
 /** The window around this page (the browser window for a tab or a sidebar). */
 export const browserWindow = () => window.browsingContext.topChromeWindow;
 
+export const number = value => new Intl.NumberFormat().format(value);
+const { DownloadUtils } = ChromeUtils.importESModule("resource://gre/modules/DownloadUtils.sys.mjs");
+/** A size as the browser itself writes it ("2.4 MB"). */
+export const size = bytes => DownloadUtils.convertByteUnits(bytes).join(" ");
+
+/** One question before something that cannot be taken back. Starts on Cancel. */
+export function ask(from, words, action, run) {
+  const dialog = el("dialog", { class: "v-dialog", "aria-label": words, onclose: () => { dialog.remove(); from.focus(); } }, el("p", {}, words),
+    el("div", { class: "v-actions" }, button("Cancel", () => dialog.close(), { autofocus: true }),
+      button(action, () => { dialog.close(); void run(); }, { class: "v-button v-button--danger" })));
+  document.body.append(dialog);
+  dialog.showModal();
+}
+/** Up and Down go between a list's rows, Right and Left along one row's own buttons. */
+export function listKeys(list) {
+  list.addEventListener("keydown", event => {
+    const row = event.target.closest?.(".v-item");
+    if (!row || event.target.matches("input") || event.altKey || event.ctrlKey || event.metaKey) return;
+    const rows = [...list.querySelectorAll(".v-item")];
+    const to = { ArrowDown: rows.indexOf(row) + 1, ArrowUp: rows.indexOf(row) - 1, Home: 0, End: rows.length - 1 }[event.key];
+    let next = to === undefined ? null : rows[to]?.querySelector("button:not(:disabled)");
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      const buttons = [...row.querySelectorAll("button:not(:disabled)")];
+      next = buttons[buttons.indexOf(event.target.closest("button")) + ((event.key === "ArrowRight") === (getComputedStyle(row).direction === "ltr") ? 1 : -1)];
+    }
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+  });
+}
+
 /** One line at the foot, with one action when something can be taken back. */
 let noticeTimer = 0;
 export function say(text, action) {
@@ -34,24 +65,8 @@ export function say(text, action) {
 
 /** The colors in use, from the browser window, and again whenever they change. */
 export function followColors() {
-  const owner = browserWindow();
-  const source = owner?.document.documentElement;
-  if (!source) return;
-  const root = document.documentElement;
-  const copy = () => {
-    for (const name of ["vela-colors", "vela-desktop-palette", "vela-solid"]) {
-      if (source.hasAttribute(name)) root.setAttribute(name, source.getAttribute(name)); else root.removeAttribute(name);
-    }
-    for (const role of ["base", "surface", "raised", "text", "accent"]) {
-      const value = source.style.getPropertyValue("--lamplight-" + role);
-      if (value) root.style.setProperty("--lamplight-" + role, value); else root.style.removeProperty("--lamplight-" + role);
-    }
-    root.style.colorScheme = source.style.colorScheme;
-  };
-  copy();
-  const watch = new owner.MutationObserver(copy);
-  watch.observe(source, { attributes: true, attributeFilter: ["style", "vela-colors", "vela-desktop-palette", "vela-solid"] });
-  window.addEventListener("unload", () => watch.disconnect(), { once: true });
+  const { mirrorColors } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaPalette.sys.mjs");
+  window.addEventListener("unload", mirrorColors(browserWindow(), document.documentElement), { once: true });
 }
 /** Runs `run` when a preference in `branch` changes, until the page goes. */
 export function watchPref(branch, run) {

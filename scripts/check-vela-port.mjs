@@ -14,7 +14,8 @@ const root = resolve(import.meta.dirname, '..');
 const read = file => readFileSync(resolve(root, file), 'utf8');
 const browser = read('scripts/vela-native.js');
 const chrome = read('scripts/vela-chrome.css');
-const mods = read('scripts/vela-curated-mods.css');
+const mods = read('scripts/vela-surfaces.css');
+const places = read('scripts/vela-places.css');
 const home = read('scripts/vela-home.css');
 const notices = read('scripts/VELA_MODS_NOTICES.md');
 const brand = read('scripts/apply-vela-branding.sh');
@@ -37,11 +38,13 @@ assert.ok(browser.includes('moveTabTo'), 'dragging moves real tabs');
 assert.ok(browser.includes('id: "vela-tab-search"') && browser.includes('filterTabRows'), 'all-tabs panel searches open and recently closed tabs');
 assert.ok(browser.includes('getClosedTabData(window)') && browser.includes('undoCloseTab(window, matches[0].index)'), 'recently closed tabs restore through Firefox SessionStore using a fresh index');
 assert.ok(browser.includes('toggleMuteAudio(tab)') && browser.includes('soundplaying') && browser.includes('muted'), 'tab audio state can be muted and unmuted');
-assert.ok(browser.includes('gZenWorkspaces') && browser.includes('changeWorkspaceWithID'), 'workspace picker uses Zen native workspace manager');
 assert.ok(browser.includes('tabContextMenu'), 'right-click opens Firefox\'s own tab menu');
 assert.ok(!browser.includes('zen.tabs.vertical.right-side'), 'Vela does not force Zen\'s sidebar to the right');
 const modules = Object.fromEntries(readdirSync(resolve(root, 'scripts/vela')).map(name => [name, read('scripts/vela/' + name)]));
 const bridge = modules['VelaBridge.sys.mjs'];
+const tokens = modules['tokens.css'], rail = modules['VelaRail.sys.mjs'], palette = modules['VelaPalette.sys.mjs'];
+assert.ok(rail.includes('gZenWorkspaces') && modules['vela-panel.js'].includes('changeWorkspaceWithID'), 'workspaces are Zen\'s own');
+assert.ok(rail.includes('SidebarController'), 'the sidebar\'s panels are Firefox\'s own sidebar, so they push the page aside');
 for (const name of Object.keys(modules).filter(each => /js$/.test(each))) execFileSync('node', ['--check', '--input-type=module'], { input: modules[name] });
 assert.ok(bridge.includes('.includes("Proairetos")') && bridge.includes('"/opt/Proairetos/proairetos"')
   && bridge.includes('--proairetos-open-url=') && bridge.includes('vela.proairetos.openInApp')
@@ -49,31 +52,15 @@ assert.ok(bridge.includes('.includes("Proairetos")') && bridge.includes('"/opt/P
   && velaPrefs.includes('name: vela.proairetos.openInApp'),
   'proairetos.com pages go to ProairetOS only in its session, and the choice can be turned off');
 assert.ok(!browser.includes('PathUtils.homeDir'), 'PathUtils.homeDir does not exist in this Firefox');
-assert.ok(browser.includes('Services.dirsvc.get("Home"'), 'the ProairetOS palette is found through the home folder');
-assert.ok(browser.includes('vela.theme.colors') && chrome.includes('[vela-colors="system"]'),
-  'Vela colors and system colors');
-assert.ok(chrome.includes('AccentColor') && chrome.includes('Canvas'), 'system colors use the system\'s own colors');
-assert.ok(home.includes('-moz-pref("vela.theme.colors", "system")'), 'the new tab page follows the color choice');
-assert.ok(chrome.includes('prefers-reduced-motion'), 'motion respects reduced motion');
-assert.ok(chrome.includes('#vela-tabs') && chrome.includes('flex: 0 1 auto;') && chrome.includes('min-width: 124px;')
-  && chrome.includes('#vela-tabstrip-space { flex: 1 1 12px;'),
-  'the tabs take their own width (new tab button after the last), shrink to readable tabs before scrolling');
-assert.ok(home.includes('@VELA_MARK_SAIL@') && home.includes('@VELA_BYLINE_OS@') && browser.includes('pagePalette('),
-  'the mark and byline are masks the page colors, and the window hands its palette to the new tab page');
-assert.ok(chrome.includes('box-shadow: inset 0 2px 0 color-mix(in srgb, var(--vela-accent) 68%, transparent)'),
-  'the selected tab receives a restrained accent edge');
+assert.ok(palette.includes('Services.dirsvc.get("Home"') && palette.includes('vela.theme.colors'), 'the ProairetOS palette is found through the home folder');
+assert.ok(tokens.includes('AccentColor') && tokens.includes('Canvas') && tokens.includes('[vela-colors="system"]'), 'system colors use the system\'s own colors');
+assert.ok(tokens.includes('prefers-reduced-motion') && tokens.includes('prefers-contrast') && tokens.includes('forced-colors'), 'the design system answers reduced motion, more contrast and high contrast');
+assert.ok(home.includes('@VELA_MARK_SAIL@') && home.includes('@VELA_BYLINE_OS@'),
+  'the mark and byline are masks the page colors');
 assert.ok(chrome.includes('pointer-events: none;') && chrome.includes('.vela-tab-close:focus-visible'),
   'hidden tab close controls do not intercept clicks and remain keyboard reachable');
-assert.ok(chrome.includes('#nav-bar .toolbarbutton-1:focus-visible') && chrome.includes(':active:hover'),
-  'navigation toolbar controls expose hover, pressed and keyboard-focus states');
-assert.ok(chrome.includes('panel[type="arrow"]') && chrome.includes('panelview'),
-  'browser popovers share Vela surface, border and color tokens');
-assert.ok(chrome.includes('menupopup > :is(menu, menuitem)') && chrome.includes('[_moz-menuactive="true"]'),
-  'native context menus share Vela spacing and hover treatment');
-assert.ok(chrome.includes('.subviewbutton:focus-visible') && chrome.includes('menuseparator'),
-  'native panels expose keyboard focus and separators consistently');
-assert.equal((chrome.match(/{/g) || []).length, (chrome.match(/}/g) || []).length,
-  'the Vela chrome stylesheet has balanced rule blocks');
+assert.ok(mods.includes('menupopup') && mods.includes('_moz-menuactive') && mods.includes('.subviewbutton') && mods.includes('menuseparator') && mods.includes('panelview'),
+  'menus, panels and their rows share one treatment');
 assert.ok(browser.includes('close.setAttribute("aria-label", `Close tab: ${text}`)') && browser.includes('item.setAttribute("aria-label", text)'),
   'tab and close controls have meaningful accessible names');
 assert.ok(browser.includes('TRUSTED_ICON'), 'only favicons Firefox resolved are shown in the window');
@@ -82,8 +69,10 @@ assert.ok(browser.includes('TRUSTED_ICON'), 'only favicons Firefox resolved are 
 const icons = new Set(readdirSync(resolve(root, 'scripts/vela-icons')));
 const named = new Set([
   ...[...chrome.matchAll(/url\("vela-icons\/([^"]+)"\)/g)].map(m => m[1]),
-  ...[...(browser + Object.values(modules).join('')).matchAll(/chrome:\/\/browser\/content\/vela-icons\/([^"]+)"/g)].map(m => m[1]),
+  ...[...(browser + chrome + mods + Object.values(modules).join('')).matchAll(/chrome:\/\/browser\/content\/vela-icons\/([\w-]+\.svg)"/g)].map(m => m[1]),
   'workspaces.svg', 'speaker.svg', 'speaker-muted.svg',
+  // Named by the window's scripts: a place's icon, icon("…") and iconButton("…").
+  ...[...(rail + modules['vela-panel.js'] + modules['vela-page.js']).matchAll(/(?:icon: |icon\(|iconButton\()"([a-z-]+)"/g)].map(m => m[1] + '.svg'),
 ]);
 for (const icon of named) assert.ok(icons.has(icon), `missing icon: scripts/vela-icons/${icon}`);
 assert.ok(chrome.includes('url("vela-logo.svg")') && existsSync(resolve(root, 'scripts/vela.svg')), 'logo');
@@ -93,14 +82,7 @@ assert.ok(existsSync(resolve(root, 'scripts/fonts/OFL-EB-Garamond.txt')), 'the f
 
 // The new tab page: its content rules allow images but no web fonts, so the serif is a drawing.
 assert.ok(!/@font-face/.test(home), 'the new tab page cannot load web fonts');
-assert.ok(home.includes('html, body, body.activity-stream') && home.includes('.logo-and-wordmark-wrapper')
-  && home.includes('grid-column: 1 / -1') && home.includes('justify-self: center')
-  && home.includes('.top-sites-list-wrapper') && home.includes('repeat(auto-fit, minmax(')
-  && home.includes('--vela-tile-size: 132px') && home.includes('--vela-tile-icon: 48px')
-  && home.includes('@media (max-width: 760px)') && home.includes('@media (max-width: 520px)'),
-  'the Vela start page uses a responsive, coupled shortcut grid');
-assert.ok(home.includes('@media (prefers-reduced-motion: reduce)'),
-  'start-page tile transitions respect reduced-motion preferences');
+assert.ok(home.includes('/* @tokens */'), 'the start page is drawn from the design system');
 assert.ok(preview.includes('VELA_PREVIEW_WIDTH') && preview.includes('VELA_PREVIEW_HEIGHT') && preview.includes('VELA_PREVIEW_DISPLAY'),
   'the real-browser preview supports isolated compact viewport smoke tests');
 assert.ok(preview.includes('DISPLAY=":${display}" setsid') && preview.includes('"about:newtab"') && preview.includes('sleep 15'),
@@ -136,7 +118,7 @@ assert.ok(deb.includes('vela-overlay.py window') && deb.includes('vela-overlay.p
   'the .deb puts Vela in like the preview, brands it and turns the release\'s updater off');
 assert.ok(deb.includes('version="${zen}-vela${revision}"'), 'package versions advance in the published -vela Debian version series');
 assert.ok(installer.includes('vela-home begin'), 'the new tab sheet is replaced, not added again, on a second run');
-assert.ok(installer.includes('vela-curated-mods.css'), 'curated mods are embedded with the base stylesheet');
+assert.ok(installer.includes('vela-surfaces.css') && preview.includes('vela-surfaces.css') && installer.includes('vela-overlay.py places'), 'menus, panels and Firefox\'s own sidebar panels are styled in the build too');
 
 // Settings the layout depends on.
 const pref = (file, name) => read(file).match(new RegExp(`- name: ${name.replaceAll('.', '\\.')}\\n(?:  \\w+: .*\\n)*?  value: (.*)`))?.[1];
@@ -153,12 +135,9 @@ for (const name of ['vela.theme.colors', 'vela.rail.hidden', 'vela.mods.findbar'
 }
 JSON.parse(velaPrefs.match(/- name: browser\.newtabpage\.pinned\n  value: '(.*)'/)[1]);
 
-// Dedicated appearance settings reuse the existing preference observers.
-assert.ok(browser.includes('id: "vela-appearance"') && browser.includes('openAppearance'), 'appearance panel is reachable');
-assert.ok(browser.includes('clearUserPref("vela.theme.colors")') && browser.includes('watchPref("vela.", syncAppearance)'), 'appearance reset and synchronization');
-assert.ok(chrome.includes('.vela-appearance-body') && chrome.includes('.vela-appearance-actions'), 'appearance styles are packaged');
-assert.ok(chrome.includes('#vela-tab-search') && chrome.includes('.vela-tab-audio') && chrome.includes('#vela-workspaces-popup'), 'tab management and workspace picker styles are packaged');
- 
+// Vela's settings are a page of their own.
+for (const section of ['appearance', 'sidebar', 'newtab', 'proairetos', 'sync', 'security']) assert.ok(modules['vela-page.js'].includes(section), `about:vela has no ${section} section`);
+
 // Built-in mods and their notices.
 for (const [preference, attribute] of [['findbar', 'vela-mod-findbar'], ['urlbar', 'vela-mod-urlbar'], ['menus', 'vela-mod-menus']]) {
   assert.ok(browser.includes('vela.mods.' + preference), 'missing mod preference ' + preference);
@@ -197,20 +176,13 @@ assert.ok(brandLocale.includes('restore_damaged_locale') &&
   'branding must preserve translation newlines and recover old corrupt settings');
 execFileSync('python3', ['scripts/test-brand-vela-ui.py'], { cwd: root, stdio: 'inherit' });
 
-for (const [name, cssText] of [['browser', chrome], ['mods', mods], ['home', home]]) {
+for (const [name, cssText] of [['window', chrome], ['surfaces', mods], ['places', places], ['home', home], ['tokens', tokens], ['page', modules['vela-page.css']]]) {
   const braces = [...cssText.matchAll(/[{}]/g)].reduce((n, match) => n + (match[0] === '{' ? 1 : -1), 0);
   assert.equal(braces, 0, name + ' CSS brace balance');
 }
-console.log('Vela checks passed. scripts/vela-preview.sh shows the result in a real Zen release.');
 
 assert.ok(browser.includes('id: "vela-tab-hover"') && browser.includes('dismissTabHover'), 'tab hover cards and cleanup');
 assert.ok(velaPrefs.includes('name: vela.tabs.hoverPreview'), 'hover preference is packaged');
-assert.ok(chrome.includes('.vela-tab-hover-body'), 'hover card styling');
-
-// Responsive start page: grid and tile sizing must remain coupled.
-assert.ok(home.includes('repeat(auto-fit, minmax('), 'shortcut grid adapts to available width');
-assert.ok(home.includes('max-width: var(--vela-tile-size)'), 'shortcut tiles follow track sizing');
-assert.ok(home.includes('max-height: 620px') && home.includes('forced-colors: active'), 'short-window and high-contrast support');
 assert.ok(read('scripts/package-vela-deb.sh').includes('"DisableFirefoxAccounts": true')
   && read('prefs/zen/vela.yaml').includes('identity.fxaccounts.enabled'), 'Vela has no Firefox account sign-in');
-
+console.log('Vela checks passed. scripts/vela-preview.sh shows the result in a real Zen release.');

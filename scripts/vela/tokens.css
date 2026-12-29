@@ -41,6 +41,14 @@
   --vela-control: 32px;
   --vela-control-large: 40px;
 
+  /* The window: the tab row, a tab in it, the toolbar, and the sidebar folded, with names under its icons, and open. */
+  --vela-tab-row: 40px;
+  --vela-tab: 36px;
+  --vela-toolbar: 44px;
+  --vela-rail: 48px;
+  --vela-rail-labels: 80px;
+  --vela-rail-expanded: 220px;
+
   /* Corners: controls, cards and panels. A field that takes typing at the top of the window is a pill. */
   --vela-radius-small: 4px;
   --vela-radius: 6px;
@@ -64,29 +72,23 @@
   --vela-accent: light-dark(#9a5709, #f0a830);
   --vela-accent-ink: light-dark(#ffffff, #2a1a06);
   --vela-danger: light-dark(#b3261e, #ff9d94);
+  --vela-close: #c42b1c;
+  --vela-close-ink: #ffffff;
   --vela-good: light-dark(#1f6b3a, #7fd39b);
   --vela-warn: light-dark(#7a5200, #f3c969);
 }
 
-/* System colors: the desktop's light or dark scheme and its accent. */
+/* System colors: the desktop's light or dark scheme and its accent; in a ProairetOS session the colors chosen there, which
+ * VelaPalette.sys.mjs hands over as --lamplight-*. In dark, what lies higher is lighter; in light the window is the
+ * darkest and the page's own surfaces are the canvas. build-vela-home.py turns this selector into the page's own. */
 :root[vela-colors="system"] {
-  --vela-window: color-mix(in srgb, Canvas 92%, CanvasText 8%);
-  --vela-layer: color-mix(in srgb, Canvas 98%, CanvasText 2%);
-  --vela-surface: color-mix(in srgb, Canvas 94%, CanvasText 6%);
-  --vela-raised: color-mix(in srgb, Canvas 96%, CanvasText 4%);
-  --vela-text: CanvasText;
-  --vela-accent: AccentColor;
-  --vela-accent-ink: AccentColorText;
-}
-/* In a ProairetOS session, the colors chosen there (VelaPalette.sys.mjs). */
-:root[vela-colors="system"][vela-desktop-palette] {
-  --vela-window: var(--lamplight-base);
-  --vela-layer: var(--lamplight-surface);
-  --vela-surface: var(--lamplight-raised);
-  --vela-raised: var(--lamplight-raised);
-  --vela-text: var(--lamplight-text);
-  --vela-accent: var(--lamplight-accent);
-  --vela-accent-ink: var(--lamplight-base);
+  --vela-window: var(--lamplight-base, light-dark(color-mix(in srgb, Canvas 93%, CanvasText 7%), color-mix(in srgb, Canvas 96%, black 4%)));
+  --vela-layer: var(--lamplight-surface, light-dark(color-mix(in srgb, Canvas 98%, CanvasText 2%), color-mix(in srgb, Canvas 95%, CanvasText 5%)));
+  --vela-surface: var(--lamplight-raised, light-dark(Canvas, color-mix(in srgb, Canvas 91%, CanvasText 9%)));
+  --vela-raised: var(--vela-surface);
+  --vela-text: var(--lamplight-text, CanvasText);
+  --vela-accent: var(--lamplight-accent, AccentColor);
+  --vela-accent-ink: var(--lamplight-ink, AccentColorText);
 }
 
 /* What follows from the roles: the same share of ink or accent in every palette, so states look alike everywhere. */

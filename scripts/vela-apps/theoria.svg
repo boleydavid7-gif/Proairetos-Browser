@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="theoria-tile" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#896a89"/><stop offset=".55" stop-color="#765a76"/><stop offset="1" stop-color="#634963"/></linearGradient>
+    <linearGradient id="theoria-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".09"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="theoria-foot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".05"/></linearGradient>
+    <radialGradient id="theoria-light" cx="800" cy="120" r="900" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#CDA4CC" stop-opacity="0.26"/><stop offset=".45" stop-color="#CDA4CC" stop-opacity="0.078"/><stop offset="1" stop-color="#CDA4CC" stop-opacity="0"/></radialGradient>
+    <filter id="theoria-lift" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="-8" dy="20" stdDeviation="20" flood-color="#000000" flood-opacity="0.34"/></filter>
+    <clipPath id="theoria-clip"><rect width="1024" height="1024" rx="229"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="229" fill="url(#theoria-tile)"/>
+  <g clip-path="url(#theoria-clip)">
+    <rect width="1024" height="1024" fill="url(#theoria-light)"/>
+    <path d="M0 0 H1024 V360 C820 470 204 470 0 360Z" fill="url(#theoria-sheen)"/>
+    <rect y="600" width="1024" height="424" fill="url(#theoria-foot)"/>
+  </g>
+  <g filter="url(#theoria-lift)"><g transform="translate(512 512) scale(1.1) translate(-512 -512)">
+      <path d="M512 330 C440 280 330 268 236 290 V716 C330 694 440 706 512 756Z" fill="#fbf6ec"/>
+      <path d="M512 330 C584 280 694 268 788 290 V716 C694 694 584 706 512 756Z" fill="#d3bad3"/>
+      <path d="M640 286 V430 L672 404 L704 430 V278Z" fill="#f0c36e"/></g></g>
+</svg>

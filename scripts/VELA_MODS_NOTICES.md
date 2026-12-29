@@ -2,7 +2,7 @@
 
 Vela uses **original Lamplight CSS adaptations** of UI concepts from the following
 Firefox/Zen customization projects. The bundled CSS is in
-`scripts/vela-curated-mods.css`; it is deliberately not a verbatim copy of
+`scripts/vela-surfaces.css`; it is deliberately not a verbatim copy of
 the upstream mod bundles. It does not install Sine, modify webpages, change
 Firefox's real tab DOM, or request browser-extension privileges.
 

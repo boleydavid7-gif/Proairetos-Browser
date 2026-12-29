@@ -8,15 +8,22 @@ cd "$(dirname "$0")"
 for tool in Xvfb xdotool import openbox; do command -v "$tool" >/dev/null || { echo "Missing: $tool" >&2; exit 1; }; done
 [ -w /opt/Proairetos ] || { mkdir -p /opt/Proairetos 2>/dev/null || sudo install -d -o "$(id -u)" /opt/Proairetos; }
 logs=$(mktemp -d); trap 'rm -rf "$logs"' EXIT
-files=(test_upstream.py test_integration.py test_sync.py); [ -f test_window.py ] && files+=(test_window.py)
+# The window's tests in two halves, each with a browser of its own, so the whole run is shorter.
+mapfile -t names < <(grep -oE 'def test_\w+' test_window.py | sed 's/def /Window./')
+half=$(((${#names[@]} + 1) / 2))
+runs=(test_upstream.py test_integration.py test_sync.py "test_window.py ${names[*]:0:half}" "test_window.py ${names[*]:half}")
+# Few at a time: more browsers than the processor holds slow each other down enough to change the results.
+most=2; [ "$(nproc)" -ge 4 ] && most=3
 failed=0
-# Two at a time: more browsers than that slow each other down enough to change the results.
-for file in "${files[@]}"; do
-  while [ "$(jobs -rp | wc -l)" -ge 2 ]; do wait -n; done
-  ( if [ "$file" = test_upstream.py ]; then python3 "$file"; else timeout 300 python3 -W ignore "$file" "$app"; fi > "$logs/$file" 2>&1; echo $? > "$logs/$file.status" ) &
+for at in "${!runs[@]}"; do
+  while [ "$(jobs -rp | wc -l)" -ge "$most" ]; do wait -n; done
+  read -ra words <<< "${runs[at]}"
+  # The tests take the app's folder as their last word.
+  ( if [ "${words[0]}" = test_upstream.py ]; then python3 test_upstream.py; else timeout 300 python3 -W ignore "${words[@]}" "$app"; fi > "$logs/$at" 2>&1; echo $? > "$logs/$at.status" ) &
 done
 wait
-for file in "${files[@]}"; do
-  if [ "$(cat "$logs/$file.status")" = 0 ]; then echo "$file: $(grep -E '^Ran ' "$logs/$file")"; else failed=1; echo "$file failed"; tail -60 "$logs/$file"; fi
+for at in "${!runs[@]}"; do
+  file=${runs[at]%% *}
+  if [ "$(cat "$logs/$at.status")" = 0 ]; then echo "$file: $(grep -E '^Ran ' "$logs/$at")"; else failed=1; echo "$file failed"; tail -60 "$logs/$at"; fi
 done
 exit $failed

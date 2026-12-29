@@ -1,0 +1,37 @@
+/* Firefox's own Bookmarks and History panels, in the sidebar: the same field, rows and states as Vela's panels. Added to
+ * Firefox's places/sidebar.css, after an import of vela/tokens.css. The colors in use are copied in by VelaRail.sys.mjs. */
+.sidebar-panel {
+  background: var(--vela-layer) !important;
+  color: var(--vela-text) !important;
+  font: var(--vela-label)/var(--vela-label-line) var(--vela-font);
+  accent-color: var(--vela-accent);
+}
+#sidebar-search-container { align-items: center; gap: var(--vela-space-1); padding: var(--vela-space-half) var(--vela-space-3) var(--vela-space-2) !important; }
+#search-box {
+  --input-min-height: var(--vela-control);
+  --input-border: 1px solid var(--vela-edge);
+  --input-border-radius: var(--vela-radius);
+  --input-search-border-radius: var(--vela-radius);
+  --input-background-color: var(--vela-surface);
+  --input-text-color: var(--vela-text);
+  --icon-color: var(--vela-muted);
+  --focus-outline: 2px solid var(--vela-accent);
+  margin: 0 !important;
+}
+#viewButton { min-height: var(--vela-control); margin: 0 !important; padding: 0 var(--vela-space-2) !important; border: 0 !important; border-radius: var(--vela-radius) !important; background: none !important; font: inherit; transition: background-color var(--vela-fast); }
+#viewButton:is(:hover, [open]) { background: var(--vela-hover) !important; }
+#viewButton:focus-visible { outline: var(--vela-focus-ring) !important; outline-offset: -2px; }
+.sidebar-placesTree { padding-inline: var(--vela-space-1); }
+.sidebar-placesTreechildren::-moz-tree-row { min-height: var(--vela-control); border: 0; border-radius: var(--vela-radius); background: transparent; }
+.sidebar-placesTreechildren::-moz-tree-row(hover) { background: var(--vela-hover); }
+.sidebar-placesTreechildren::-moz-tree-row(selected) { background: var(--vela-selected); }
+.sidebar-placesTreechildren::-moz-tree-row(selected, focus) { background: var(--vela-selected-hover); outline: 0; }
+.sidebar-placesTreechildren::-moz-tree-row(current, focus) { border: 1px solid var(--vela-edge); }
+.sidebar-placesTreechildren::-moz-tree-image { margin-inline-end: var(--vela-space-2); }
+.sidebar-placesTreechildren::-moz-tree-cell-text, .sidebar-placesTreechildren::-moz-tree-cell-text(selected), .sidebar-placesTreechildren::-moz-tree-cell-text(selected, focus) { color: var(--vela-text); }
+.sidebar-placesTreechildren::-moz-tree-cell-text(leaf, hover) { text-decoration: none; }
+.sidebar-placesTreechildren::-moz-tree-image(selected), .sidebar-placesTreechildren::-moz-tree-image(selected, focus), .sidebar-placesTreechildren::-moz-tree-twisty(selected), .sidebar-placesTreechildren::-moz-tree-twisty(selected, focus) { color: var(--vela-text); fill: var(--vela-text); }
+@media (forced-colors: active) {
+  .sidebar-placesTreechildren::-moz-tree-row(hover), .sidebar-placesTreechildren::-moz-tree-row(selected), .sidebar-placesTreechildren::-moz-tree-row(selected, focus) { background: Highlight; }
+  .sidebar-placesTreechildren::-moz-tree-cell-text(hover), .sidebar-placesTreechildren::-moz-tree-cell-text(selected), .sidebar-placesTreechildren::-moz-tree-cell-text(selected, focus) { color: HighlightText; }
+}

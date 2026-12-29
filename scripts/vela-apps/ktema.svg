@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="ktema-tile" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#907f65"/><stop offset=".55" stop-color="#7c6d57"/><stop offset="1" stop-color="#685b49"/></linearGradient>
+    <linearGradient id="ktema-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".09"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="ktema-foot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".05"/></linearGradient>
+    <radialGradient id="ktema-light" cx="800" cy="120" r="900" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#D6BE96" stop-opacity="0.26"/><stop offset=".45" stop-color="#D6BE96" stop-opacity="0.078"/><stop offset="1" stop-color="#D6BE96" stop-opacity="0"/></radialGradient>
+    <filter id="ktema-lift" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="-8" dy="20" stdDeviation="20" flood-color="#000000" flood-opacity="0.34"/></filter>
+    <clipPath id="ktema-clip"><rect width="1024" height="1024" rx="229"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="229" fill="url(#ktema-tile)"/>
+  <g clip-path="url(#ktema-clip)">
+    <rect width="1024" height="1024" fill="url(#ktema-light)"/>
+    <path d="M0 0 H1024 V360 C820 470 204 470 0 360Z" fill="url(#ktema-sheen)"/>
+    <rect y="600" width="1024" height="424" fill="url(#ktema-foot)"/>
+  </g>
+  <g filter="url(#ktema-lift)"><g transform="translate(512 512) scale(1.16) translate(-512 -512)">
+      <path d="M512 262 L756 384 L512 506 L268 384Z" fill="#fbf6ec" stroke="#fbf6ec" stroke-width="16" stroke-linejoin="round"/>
+      <path d="M268 384 L512 506 V778 L268 656Z" fill="#f2e6d8" stroke="#f2e6d8" stroke-width="16" stroke-linejoin="round"/>
+      <path d="M756 384 L512 506 V778 L756 656Z" fill="#e7d3c0" stroke="#e7d3c0" stroke-width="16" stroke-linejoin="round"/>
+      <path d="M390 323 L634 445 V530 L590 508 V466 L346 344Z" fill="#906842" opacity=".4"/></g></g>
+</svg>

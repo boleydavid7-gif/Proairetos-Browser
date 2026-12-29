@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="soma-tile" x1="0.15" y1="0" x2="0.85" y2="1"><stop offset="0" stop-color="#6c856c"/><stop offset=".55" stop-color="#5b735d"/><stop offset="1" stop-color="#4a604e"/></linearGradient>
+    <linearGradient id="soma-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".09"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+    <linearGradient id="soma-foot" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".05"/></linearGradient>
+    <radialGradient id="soma-light" cx="800" cy="120" r="900" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#A9C7A3" stop-opacity="0.26"/><stop offset=".45" stop-color="#A9C7A3" stop-opacity="0.078"/><stop offset="1" stop-color="#A9C7A3" stop-opacity="0"/></radialGradient>
+    <filter id="soma-lift" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="-8" dy="20" stdDeviation="20" flood-color="#000000" flood-opacity="0.34"/></filter>
+    <clipPath id="soma-clip"><rect width="1024" height="1024" rx="229"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" rx="229" fill="url(#soma-tile)"/>
+  <g clip-path="url(#soma-clip)">
+    <rect width="1024" height="1024" fill="url(#soma-light)"/>
+    <path d="M0 0 H1024 V360 C820 470 204 470 0 360Z" fill="url(#soma-sheen)"/>
+    <rect y="600" width="1024" height="424" fill="url(#soma-foot)"/>
+  </g>
+  <g filter="url(#soma-lift)"><g transform="translate(512 512) scale(1.04) translate(-512 -512)">
+      <path d="M788 236 C520 226 276 380 286 654 C288 724 330 784 398 802 C650 808 806 548 788 236Z" fill="#fbf6ec"/>
+      <path d="M330 790 C440 600 566 460 716 352" stroke="#c0d9b7" stroke-width="38" stroke-linecap="round" fill="none"/>
+      <path d="M506 556 C566 560 630 586 668 630" stroke="#c0d9b7" stroke-width="30" stroke-linecap="round" fill="none" opacity=".75"/></g></g>
+</svg>
