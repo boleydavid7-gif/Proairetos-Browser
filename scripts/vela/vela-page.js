@@ -1,6 +1,7 @@
 /* about:vela. Each section reads what it shows when it opens and again on the actions in it; nothing is kept here. */
 import { el, icon, button, iconButton, browserWindow, say, ask, followColors, watchPref, size, number } from "chrome://browser/content/vela/dom.js";
 
+const { WIDGETS } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaWidgets.sys.mjs");
 const { VelaBridge } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaBridge.sys.mjs");
 const { VelaSecurity } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaSecurity.sys.mjs");
 const { VelaHome } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaHome.sys.mjs");
@@ -58,8 +59,8 @@ async function newTab() {
       prefToggle("Search", NEW_TAB + "showSearch", true),
       prefToggle("Shortcuts", NEW_TAB + "feeds.topsites", true),
       prefToggle("Continue browsing", "vela.home.continue", false, { detail: "Tabs you closed lately and your last session, on this device." }),
-      VelaBridge.app && prefToggle("Tabs from another device", "vela.home.devices", false, { detail: "From browser sync." }),
-      can.includes("today") && prefToggle("Coming up", "vela.home.upcoming", false, { detail: "Titles and times from ProairetOS for the next 24 hours." })),
+      VelaBridge.app && prefToggle("Tabs from another device", "vela.home.devices", false, { detail: "From browser sync." })),
+    WIDGETS.some(each => can.includes(each.needs)) && group("Widgets from ProairetOS", ...WIDGETS.filter(each => can.includes(each.needs)).map(each => prefToggle(each.title, each.pref, false))),
     group("Shortcuts", el("label", { class: "v-row" }, el("span", { class: "v-row__text" }, "Rows"),
       el("select", { class: "v-select", onchange: event => Services.prefs.setIntPref(NEW_TAB + "topSitesRows", Number(event.target.value)) },
         ...[1, 2, 3, 4].map(rows => el("option", { value: String(rows), selected: rows === Services.prefs.getIntPref(NEW_TAB + "topSitesRows", 1) }, String(rows)))))),

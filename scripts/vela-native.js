@@ -1022,6 +1022,7 @@
       VelaBridge.watchPages();
       VelaSync.start();
       VelaHub.start();
+      ChromeUtils.importESModule(VELA + "VelaWidgets.sys.mjs").VelaWidgets.start();
       const { tabContainer: realTabs } = window.gBrowser;
       const tabsMoved = () => VelaSync.tabsChanged();
       for (const name of ["TabOpen", "TabClose", "TabAttrModified", "TabMove"]) realTabs.addEventListener(name, tabsMoved, { signal });

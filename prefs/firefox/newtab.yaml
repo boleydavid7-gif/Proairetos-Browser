@@ -18,6 +18,13 @@
 - name: browser.newtabpage.activity-stream.system.showWeather
   value: false
 
+# Firefox's widgets (its lists, timer, clocks and so on): ProairetOS's own stand there instead.
+- name: browser.newtabpage.activity-stream.widgets.system.enabled
+  value: false
+
+- name: browser.newtabpage.activity-stream.widgets.enabled
+  value: false
+
 # Vela draws the page's ground itself (its own colors, or ProairetOS's wallpaper), so Firefox's choice did nothing.
 - name: browser.newtabpage.activity-stream.newtabWallpapers.enabled
   value: false

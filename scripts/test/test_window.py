@@ -290,10 +290,10 @@ class Window(unittest.TestCase):
             now = int(time.time() * 1000)
             today.write_text(json.dumps({"format": 1, "at": now, "account": "signed-in", "whole": True, "next": [{"title": "Dentist", "start": now + 60000, "end": now + 3600000}]}))
             time.sleep(1.5)
-            self.assertIn("Dentist", self.vela.page("return document.querySelector('.vela-resume--next')?.innerText ?? ''"))
+            self.assertIn("Dentist", self.vela.page("return document.querySelector('.vela-widget--day')?.innerText ?? ''"))
             self.js("Services.prefs.setBoolPref('vela.home.upcoming', false); await sleep(500)")
             self.assertFalse(want.exists())
-            self.assertFalse(self.vela.page("return Boolean(document.querySelector('.vela-resume--next'))"))
+            self.assertFalse(self.vela.page("return Boolean(document.querySelector('.vela-widget--day'))"))
         finally:
             today.unlink(missing_ok=True)
             self.vela.can("answer", "capture", "note-text", "long", "sync")

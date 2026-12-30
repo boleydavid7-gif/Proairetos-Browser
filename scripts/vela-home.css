@@ -148,6 +148,63 @@ content-search-handoff-ui {
 .top-site-outer.add-button-tile moz-button.add-button { position: absolute !important; inset: 0 !important; width: auto !important; height: auto !important; margin: 0 !important; opacity: 0; }
 .top-site-outer.add-button-tile moz-button.add-button::part(button) { width: 100% !important; height: 100% !important; }
 
+/* ---------- The widgets: what ProairetOS's Today shows ---------- */
+main.newtab-main > .vela-widgets { display: grid; grid-template-columns: 1fr 1fr; gap: var(--vela-space-2); padding-block-start: var(--vela-space-8) !important; }
+.vela-widgets > div { display: flex; flex-direction: column; gap: var(--vela-space-2); min-width: 0; }
+.vela-widgets[data-one] { grid-template-columns: 1fr !important; }
+.vela-widgets[data-one] > div:empty { display: none; }
+.vela-widget { padding: var(--vela-space-2) var(--vela-space-1); border: 1px solid var(--vela-hairline); border-radius: var(--vela-radius-card); background: var(--vela-surface); }
+.vela-widget h2 { margin: 0; padding: var(--vela-space-1) var(--vela-space-3); font: var(--vela-strong) var(--vela-label)/var(--vela-label-line) var(--vela-font); }
+.vela-widget button { appearance: none; border: 0; border-radius: var(--vela-radius); background: none; color: inherit; font: var(--vela-label)/var(--vela-label-line) var(--vela-font); transition: background-color var(--vela-fast); }
+.vela-widget h2 button { margin: calc(-1 * var(--vela-space-1)) calc(-1 * var(--vela-space-2)); padding: var(--vela-space-1) var(--vela-space-2); font-weight: inherit; }
+.vela-widget button:hover, .vela-todo:hover { background: var(--vela-hover); }
+.vela-widget button:active { background: var(--vela-press); }
+.vela-widget :is(button, .vela-todo input):focus-visible { outline: var(--vela-focus-ring); outline-offset: -2px; }
+.vela-widget ul { margin: 0; padding: 0; list-style: none; }
+.vela-widget li { margin: 0; }
+.vela-widget li button, .vela-todo { box-sizing: border-box; display: flex; align-items: center; gap: var(--vela-space-3); width: 100%; min-height: var(--vela-control-large); padding: var(--vela-space-1) var(--vela-space-3); border-radius: var(--vela-radius); text-align: start; }
+.vela-widget__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.vela-widget__text > :is(span:first-child, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vela-widget small, .vela-widget p { color: var(--vela-muted); font: var(--vela-caption)/var(--vela-caption-line) var(--vela-font); }
+.vela-widget p { margin: 0; padding: var(--vela-space-1) var(--vela-space-3) var(--vela-space-2); }
+.vela-widget__bar { height: 4px; margin-block: var(--vela-space-1); border-radius: var(--vela-radius-pill); background: linear-gradient(to right, var(--vela-accent) calc(var(--part) * 100%), var(--vela-selected) 0); }
+.vela-widget__bar:dir(rtl) { background: linear-gradient(to left, var(--vela-accent) calc(var(--part) * 100%), var(--vela-selected) 0); }
+.vela-widget .vela-widget__more { min-height: var(--vela-control); padding: 0 var(--vela-space-3); color: var(--vela-muted); }
+.vela-todo { font: var(--vela-label)/var(--vela-label-line) var(--vela-font); }
+.vela-todo input { flex: none; width: var(--vela-icon-small); height: var(--vela-icon-small); margin: 0; accent-color: var(--vela-accent); }
+.vela-todo span { min-width: 0; overflow-wrap: anywhere; }
+.vela-todo input:checked + span { color: var(--vela-muted); }
+.vela-widget form { padding: var(--vela-space-1) var(--vela-space-2) var(--vela-space-1); }
+.vela-widget form > div { display: flex; gap: var(--vela-space-2); }
+.vela-widget form p { padding-inline: var(--vela-space-1); }
+.vela-widget form input { flex: 1; min-width: 0; box-sizing: border-box; height: var(--vela-control); margin: 0; padding: 0 var(--vela-space-3); border: 1px solid var(--vela-edge); border-radius: var(--vela-radius); background: var(--vela-layer); color: inherit; font: var(--vela-label)/var(--vela-label-line) var(--vela-font); }
+.vela-widget form input:focus { outline: none; border-color: var(--vela-accent); box-shadow: inset 0 0 0 1px var(--vela-accent); }
+.vela-widget .vela-widget__save { flex: none; height: var(--vela-control); padding: 0 var(--vela-space-3); background: var(--vela-accent); color: var(--vela-accent-ink); }
+.vela-widget .vela-widget__save:hover { background: color-mix(in srgb, var(--vela-accent) 90%, var(--vela-window)); }
+.vela-weather { display: flex; align-items: center; gap: var(--vela-space-3); padding: var(--vela-space-1) var(--vela-space-3) var(--vela-space-2); font: var(--vela-label)/var(--vela-label-line) var(--vela-font); }
+.vela-weather strong { font: 400 var(--vela-title)/var(--vela-title-line) var(--vela-font); }
+.vela-weather > span:last-child { min-width: 0; display: flex; flex-direction: column; }
+.vela-sky { flex: none; width: var(--vela-control); height: var(--vela-control); background: var(--vela-accent); mask: var(--sky) center / contain no-repeat; forced-color-adjust: none; }
+.vela-sky[data-sky="clear"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400'/%3E%3C/svg%3E"); }
+.vela-sky[data-sky="night"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.500A8 8 0 1 1 9.500 4a6.500 6.500 0 0 0 10.500 10.500z'/%3E%3C/svg%3E"); }
+.vela-sky[data-sky="partly"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 19a4 4 0 0 1 .4-7.980A5.500 5.500 0 0 1 17.900 12.400 3.350 3.350 0 0 1 17.500 19z'/%3E%3Cpath d='M8.500 8a4 4 0 0 1 7-1.500M12 2.500v1M5.500 5.500l.7.7M18.500 5.500l-.7.7'/%3E%3C/svg%3E"); }
+.vela-sky[data-sky="cloudy"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 18.500a4 4 0 0 1 .4-7.980A5.500 5.500 0 0 1 17.900 12.400 3.350 3.350 0 0 1 17.500 19z'/%3E%3C/svg%3E"); }
+.vela-sky[data-sky="fog"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9h14M3 13h18M6 17h12'/%3E%3C/svg%3E"); }
+.vela-sky[data-sky="rain"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 16a4 4 0 0 1 .4-7.980A5.500 5.500 0 0 1 17.900 9.400 3.350 3.350 0 0 1 17.500 16z'/%3E%3Cpath d='M9 19l-.8 2M13 19l-.8 2M17 19l-.8 2'/%3E%3C/svg%3E"); }
+.vela-sky[data-sky="snow"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 16a4 4 0 0 1 .4-7.980A5.500 5.500 0 0 1 17.900 9.400 3.350 3.350 0 0 1 17.500 16z'/%3E%3Cpath d='M8.500 20h.01M12 19h.01M15.500 20h.01M12 22h.01'/%3E%3C/svg%3E"); }
+.vela-sky[data-sky="storm"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 16a4 4 0 0 1 .4-7.980A5.500 5.500 0 0 1 17.900 9.400 3.350 3.350 0 0 1 17.500 16z'/%3E%3Cpath d='M12.500 14l-2.500 4h3.500l-2 4'/%3E%3C/svg%3E"); }
+/* Their switches, in Customize. Firefox's own widgets are off, so its section would be a heading alone. */
+.customize-menu .widgets-section { display: none !important; }
+#vela-choices { padding: var(--vela-space-4) 0; }
+#vela-choices h2 { margin: 0 0 var(--vela-space-2); color: var(--vela-text); font: var(--vela-strong) var(--vela-body)/var(--vela-body-line) var(--vela-font); }
+#vela-choices label { display: flex; align-items: center; justify-content: space-between; gap: var(--vela-space-3); min-height: var(--vela-control-large); font: var(--vela-body)/var(--vela-body-line) var(--vela-font); }
+#vela-choices input { appearance: none; flex: none; position: relative; width: 40px; height: 20px; margin: 0; border: 1px solid var(--vela-muted); border-radius: var(--vela-radius-pill); background: none; transition: background-color var(--vela-fast); }
+#vela-choices input::before { content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--vela-muted); transition: translate var(--vela-steady) var(--vela-ease); }
+#vela-choices input:checked { border-color: var(--vela-accent); background: var(--vela-accent); }
+#vela-choices input:checked::before { translate: 20px 0; background: var(--vela-accent-ink); }
+#vela-choices input:dir(rtl):checked::before { translate: -20px 0; }
+#vela-choices input:focus-visible { outline: var(--vela-focus-ring); outline-offset: 2px; }
+
 /* ---------- Continue browsing ---------- */
 main.newtab-main > .vela-resume { padding-block-start: var(--vela-space-8) !important; }
 .vela-resume__head { display: flex; align-items: center; min-height: var(--vela-control); padding: 0 var(--vela-space-3) var(--vela-space-1); }
@@ -207,6 +264,7 @@ main.newtab-main > .vela-resume { padding-block-start: var(--vela-space-8) !impo
 /* ---------- Smaller windows ---------- */
 @media (max-width: 760px), (max-height: 620px) {
   :root { --mark: 64px; --name-h: 46px; --byline-h: 12px; --lockup-gap: var(--vela-space-1); --tile: 88px; }
+  main.newtab-main > .vela-widgets { grid-template-columns: 1fr; }
   main.newtab-main { padding: max(var(--vela-space-6), 8vh) var(--vela-space-4) var(--vela-space-10) !important; }
   .logo-and-wordmark { margin-block-end: var(--vela-space-6) !important; }
   .search-wrapper { padding-block-end: var(--vela-space-6) !important; }

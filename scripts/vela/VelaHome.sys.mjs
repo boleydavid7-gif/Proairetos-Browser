@@ -1,7 +1,7 @@
 /* What Vela adds to the new tab page (Firefox's own page, styled by vela-home.css), all off until chosen:
  *   vela.home.continue    Continue browsing: tabs closed lately on this device, and the last session
  *   vela.home.devices     tabs open on another of the person's devices, from browser sync
- *   vela.home.upcoming    what is coming up in ProairetOS in the next 24 hours, titles and times only
+ *   the widgets           what ProairetOS's Today shows (VelaWidgets.sys.mjs), chosen behind the page's pencil button
  *   vela.home.wallpaper   the wallpaper ProairetOS shows now
  * The page runs in a process of its own and can read neither, so this side hands it only what it draws
  * (VelaHomeChild.sys.mjs). A private window's page gets nothing about tabs, and its tabs are never listed.
@@ -13,6 +13,8 @@ ChromeUtils.defineESModuleGetters(lazy, {
   SessionStore: "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
   VelaBridge: "chrome://browser/content/vela/VelaBridge.sys.mjs",
   VelaHub: "chrome://browser/content/vela/VelaHub.sys.mjs",
+  VelaWidgets: "chrome://browser/content/vela/VelaWidgets.sys.mjs",
+  WIDGETS: "chrome://browser/content/vela/VelaWidgets.sys.mjs",
   VelaSync: "chrome://browser/content/vela/VelaSync.sys.mjs",
   whenWords: "chrome://browser/content/vela/VelaHub.sys.mjs",
   clearInterval: "resource://gre/modules/Timer.sys.mjs",
@@ -22,6 +24,7 @@ const CONTINUE = "vela.home.continue";
 const WALLPAPER = "vela.home.wallpaper";
 const DEVICES = "vela.home.devices";
 const UPCOMING = "vela.home.upcoming";
+const HOME = "https://proairetos.com";
 const CLOSED = "sessionstore-closed-objects-changed";
 /** The page's colors decide the wallpaper's veil, so they are followed too. */
 const WATCHED = ["vela.home.", "vela.theme."];
@@ -58,6 +61,9 @@ const watcher = {
 let stopHub = null;
 let stopSync = null;
 let coming = null;
+/** What this ProairetOS can do; asked again whenever a page opens. */
+let can = [];
+const everyPage = () => { for (const page of pages) void page.send(); };
 /** Follows what is coming up and the other devices only while a page that is not private shows them. */
 function followOthers() {
   const shown = [...pages].some(page => !page.isPrivate);
@@ -65,6 +71,7 @@ function followOthers() {
     stopHub = stopHub ? (stopHub(), null) : lazy.VelaHub.follow(value => { coming = value; for (const page of pages) void page.send(); });
     if (!stopHub) coming = null;
   }
+  lazy.VelaWidgets.follow(shown ? lazy.WIDGETS.filter(each => each.file && can.includes(each.needs) && on(each.pref)).map(each => each.id) : [], everyPage);
   if ((shown && on(DEVICES)) !== Boolean(stopSync)) {
     stopSync = stopSync ? (stopSync(), null) : lazy.VelaSync.onChange(() => { for (const page of pages) void page.send(); });
   }
@@ -132,6 +139,12 @@ export class VelaHomeParent extends JSWindowActorParent {
     }
     pages.add(this);
     watch();
+    void lazy.VelaBridge.about().then(about => {
+      if (about.can.join() === can.join()) return;
+      can = about.can;
+      followOthers();
+      everyPage();
+    });
   }
   didDestroy() {
     if (!pages.delete(this)) return;
@@ -146,11 +159,53 @@ export class VelaHomeParent extends JSWindowActorParent {
     const wallpaper = !on(WALLPAPER) || !picture ? null : picture.at === this.#given ? { at: picture.at } : picture;
     this.#given = wallpaper?.at ?? 0;
     const device = on(DEVICES) && !this.#private ? await deviceTabs() : null;
-    const next = on(UPCOMING) && !this.#private && ["signed-in", "local"].includes(coming?.account) ? {
-      tabs: (coming.next ?? []).slice(0, 4).map((each, at) => ({ id: `next-${at}`, title: each.title, host: lazy.whenWords(each) })),
-      empty: coming.next === null ? "Couldn’t read your schedule." : coming.whole ? "Nothing in the next 24 hours." : "Part of your schedule couldn’t be read.",
-    } : null;
-    return { resume, device, next, wallpaper };
+    return { resume, device, wallpaper, ...this.#widgets() };
+  }
+  /** The widgets shown, and the ones that can be chosen. An account that is locked or signed out shows none. */
+  #widgets() {
+    if (this.#private || !lazy.VelaBridge.app) return { widgets: [], choices: [] };
+    const possible = lazy.WIDGETS.filter(each => can.includes(each.needs));
+    const open = account => ["signed-in", "local"].includes(account);
+    const { last } = lazy.VelaWidgets;
+    const widgets = [];
+    for (const { id, title, pref, file } of possible) {
+      if (!on(pref)) continue;
+      if (id === "capture") widgets.push({ id, title });
+      else if (id === "day" && open(coming?.account)) {
+        widgets.push({ id, title, rows: (coming.next ?? []).slice(0, 4).map(each => ({ title: each.title, detail: lazy.whenWords(each) })),
+          empty: coming.next === null ? "Couldn’t read your schedule." : coming.whole ? "Nothing in the next 24 hours." : "Part of your schedule couldn’t be read." });
+      } else if (file && open(last?.account) && id in last) {
+        const value = last[id];
+        if (id === "weather") widgets.push({ id, title, weather: value && value !== "off" ? value : null, empty: value === "off" ? "Weather is off in ProairetOS." : "No reading yet." });
+        else widgets.push({ id, title, rows: value ?? [], empty: value ? { todo: "Nothing chosen for today.", practices: "No practices on Today.", attention: "Nothing right now." }[id] : "Couldn’t read this." });
+      }
+    }
+    return { widgets, choices: possible.map(({ id, title, pref }) => ({ id, title, on: on(pref) })) };
+  }
+  /** Opens what a widget's row or heading stands for. The page says which row; the address is ProairetOS's own. */
+  #openWidget({ id, at }) {
+    const row = ["practices", "attention"].includes(id) && lazy.VelaWidgets.last?.[id]?.[at];
+    const address = row ? HOME + row.open : HOME + (id === "day" ? "/calendar" : "/");
+    const window = this.#window;
+    if (!row?.open && row) return;
+    void lazy.VelaBridge.open(address).then(opened => { if (!opened) window?.velaNotOpened?.(address); });
+  }
+  #token = "";
+  #words = "";
+  /** Words from Quick capture. The same words tried again are the same capture, so they are kept once. */
+  async #capture(title) {
+    const text = String(title ?? "").trim().slice(0, 500);
+    if (!text) return "empty";
+    if (text !== this.#words) { this.#words = text; this.#token = lazy.VelaHub.newToken(); }
+    const why = await lazy.VelaHub.capture(this.#token, { title: text });
+    if (!why) this.#words = "";
+    return why;
+  }
+  async #checkOff({ id, done }) {
+    if (typeof id !== "string" || typeof done !== "boolean") return "unavailable";
+    const why = await lazy.VelaHub.ask({ what: "todo", id, done }, 8000);
+    void lazy.VelaWidgets.look();
+    return why;
   }
   async send() {
     try { this.sendAsyncMessage("VelaHome:Show", await this.#what()); } catch { /* The page closed meanwhile. */ }
@@ -159,7 +214,11 @@ export class VelaHomeParent extends JSWindowActorParent {
     if (name === "VelaHome:Read") return this.#what();
     const window = this.#window;
     if (!window || this.#private) return null;
-    if (name === "VelaHome:OpenNext" && on(UPCOMING)) void lazy.VelaBridge.open("https://proairetos.com/calendar");
+    const widget = lazy.WIDGETS.find(each => each.id === data?.id);
+    if (name === "VelaHome:Choose" && widget) Services.prefs.setBoolPref(widget.pref, data.on === true);
+    if (name === "VelaHome:OpenWidget" && widget && on(widget.pref)) this.#openWidget(data);
+    if (name === "VelaHome:Capture") return this.#capture(data?.title);
+    if (name === "VelaHome:CheckOff") return this.#checkOff(data ?? {});
     // Only a tab that device still shows; the page cannot name an address of its own.
     if (name === "VelaHome:OpenDevice" && on(DEVICES)) {
       const tab = lazy.VelaSync.status.devices.flatMap(each => each.windows.flatMap(one => one.tabs)).find(each => each.url === data?.id);

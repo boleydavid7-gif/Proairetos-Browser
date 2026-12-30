@@ -68,7 +68,23 @@
 - name: vela.home.devices
   value: false
 
+# The widgets, from ProairetOS's Today (scripts/vela/VelaWidgets.sys.mjs). Your day is vela.home.upcoming.
 - name: vela.home.upcoming
+  value: false
+
+- name: vela.home.weather
+  value: false
+
+- name: vela.home.todo
+  value: false
+
+- name: vela.home.capture
+  value: false
+
+- name: vela.home.practices
+  value: false
+
+- name: vela.home.attention
   value: false
 
 - name: vela.home.wallpaper
