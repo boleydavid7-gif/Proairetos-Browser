@@ -5,7 +5,7 @@ recolored or traced.
     make-vela-logo.py --cut ARTWORK   cuts the round mark out of the artwork's soft halo into scripts/vela-logo.png
     make-vela-logo.py                 writes the rest from scripts/vela-logo.png (needs Pillow)
 
-vela.svg (icons), vela-page.svg (new tab page, pages) and vela-small.svg (the window) hold the picture itself, so everything that takes
+vela.svg (icons), vela-icon.svg (the system's scalable icon), vela-page.svg (new tab page, pages) and vela-small.svg (the window) hold the picture itself, so everything that takes
 an SVG keeps working.
 """
 import base64
@@ -74,6 +74,8 @@ def svg(size: int) -> str:
 
 def write() -> None:
     (here / "vela.svg").write_text(svg(512))
+    # The system's icon: ProairetOS shows no program icon over 192 KB, and other docks draw a small one sooner.
+    (here / "vela-icon.svg").write_text(svg(256))
     (here / "vela-page.svg").write_text(svg(240))
     (here / "vela-small.svg").write_text(svg(80))
     for folder in (here.parent / "configs/branding/release", here.parent / "configs/branding/twilight"):

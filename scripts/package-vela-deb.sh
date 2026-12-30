@@ -126,7 +126,9 @@ for size in 16 22 24 32 48 64 128 256 512; do
   rsvg-convert -w "$size" -h "$size" scripts/vela.svg -o "$stage/usr/share/icons/hicolor/${size}x${size}/apps/vela.png"
 done
 mkdir -p "$stage/usr/share/icons/hicolor/scalable/apps" "$stage/usr/share/doc/vela"
-cp scripts/vela.svg "$stage/usr/share/icons/hicolor/scalable/apps/vela.svg"
+cp scripts/vela-icon.svg "$stage/usr/share/icons/hicolor/scalable/apps/vela.svg"
+# ProairetOS leaves out a program icon over 192 KB (ICON_BYTES in its programs.cjs).
+test "$(stat -c %s "$stage/usr/share/icons/hicolor/scalable/apps/vela.svg")" -lt 190000 || { echo "The icon is too large for ProairetOS." >&2; exit 1; }
 cp LICENSE "$stage/usr/share/doc/vela/copyright"
 cp scripts/VELA_MODS_NOTICES.md scripts/fonts/OFL-EB-Garamond.txt "$stage/usr/share/doc/vela/" 2>/dev/null || true
 
