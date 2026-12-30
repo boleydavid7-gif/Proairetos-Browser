@@ -17,7 +17,7 @@
 - name: vela.proairetos.openInApp
   value: true
 
-# "Send to Capture" and "Save to Mneme" in the page menu.
+# "Capture" and "Save to Mneme" in the page menu.
 - name: vela.proairetos.capture
   value: true
 
@@ -43,18 +43,25 @@
 - name: vela.sync.tabs
   value: true
 
-# The sidebar (scripts/vela/VelaRail.sys.mjs). vela.rail.items, its places in order, is set only once it is changed.
-- name: vela.rail.hidden
-  value: false
+# In a ProairetOS session: the Hub in the toolbar, what is coming up in it, and Capture in the address bar
+# (scripts/vela/VelaHub.sys.mjs).
+- name: vela.hub.show
+  value: true
 
-- name: vela.rail.expanded
-  value: false
+- name: vela.hub.upcoming
+  value: true
 
-- name: vela.rail.labels
-  value: false
+- name: vela.capture.button
+  value: true
 
-# What the new tab page adds, both off until chosen in Vela settings (scripts/vela/VelaHome.sys.mjs).
+# What the new tab page adds, all off until chosen in Vela settings (scripts/vela/VelaHome.sys.mjs).
 - name: vela.home.continue
+  value: false
+
+- name: vela.home.devices
+  value: false
+
+- name: vela.home.upcoming
   value: false
 
 - name: vela.home.wallpaper

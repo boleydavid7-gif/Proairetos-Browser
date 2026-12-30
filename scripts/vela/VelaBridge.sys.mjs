@@ -5,6 +5,8 @@
  *   app.json        written by ProairetOS: what this version of it can do, and Vela's last verified update check
  *   open-<token>    written by ProairetOS once it has taken the page a launch asked for
  *   out.json        written by Vela, in.json by ProairetOS: sync (VelaSync.sys.mjs)
+ *   capture-<token>.json   written by Vela, answered with captured-<token>.json; want-today, answered with today.json
+ *                   (VelaHub.sys.mjs)
  *   want-wallpaper  written by Vela while its new tab page shows the wallpaper, answered with wallpaper.jpg
  * packages/desktop-app/velaBridge.cjs in Proairetos is the other side, and siteLink.cjs checks every address again.
  */
@@ -72,10 +74,36 @@ export const VelaBridge = {
     }
   },
 
+  /** Puts a small JSON file into the shared folder, whole or not at all. False when ProairetOS has not made the folder. */
+  async writeShared(name, value) {
+    if (!this.folder) return false;
+    const path = PathUtils.join(this.folder, name);
+    try {
+      if (!(await IOUtils.exists(this.folder))) return false;
+      await IOUtils.writeUTF8(path + ".tmp", JSON.stringify(value), { mode: "overwrite" });
+      await IOUtils.setPermissions(path + ".tmp", 0o600);
+      await IOUtils.move(path + ".tmp", path);
+      return true;
+    } catch (error) {
+      console.warn("Vela: could not write for ProairetOS", error);
+      return false;
+    }
+  },
+  async removeShared(name) {
+    if (this.folder) await IOUtils.remove(PathUtils.join(this.folder, name), { ignoreAbsent: true }).catch(() => {});
+  },
+  /** When a file in the shared folder last changed, 0 when it is not there. */
+  async changedAt(name) {
+    if (!this.folder) return 0;
+    try { return (await IOUtils.stat(PathUtils.join(this.folder, name))).lastModified; } catch { return 0; }
+  },
+
   /** Asks ProairetOS for the wallpaper in use, or stops asking. */
-  async wantWallpaper(wanted) {
+  wantWallpaper(wanted) { return this.want("want-wallpaper", wanted); },
+  /** Asks for something for as long as its file is there. */
+  async want(name, wanted) {
     if (!this.folder) return;
-    const path = PathUtils.join(this.folder, "want-wallpaper");
+    const path = PathUtils.join(this.folder, name);
     try {
       if (wanted) await IOUtils.write(path, new Uint8Array(), { mode: "create", permissions: 0o600 }); else await IOUtils.remove(path, { ignoreAbsent: true });
     } catch { /* Asked for already, or ProairetOS has not made the folder yet. */ }

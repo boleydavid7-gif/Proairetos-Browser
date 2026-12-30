@@ -1,4 +1,4 @@
-/* Small helpers for Vela's own pages (about:vela and the sidebar's panels). */
+/* Small helpers for Vela's own pages (about:vela and what the flyout shows). */
 /** An element: `on…` listeners, plain attributes, text for strings. Never HTML from a string. */
 export function el(tag, props = {}, ...children) {
   const element = document.createElement(tag);
@@ -19,7 +19,7 @@ export const button = (label, onclick, props = {}) => el("button", { type: "butt
 export function iconButton(name, label, onclick, props = {}) {
   return el("button", { type: "button", class: "v-icon-button", title: label, "aria-label": label, ...props, onclick }, icon(name));
 }
-/** The window around this page (the browser window for a tab or a sidebar). */
+/** The window around this page (the browser window for a tab or the flyout). */
 export const browserWindow = () => window.browsingContext.topChromeWindow;
 
 export const number = value => new Intl.NumberFormat().format(value);

@@ -168,6 +168,8 @@ class Vela:
 
     def click(self, x: float, y: float, button: int = 1) -> None:
         """A real click on the virtual screen."""
+        # A move to where the pointer already is never ends.
+        self.pointer("mousemove", str(round(x) + 5), str(round(y) + 5))
         self.pointer("mousemove", "--sync", str(round(x)), str(round(y)))
         self.pointer("click", str(button))
 

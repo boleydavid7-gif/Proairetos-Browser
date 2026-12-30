@@ -11,16 +11,18 @@
 - **Tab row**: the selected tab joins the toolbar under it. Tabs drag to another place, close with the middle button and
   move with the arrow keys; a right-click opens Firefox's own tab menu. **All tabs** at the end finds open and recently
   closed tabs. These are Firefox's real tabs: session restore, shortcuts and extensions work as before.
-- **Sidebar**: icons, icons with names, or open to 220 px. Home, Workspaces, Apps, Bookmarks, History, Downloads, Tabs from
-  other devices and Extensions can be added, removed and put in order by dragging. Their panels are Firefox's own sidebar,
-  so they push the page aside and take the width you drag them to.
-- **New tab page**: the logo, a search field and shortcuts. **Continue browsing** (tabs closed lately) and the **ProairetOS
-  wallpaper** are off until chosen. No news, ads or sponsored shortcuts.
+- **Browsing spaces**, at the row's start: Zen's workspaces, each with its own tabs, name and icon.
+- **Toolbar**: the address bar, downloads while there are any, the ProairetOS Hub and the Vela button, whose menu has Home,
+  Bookmarks, History, Downloads, Tabs from other devices, Extensions and the settings. What they open lies over the page.
+- **New tab page**: the logo, a search field and shortcuts. **Continue browsing** (tabs closed lately), another
+  device's tabs, what is coming up and the **ProairetOS wallpaper** are off until chosen. No news, ads or sponsored shortcuts.
 - **Colors**: the system's light or dark scheme and accent; in a ProairetOS session the palette chosen there. Vela's own
   charcoal and gold is the other choice.
-- **With ProairetOS**: its pages open in its own windows, and load in Vela when it does not answer. The page menu has Send to
-  Capture and Save to Mneme. Sync goes through the ProairetOS account, sealed, off until turned on, never from a private window.
-- **Vela settings** (`about:vela`): appearance, sidebar, new tab page, ProairetOS, sync, and security and privacy from
+- **With ProairetOS**: its pages open in its own windows, and load in Vela when it does not answer. The **Hub** shows the
+  account and sync, what is coming up, Quick Capture, recent downloads and another device's tabs. **Capture**, in the address
+  bar and the page menu, saves a page or its selected words as Do, Remember, Make time or Thinking. The page menu also has
+  Save to Mneme. Sync goes through the ProairetOS account, sealed, off until turned on, never from a private window.
+- **Vela settings** (`about:vela`): appearance, new tab page, ProairetOS, sync, and security and privacy from
   Firefox's own records.
 
 Light: [docs/vela/vela-light.png](docs/vela/vela-light.png). Match system colors: [docs/vela/vela-system-colors.png](docs/vela/vela-system-colors.png).
@@ -32,11 +34,10 @@ Every measure, color and motion comes from one system: [docs/VELA_DESIGN_SYSTEM.
 
 | File | What it is |
 | --- | --- |
-| `scripts/vela-native.js` | The tab row, the Vela button and the page menu |
-| `scripts/vela/` | Vela's modules (sidebar, colors, sync, hand-off, security, new tab page), panels and `about:vela` |
+| `scripts/vela-native.js` | The tab row, the toolbar's own buttons and the page menu |
+| `scripts/vela/` | Vela's modules (flyout, Hub, Capture, colors, sync, hand-off, security, new tab page) and `about:vela` |
 | `scripts/vela/tokens.css` | The design system's values; the other `scripts/vela-*.css` sheets read them |
 | `scripts/test/` | Tests in the real browser: `scripts/test/run.sh <patched release>` |
-| `scripts/update-vela-apps.mjs` | Refresh the app catalog and icons from a Proairetos checkout |
 | `scripts/vela-home.css` | The new tab page; `build-vela-home.py` puts the logo and wordmark inside it |
 | `scripts/vela.svg`, `vela-wordmark.svg`, `vela-icons/` | Logo, wordmark (drawn by `make-vela-wordmark.py`), line icons |
 | `scripts/fonts/` | EB Garamond for the wordmark (SIL Open Font License, `OFL-EB-Garamond.txt`) |
@@ -44,7 +45,7 @@ Every measure, color and motion comes from one system: [docs/VELA_DESIGN_SYSTEM.
 | `configs/branding/` | App icons and About-window art |
 
 Vela's layout depends on these Zen settings, which are set in place in `prefs/`: `zen.view.use-single-toolbar` and
-`zen.view.sidebar-expanded` off (the two-row window with a narrow sidebar), `zen.view.show-newtab-button-top` off
+`zen.view.sidebar-expanded` off (the two-row window; Zen's own sidebar stays out of sight), `zen.view.show-newtab-button-top` off
 (new tabs open at the end of the row), `zen.urlbar.replace-newtab` off (the new tab page, not a floating address
 bar), `zen.urlbar.behavior` normal, and `zen.welcome-screen.seen` on (Zen's own first-run welcome is skipped).
 
@@ -100,10 +101,9 @@ The underlying preferences are also available in `about:config`:
 | Preference | What it controls | Default |
 | --- | --- | --- |
 | `vela.theme.colors` | `system` or `vela` | `system` |
-| `vela.rail.hidden` | No sidebar | `false` |
-| `vela.rail.expanded`, `vela.rail.labels` | Names beside, or under, the sidebar's icons | `false` |
-| `vela.rail.items` | The sidebar's places, in order (JSON) | |
-| `vela.home.continue`, `vela.home.wallpaper` | Continue browsing, and the ProairetOS wallpaper, on the new tab page | `false` |
+| `vela.hub.show`, `vela.hub.upcoming` | The ProairetOS Hub in the toolbar, and what is coming up in it | `true` |
+| `vela.capture.button` | Capture in the address bar | `true` |
+| `vela.home.continue`, `vela.home.devices`, `vela.home.upcoming`, `vela.home.wallpaper` | Continue browsing, another device's tabs, what is coming up, and the ProairetOS wallpaper, on the new tab page | `false` |
 | `vela.mods.findbar` | Find-in-page refinement | `true` |
 | `vela.mods.urlbar` | Address bar results refinement | `true` |
 | `vela.mods.menus` | Menu refinement | `true` |

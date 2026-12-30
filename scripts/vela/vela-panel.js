@@ -1,9 +1,10 @@
-/* The sidebar's panels: workspaces, apps, downloads and tabs from other devices. Each shows what the browser holds now
- * and follows it while the panel is open. Bookmarks and History are Firefox's own panels.
+/* What the flyout under the toolbar shows (VelaFlyout.sys.mjs): browsing spaces, downloads and tabs from other devices here,
+ * the Hub and Capture in files of their own. Each shows what the browser holds now and follows it while it is open.
  */
-import { el, icon, button, iconButton, browserWindow, say, ask, followColors, watchPref, size, number, listKeys } from "chrome://browser/content/vela/dom.js";
+import { el, icon, button, iconButton, browserWindow, say, ask, followColors, size, number, listKeys } from "chrome://browser/content/vela/dom.js";
 
 const owner = browserWindow();
+const flyout = owner.velaFlyout;
 const panel = document.getElementById("panel");
 const onClose = run => window.addEventListener("unload", run, { once: true });
 const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
@@ -20,7 +21,7 @@ function redraw(list, ...children) {
 function workspaces() {
   const manager = owner.gZenWorkspaces;
   if (!manager?.workspaceEnabled || manager.privateWindowOrDisabled) {
-    panel.append(empty(isPrivate ? "Private windows have no workspaces." : "Workspaces are off in Browser settings."));
+    panel.append(empty(isPrivate ? "Private windows have no browsing spaces." : "Browsing spaces are off in Browser settings."));
     return;
   }
   const list = el("ul", { class: "v-list" });
@@ -41,13 +42,13 @@ function workspaces() {
     const current = space.uuid === manager.activeWorkspace;
     const tabs = [...manager.allStoredTabs].filter(tab => !tab.closing && !tab.hasAttribute("zen-empty-tab") && !tab.hasAttribute("zen-essential") && tab.getAttribute("zen-workspace-id") === space.uuid).length;
     if (renaming === space.uuid) {
-      const field = el("input", { class: "v-field", value: space.name, maxlength: 60, "aria-label": "Workspace name", onblur: () => { if (renaming && field.value !== space.name) name(field); },
+      const field = el("input", { class: "v-field", value: space.name, maxlength: 60, "aria-label": "Space name", onblur: () => { if (renaming && field.value !== space.name) name(field); },
         onkeydown: event => { if (event.key === "Enter") name(field); if (event.key === "Escape") { event.stopPropagation(); renaming = null; draw(); } } });
       queueMicrotask(() => { field.focus(); field.select(); });
       return el("li", { class: "v-item", "data-key": space.uuid }, mark(space), field);
     }
     return el("li", { class: "v-item", "data-key": space.uuid, "aria-current": current && "true" },
-      el("button", { type: "button", class: "v-item__open", "aria-current": current && "true", onclick: () => void manager.changeWorkspaceWithID(space.uuid) },
+      el("button", { type: "button", class: "v-item__open", "aria-current": current && "true", onclick: () => { flyout.close(); if (!current) void manager.changeWorkspaceWithID(space.uuid); } },
         mark(space), el("span", { class: "v-item__text" }, el("span", {}, space.name), el("small", {}, tabs === 1 ? "1 tab" : `${number(tabs)} tabs`))),
       el("span", { class: "v-item__actions" },
         iconButton("edit", `Rename ${space.name}`, () => { renaming = space.uuid; draw(); }),
@@ -57,15 +58,15 @@ function workspaces() {
         }))));
   };
   const draw = () => { const all = manager.getWorkspaces(); redraw(list, ...all.map(space => row(space, all))); };
-  const add = button("New workspace", async () => {
+  const add = button("New space", async () => {
     const all = manager.getWorkspaces();
-    let title = "Workspace", at = 1;
-    while (all.some(space => space.name === title)) title = `Workspace ${(at += 1)}`;
+    let title = "Space", at = 1;
+    while (all.some(space => space.name === title)) title = `Space ${(at += 1)}`;
     const made = await manager.createAndSaveWorkspace(title);
     renaming = made?.uuid ?? null;
     draw();
     // Entering the new workspace hands the keyboard to its page once the switch is done; the name comes first.
-    const back = () => requestAnimationFrame(() => { if (renaming) { owner.SidebarController.browser?.focus(); list.querySelector(".v-field")?.focus(); } });
+    const back = () => requestAnimationFrame(() => { if (renaming) { flyout.focus(); list.querySelector(".v-field")?.focus(); } });
     owner.addEventListener("TabSwitchDone", back, { once: true });
     setTimeout(() => owner.removeEventListener("TabSwitchDone", back), 2000);
   });
@@ -81,28 +82,6 @@ function workspaces() {
     for (const each of names) owner.removeEventListener(each, soon);
     for (const each of tabs) owner.gBrowser.tabContainer.removeEventListener(each, soon);
   });
-}
-
-// ---------- Apps ----------
-function apps() {
-  const { VelaApps } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaApps.sys.mjs");
-  const list = el("ul", { class: "v-list" });
-  const search = el("input", { type: "search", class: "v-search", placeholder: "Search", "aria-label": "Search apps", oninput: () => draw(),
-    onkeydown: event => { if (event.key === "Enter") list.querySelector("button")?.click(); if (event.key === "ArrowDown") { event.preventDefault(); list.querySelector("button")?.focus(); } } });
-  const row = app => el("li", { class: "v-item", "data-key": app.id },
-    el("button", { type: "button", class: "v-item__open", onclick: () => VelaApps.open(owner, app.id) },
-      el("img", { class: "v-app", src: VelaApps.icon(app.id), alt: "" }), el("span", { class: "v-item__text" }, el("span", {}, app.name), el("small", {}, app.line))),
-    el("span", { class: "v-item__actions" }, iconButton("pin", app.pinned ? `Unpin ${app.name}` : `Pin ${app.name}`, () => VelaApps.setPinned(app.id, !app.pinned), { "aria-pressed": String(app.pinned) })));
-  const draw = () => {
-    const found = VelaApps.list(search.value);
-    const pinned = found.filter(app => app.pinned), rest = found.filter(app => !app.pinned);
-    redraw(list, found.length ? [...pinned.map(row), pinned.length && rest.length ? el("li", { class: "v-gap", role: "separator" }) : null, ...rest.map(row)] : el("li", {}, empty("No apps found.")));
-  };
-  panel.append(el("div", { class: "v-top" }, search), list);
-  listKeys(list);
-  draw();
-  watchPref("vela.apps.", draw);
-  search.focus();
 }
 
 // ---------- Downloads ----------
@@ -218,9 +197,45 @@ function devices() {
   onClose(VelaSync.onChange(draw));
 }
 
-const PANELS = { workspaces: ["Workspaces", workspaces], apps: ["Apps", apps], downloads: ["Downloads", downloads], devices: ["Tabs from other devices", devices] };
+/** The newest finished downloads as rows, for the Hub, drawn again whenever one ends, goes or comes. */
+async function latestDownloads(most, draw) {
+  const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
+  const { DownloadsCommon } = ChromeUtils.importESModule("moz-src:///browser/components/downloads/DownloadsCommon.sys.mjs");
+  const all = await Downloads.getList(isPrivate ? Downloads.PRIVATE : Downloads.PUBLIC);
+  const show = async () => {
+    const done = (await all.getAll()).filter(each => each.succeeded && each.target.exists).sort((a, b) => (b.startTime?.getTime() ?? 0) - (a.startTime?.getTime() ?? 0)).slice(0, most);
+    draw(done.map(each => {
+      const name = PathUtils.filename(each.target.path);
+      return el("li", { class: "v-item" },
+        el("button", { type: "button", class: "v-item__open", title: name, onclick: () => { flyout.close(); void DownloadsCommon.openDownload(each, { openWhere: "tab" }).catch(console.warn); } },
+          icon("file"), el("span", { class: "v-item__text" }, el("span", {}, name), each.target.size > 0 && el("small", {}, size(each.target.size)))),
+        el("span", { class: "v-item__actions" }, iconButton("folder", `Show ${name} in its folder`, () => void each.showContainingDirectory().catch(() => say("Couldn’t open the folder.")))));
+    }));
+  };
+  const view = { onDownloadAdded() {}, onDownloadChanged: each => { if (each.stopped) void show(); }, onDownloadRemoved: () => void show() };
+  await all.addView(view);
+  await show();
+  return () => void all.removeView(view);
+}
+
+const PANELS = {
+  spaces: ["Browsing spaces", workspaces], downloads: ["Downloads", downloads], devices: ["Tabs from other devices", devices],
+  hub: ["ProairetOS", async () => (await import("chrome://browser/content/vela/vela-hub.js")).hub(panel, { onClose, latestDownloads })],
+  capture: ["Capture", async () => (await import("chrome://browser/content/vela/vela-capture.js")).capture(panel)],
+};
 followColors();
-const [title, start] = PANELS[new URLSearchParams(location.search).get("panel")] ?? PANELS.apps;
+const name = new URLSearchParams(location.search).get("panel");
+const [title, start] = PANELS[name] ?? PANELS.spaces;
 document.title = title;
+document.body.dataset.panel = name;
 panel.setAttribute("aria-label", title);
-void start();
+if (!["hub", "capture"].includes(name)) panel.append(el("div", { class: "v-head v-head--page" }, el("h1", {}, title)));
+// The flyout is as tall as what it holds; past that the page scrolls.
+new ResizeObserver(() => flyout?.fit(panel.scrollHeight)).observe(panel);
+new MutationObserver(() => flyout?.fit(panel.scrollHeight)).observe(panel, { childList: true, subtree: true, attributes: true, characterData: true });
+window.addEventListener("keydown", event => { if (event.key === "Escape" && !event.defaultPrevented && !document.querySelector("dialog[open]")) flyout?.close(); });
+flyout?.focus();
+Promise.resolve(start()).then(() => {
+  document.body.setAttribute("data-ready", "true");
+  if (document.activeElement === document.body) panel.querySelector("input, .v-item[aria-current] button, button:not(:disabled)")?.focus();
+}).catch(error => { console.error("Vela: a flyout could not be drawn", error); panel.append(empty("Couldn’t read this.")); });

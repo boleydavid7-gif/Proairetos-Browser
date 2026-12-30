@@ -1,5 +1,7 @@
-/* What Vela adds to the new tab page (Firefox's own page, styled by vela-home.css), both off until chosen:
+/* What Vela adds to the new tab page (Firefox's own page, styled by vela-home.css), all off until chosen:
  *   vela.home.continue    Continue browsing: tabs closed lately on this device, and the last session
+ *   vela.home.devices     tabs open on another of the person's devices, from browser sync
+ *   vela.home.upcoming    what is coming up in ProairetOS in the next 24 hours, titles and times only
  *   vela.home.wallpaper   the wallpaper ProairetOS shows now
  * The page runs in a process of its own and can read neither, so this side hands it only what it draws
  * (VelaHomeChild.sys.mjs). A private window's page gets nothing about tabs, and its tabs are never listed.
@@ -10,11 +12,16 @@ ChromeUtils.defineESModuleGetters(lazy, {
   PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
   SessionStore: "moz-src:///browser/components/sessionstore/SessionStore.sys.mjs",
   VelaBridge: "chrome://browser/content/vela/VelaBridge.sys.mjs",
+  VelaHub: "chrome://browser/content/vela/VelaHub.sys.mjs",
+  VelaSync: "chrome://browser/content/vela/VelaSync.sys.mjs",
+  whenWords: "chrome://browser/content/vela/VelaHub.sys.mjs",
   clearInterval: "resource://gre/modules/Timer.sys.mjs",
   setInterval: "resource://gre/modules/Timer.sys.mjs",
 });
 const CONTINUE = "vela.home.continue";
 const WALLPAPER = "vela.home.wallpaper";
+const DEVICES = "vela.home.devices";
+const UPCOMING = "vela.home.upcoming";
 const CLOSED = "sessionstore-closed-objects-changed";
 /** The page's colors decide the wallpaper's veil, so they are followed too. */
 const WATCHED = ["vela.home.", "vela.theme."];
@@ -42,13 +49,29 @@ const watcher = {
       void lookAtWallpaper();
       return;
     }
+    if (topic === "nsPref:changed") followOthers();
     // Recently closed tabs change only what a page that shows them draws.
     if (topic === CLOSED && !on(CONTINUE)) return;
     for (const page of pages) void page.send();
   },
 };
+let stopHub = null;
+let stopSync = null;
+let coming = null;
+/** Follows what is coming up and the other devices only while a page that is not private shows them. */
+function followOthers() {
+  const shown = [...pages].some(page => !page.isPrivate);
+  if ((shown && on(UPCOMING)) !== Boolean(stopHub)) {
+    stopHub = stopHub ? (stopHub(), null) : lazy.VelaHub.follow(value => { coming = value; for (const page of pages) void page.send(); });
+    if (!stopHub) coming = null;
+  }
+  if ((shown && on(DEVICES)) !== Boolean(stopSync)) {
+    stopSync = stopSync ? (stopSync(), null) : lazy.VelaSync.onChange(() => { for (const page of pages) void page.send(); });
+  }
+}
 /** Looks for a new wallpaper only while a new tab page is open and shows it. */
 function watch() {
+  followOthers();
   const wanted = pages.size > 0 && on(WALLPAPER) && Boolean(lazy.VelaBridge.folder);
   if (wanted === Boolean(timer)) return;
   if (wanted) { timer = lazy.setInterval(lookAtWallpaper, LOOK); void lookAtWallpaper(); }
@@ -85,11 +108,21 @@ async function closedTabs() {
   return Promise.all([...found.values()].map(async ({ href, ...tab }) => ({ ...tab, icon: await iconOf(href) })));
 }
 
+/** The newest tabs of the device used last. */
+async function deviceTabs() {
+  const { on: syncing, devices } = lazy.VelaSync.status;
+  const device = syncing ? devices.filter(each => each.windows.length).sort((a, b) => (b.at ?? 0) - (a.at ?? 0))[0] : null;
+  if (!device) return null;
+  const tabs = device.windows.flatMap(window => window.tabs).slice(0, MOST);
+  return { name: device.name, tabs: await Promise.all(tabs.map(async tab => ({ id: tab.url, title: tab.title || tab.url, host: URL.parse(tab.url)?.host.replace(/^www\./, "") ?? "", icon: await iconOf(tab.url) }))) };
+}
+
 export class VelaHomeParent extends JSWindowActorParent {
   /** The picture this page already has. */
   #given = 0;
 
   get #window() { return this.browsingContext?.top.embedderElement?.ownerDocument.defaultView ?? null; }
+  get isPrivate() { return this.#private; }
   get #private() { return !this.#window || lazy.PrivateBrowsingUtils.isWindowPrivate(this.#window); }
 
   actorCreated() {
@@ -112,7 +145,12 @@ export class VelaHomeParent extends JSWindowActorParent {
     const resume = tabs ? { tabs: await closedTabs(), session: lazy.SessionStore.canRestoreLastSession } : null;
     const wallpaper = !on(WALLPAPER) || !picture ? null : picture.at === this.#given ? { at: picture.at } : picture;
     this.#given = wallpaper?.at ?? 0;
-    return { resume, wallpaper };
+    const device = on(DEVICES) && !this.#private ? await deviceTabs() : null;
+    const next = on(UPCOMING) && !this.#private && ["signed-in", "local"].includes(coming?.account) ? {
+      tabs: (coming.next ?? []).slice(0, 4).map((each, at) => ({ id: `next-${at}`, title: each.title, host: lazy.whenWords(each) })),
+      empty: coming.next === null ? "Couldn’t read your schedule." : coming.whole ? "Nothing in the next 24 hours." : "Part of your schedule couldn’t be read.",
+    } : null;
+    return { resume, device, next, wallpaper };
   }
   async send() {
     try { this.sendAsyncMessage("VelaHome:Show", await this.#what()); } catch { /* The page closed meanwhile. */ }
@@ -120,7 +158,14 @@ export class VelaHomeParent extends JSWindowActorParent {
   receiveMessage({ name, data }) {
     if (name === "VelaHome:Read") return this.#what();
     const window = this.#window;
-    if (!window || this.#private || !on(CONTINUE)) return null;
+    if (!window || this.#private) return null;
+    if (name === "VelaHome:OpenNext" && on(UPCOMING)) void lazy.VelaBridge.open("https://proairetos.com/calendar");
+    // Only a tab that device still shows; the page cannot name an address of its own.
+    if (name === "VelaHome:OpenDevice" && on(DEVICES)) {
+      const tab = lazy.VelaSync.status.devices.flatMap(each => each.windows.flatMap(one => one.tabs)).find(each => each.url === data?.id);
+      if (tab) lazy.VelaSync.openTabs(window, [tab]);
+    }
+    if (!on(CONTINUE)) return null;
     if (name === "VelaHome:Reopen" && Number.isInteger(data?.id)) lazy.SessionStore.undoCloseById(data.id, false, window);
     if (name === "VelaHome:RestoreSession" && lazy.SessionStore.canRestoreLastSession) void lazy.SessionStore.restoreLastSession();
     return null;
@@ -139,6 +184,4 @@ export const VelaHome = {
     });
     if (on(WALLPAPER)) void lazy.VelaBridge.wantWallpaper(true);
   },
-  /** Whether this ProairetOS hands over its wallpaper. */
-  async hasWallpaper() { return (await lazy.VelaBridge.about()).can.includes("wallpaper"); },
 };

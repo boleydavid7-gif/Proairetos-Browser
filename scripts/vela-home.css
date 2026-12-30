@@ -177,6 +177,8 @@ main.newtab-main > .vela-resume { padding-block-start: var(--vela-space-8) !impo
 .vela-resume__head { display: flex; align-items: center; min-height: var(--vela-control); padding: 0 var(--vela-space-3) var(--vela-space-1); }
 .vela-resume h2 { flex: 1; margin: 0; font: var(--vela-strong) var(--vela-body)/var(--vela-body-line) var(--vela-font); }
 .vela-resume ul { margin: 0; padding: var(--vela-space-1); border: 1px solid var(--vela-hairline); border-radius: var(--vela-radius-card); background: var(--vela-surface); list-style: none; }
+.vela-resume + .vela-resume { padding-block-start: var(--vela-space-6) !important; }
+.vela-resume p { margin: 0; padding: 0 var(--vela-space-3); color: var(--vela-muted); font: var(--vela-label)/var(--vela-label-line) var(--vela-font); }
 .vela-resume li { margin: 0; }
 .vela-resume button { appearance: none; border: 0; border-radius: var(--vela-radius); background: none; color: var(--vela-text); font: var(--vela-label)/var(--vela-label-line) var(--vela-font); transition: background-color var(--vela-fast); }
 .vela-resume li button { display: flex; align-items: center; gap: var(--vela-space-3); width: 100%; min-height: var(--vela-control-large); padding: 0 var(--vela-space-3); text-align: start; }

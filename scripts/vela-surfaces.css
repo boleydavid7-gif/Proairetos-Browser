@@ -113,6 +113,10 @@
 .vela-all-tabs-row:is(:hover, [selected], :focus-within) .vela-all-tabs-close { opacity: 1; }
 .vela-all-tabs-heading { margin: 0; padding: var(--vela-space-2) var(--vela-space-3) var(--vela-space-1); color: var(--vela-muted); font-size: var(--vela-caption); line-height: var(--vela-caption-line); }
 
+/* ---------- The flyout under the toolbar (VelaFlyout.sys.mjs) ---------- */
+#vela-flyout { --panel-padding: 0; }
+#vela-flyout > browser { display: block; width: min(360px, calc(100vw - 24px)); border-radius: var(--vela-radius-panel); }
+
 /* ---------- A tab's details, on pointing at it ---------- */
 #vela-tab-hover { --panel-padding: 0; pointer-events: none; }
 .vela-tab-hover-body { width: 260px; max-width: 80vw; padding: var(--vela-space-2) var(--vela-space-3); color: var(--vela-text); font: var(--vela-label)/var(--vela-label-line) var(--vela-font); }

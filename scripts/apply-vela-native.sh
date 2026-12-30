@@ -34,7 +34,6 @@ assets = [("vela-native.js", "vela-native.js"), ("vela-logo.svg", "vela.svg"), (
           ("fonts/eb-garamond-500.woff2", "fonts/eb-garamond-500.woff2")]
 assets += [("vela/" + part.name, "vela/" + part.name) for part in sorted(Path("scripts/vela").iterdir()) if part.is_file()]
 assets += [("vela/pages.css", "../engine/.vela-pages.css")]
-assets += [("vela-apps/" + icon.name, "vela-apps/" + icon.name) for icon in sorted(Path("scripts/vela-apps").iterdir())]
 assets += [("vela-icons/" + icon.name, "vela-icons/" + icon.name) for icon in sorted(Path("scripts/vela-icons").glob("*.svg"))]
 
 lines = m.splitlines(keepends=True)

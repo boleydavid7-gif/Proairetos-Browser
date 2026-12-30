@@ -1,6 +1,6 @@
 /* Vela's design system: every measure, color, state and motion the browser's own surfaces use.
  *
- * The one place these are set. The window (vela-chrome.css), the sidebar's panels and about:vela (vela-page.css) and
+ * The one place these are set. The window (vela-chrome.css), the flyout's pages and about:vela (vela-page.css) and
  * the new tab page (vela-home.css, where build-vela-home.py writes this sheet in) all read them; a new part takes a
  * token, never a size or color of its own. docs/VELA_DESIGN_SYSTEM.md says what each is for.
  */
@@ -41,13 +41,10 @@
   --vela-control: 32px;
   --vela-control-large: 40px;
 
-  /* The window: the tab row, a tab in it, the toolbar, and the sidebar folded, with names under its icons, and open. */
+  /* The window: the tab row, a tab in it, and the toolbar. */
   --vela-tab-row: 40px;
   --vela-tab: 36px;
   --vela-toolbar: 44px;
-  --vela-rail: 48px;
-  --vela-rail-labels: 80px;
-  --vela-rail-expanded: 220px;
 
   /* Corners: controls, cards and panels. A field that takes typing at the top of the window is a pill. */
   --vela-radius-small: 4px;

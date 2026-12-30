@@ -3,7 +3,9 @@
  * Builds the parts Zen does not have around Zen's own toolbar and sidebar:
  *   - #vela-tabstrip: the tab row. It shows Firefox's real tabs (gBrowser), which stay where Zen keeps them;
  *     nothing here moves or replaces tabbrowser-tabs.
- *   - The sidebar's rail (VelaRail.sys.mjs), the page menu's Capture and Mneme, and the Vela button.
+ *   - The toolbar's own buttons: browsing spaces, downloads, the ProairetOS Hub, Capture in the address bar and the Vela
+ *     button. What they open is one flyout (VelaFlyout.sys.mjs); bookmarks and history are Firefox's own sidebar.
+ *   - The page menu's Capture and Mneme.
  * Styles: vela-chrome.css on the design system, vela/tokens.css. Settings: about:vela and prefs/zen/vela.yaml.
  */
 (() => {
@@ -16,10 +18,10 @@
   const { VelaBridge } = ChromeUtils.importESModule(VELA + "VelaBridge.sys.mjs");
   const { VelaPages } = ChromeUtils.importESModule(VELA + "VelaPages.sys.mjs");
   const { VelaSync } = ChromeUtils.importESModule(VELA + "VelaSync.sys.mjs");
-  const { VelaApps } = ChromeUtils.importESModule(VELA + "VelaApps.sys.mjs");
+  const { VelaFlyout } = ChromeUtils.importESModule(VELA + "VelaFlyout.sys.mjs");
   const { VelaHome } = ChromeUtils.importESModule(VELA + "VelaHome.sys.mjs");
-  const { VelaPalette } = ChromeUtils.importESModule(VELA + "VelaPalette.sys.mjs");
-  const { VelaRail } = ChromeUtils.importESModule(VELA + "VelaRail.sys.mjs");
+  const { VelaHub } = ChromeUtils.importESModule(VELA + "VelaHub.sys.mjs");
+  const { VelaPalette, mirrorColors } = ChromeUtils.importESModule(VELA + "VelaPalette.sys.mjs");
   // Before any tab loads, so an about:vela tab left open last time comes back.
   VelaPages.register();
   VelaHome.register();
@@ -82,8 +84,10 @@
     /* ---------- Tab row ---------- */
     const strip = xul("hbox", { id: "vela-tabstrip" });
     const lead = xul("hbox", { id: "vela-tabstrip-lead" });
-    const railToggle = button({ id: "vela-rail-toggle", label: "Expand sidebar" }, () => rail.toggle());
-    lead.append(railToggle);
+    // Browsing spaces are Zen's workspaces; the one in use stands on the button by its icon or first letter.
+    const spacesButton = button({ id: "vela-spaces-button", label: "Browsing spaces" }, () => show("spaces"));
+    spacesButton.append(Object.assign(document.createElementNS("http://www.w3.org/1999/xhtml", "span"), { className: "vela-space-mark" }));
+    lead.append(spacesButton);
     const tabsBox = xul("hbox", { id: "vela-tabs", role: "tablist", "aria-label": "Tabs" });
     const newTab = button({ id: "vela-new-tab", label: "New tab", tooltiptext: "New tab (Ctrl+T)" }, () => {
       if (window.BrowserCommands?.openTab) window.BrowserCommands.openTab();
@@ -289,7 +293,6 @@
       // Background loading and audio events must not yank the strip away from the user.
       if (selected && selected !== lastSelectedItem && !dragState) selected.scrollIntoView({ block: "nearest", inline: "nearest" });
       lastSelectedItem = selected;
-      rail?.update();
     }
 
     // A narrower window keeps the selected tab in sight.
@@ -437,7 +440,7 @@
     // Zen's spaces show and hide tabs as one moves between them.
     for (const name of ["ZenWorkspaceChanged", "ZenWorkspacesUIUpdate"]) window.addEventListener(name, scheduleTabs, { signal });
 
-    /* ---------- Sidebar (VelaRail.sys.mjs) ---------- */
+    /* ---------- Vela's own places ---------- */
     const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
     const privateWindow = PrivateBrowsingUtils.isWindowPrivate(window);
     const tabContainer = tab => Number(tab?.getAttribute("usercontextid") || 0);
@@ -445,19 +448,57 @@
     const openVela = (section = "") => window.switchToTabHavingURI("about:vela" + (section && "#" + section), true, {
       triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(), ignoreFragment: "whenComparingAndReplace",
     });
-    const rail = new VelaRail(window, {
-      xul, signal, watchPref, openVela, cleanup: run => cleanups.push(run),
-      shaped: shape => {
-        const text = shape === "hidden" ? "Show sidebar" : shape === "expanded" ? "Collapse sidebar" : "Expand sidebar";
-        railToggle.setAttribute("tooltiptext", text);
-        railToggle.setAttribute("aria-label", text);
-      },
-    });
+    // The sidebar's places had settings of their own until Vela had none (December 2026).
+    for (const name of [...Services.prefs.getChildList("vela.rail."), ...Services.prefs.getChildList("vela.apps.")]) Services.prefs.clearUserPref(name);
+    // Firefox's own panels, opened when asked for, take the colors in use.
+    window.addEventListener("SidebarShown", () => {
+      const { contentWindow: panel, contentDocument } = window.SidebarController.browser ?? {};
+      if (contentDocument?.documentElement.classList.contains("sidebar-panel")) panel.addEventListener("unload", mirrorColors(window, contentDocument.documentElement), { once: true });
+    }, { signal });
+
+    /* ---------- The flyout (VelaFlyout.sys.mjs) ---------- */
+    const flyout = new VelaFlyout(window, { xul, cleanup: run => cleanups.push(run) });
+    const NAMES = { spaces: "Browsing spaces", hub: "ProairetOS", capture: "Capture", downloads: "Downloads", devices: "Tabs from other devices" };
+    const anchorOf = { spaces: () => spacesButton, hub: () => hubButton, capture: () => captureButton, downloads: () => downloadsButton };
+    function show(name, data = null) {
+      const wanted = anchorOf[name]?.();
+      flyout.toggle(name, wanted?.getBoundingClientRect().width ? wanted : velaButton, NAMES[name], data);
+    }
+    // What its pages use.
+    Object.assign(window, { velaFlyout: flyout, velaShow: show, velaSettings: openVela, velaOpen: (address, needs) => void send(address, needs) });
+
+    /** The space in use, by its icon and name. */
+    function markSpace() {
+      const manager = window.gZenWorkspaces;
+      const list = manager?.workspaceEnabled && !manager.privateWindowOrDisabled ? manager.getWorkspaces() : [];
+      const current = list.find(space => space.uuid === manager.activeWorkspace);
+      const mark = spacesButton.querySelector(".vela-space-mark");
+      const icon = current?.icon ?? "";
+      const drawn = /^chrome:\/\/browser\/skin\/zen-icons\/[\w./-]+\.svg$/.test(icon);
+      lead.hidden = !list.length;
+      mark.textContent = !current || drawn ? "" : icon && icon.length <= 8 ? icon : (Array.from(current.name.trim())[0] ?? "").toUpperCase();
+      mark.style.setProperty("--icon", drawn ? `url("${icon}")` : "none");
+      const text = current ? `Browsing space: ${current.name}` : NAMES.spaces;
+      spacesButton.setAttribute("aria-label", text);
+      spacesButton.setAttribute("tooltiptext", text);
+    }
+    for (const name of ["ZenWorkspaceChanged", "ZenWorkspacesUIUpdate", "ZenWorkspaceDataChanged"]) window.addEventListener(name, markSpace, { signal });
+    markSpace();
+
+    /** Opens an address in ProairetOS when it can (`needs` is what its version has to know), else in a tab here. */
+    async function send(address, needs, browser = window.gBrowser.selectedBrowser) {
+      const userContextId = tabContainer(window.gBrowser.getTabForBrowser(browser));
+      if (VelaBridge.app && Services.prefs.getBoolPref("vela.proairetos.openInApp", true)) {
+        const { can } = await VelaBridge.about();
+        if ((!needs || can.includes(needs)) && await VelaBridge.open(address)) return;
+      }
+      openInVela(address, userContextId);
+    }
 
     /* ---------- The page menu: Capture, Mneme and ProairetOS ----------
-     * What was right-clicked goes along: the selected words, else the link, else the page. The words travel in the
-     * address's # part, which no server receives; in the ProairetOS session they go straight to the app. Private
-     * windows have none of these: nothing leaves one for ProairetOS.
+     * What was right-clicked goes along: the selected words, else the link, else the page. Capture shows it to look over
+     * first. An address carries words in its # part, which no server receives. Private windows have none of these: nothing
+     * leaves one for ProairetOS.
      */
     const pageMenu = document.getElementById("contentAreaContextMenu");
     const savePage = document.getElementById("context-savepage");
@@ -479,18 +520,9 @@
         // A picture, a video or a field has a menu of its own; the page is offered where Firefox offers to save it.
         return page && !context.inFrame && !savePage.hidden ? { what: "page", text: "", url: page.href, title } : null;
       };
-      const send = async (address, needs) => {
-        const browser = gContextMenu?.browser || window.gBrowser.selectedBrowser;
-        const userContextId = tabContainer(window.gBrowser.getTabForBrowser(browser));
-        if (VelaBridge.app && Services.prefs.getBoolPref("vela.proairetos.openInApp", true)) {
-          const { can } = await VelaBridge.about();
-          if ((!needs || can.includes(needs)) && await VelaBridge.open(address)) return;
-        }
-        openInVela(address, userContextId);
-      };
       const toCapture = item("vela-send-to-capture", () => {
         const what = picked();
-        if (what) void send(VelaBridge.captureAddress([what.text || what.title, what.url].filter(Boolean).join("\n")), "capture");
+        if (what) show("capture", { title: what.title || what.url, text: what.text, url: what.url });
       });
       const toMneme = item("vela-save-to-mneme", async () => {
         const what = picked();
@@ -498,7 +530,7 @@
         const page = what.what === "link" ? { title: what.title || what.url, url: what.url } : { title: what.title, url: what.url, text: what.text };
         // Older versions of ProairetOS read a shorter address and only the page's name and address.
         const address = VelaBridge.noteAddress(page);
-        await send(address, what.text || address.length > 4096 ? "note-text" : null);
+        await send(address, what.text || address.length > 4096 ? "note-text" : null, gContextMenu?.browser);
       });
       const linkThere = item("vela-link-in-proairetos", async () => {
         const link = webPageURL(gContextMenu?.linkURL)?.href;
@@ -518,7 +550,7 @@
         const name = { selection: "selection", link: "link", page: "page" }[what?.what];
         toCapture.hidden = !what || !Services.prefs.getBoolPref("vela.proairetos.capture", true);
         toMneme.hidden = !what || !Services.prefs.getBoolPref("vela.proairetos.mneme", true);
-        toCapture.setAttribute("label", `Send ${name} to Capture`);
+        toCapture.setAttribute("label", `Capture ${name}`);
         toMneme.setAttribute("label", `Save ${name} to Mneme`);
         const inSession = Boolean(VelaBridge.app);
         const link = gContextMenu?.onLink && VelaBridge.supports(gContextMenu.linkURL);
@@ -674,22 +706,94 @@
       type: "menu", label: "Vela", tooltiptext: "Vela", removable: "false",
     });
     const menu = xul("menupopup", { id: "vela-menu", position: "after_end" });
+    const sidebar = id => () => void window.SidebarController.toggle(id);
     for (const [id, label, run] of [
+      ["vela-menu-home", "Home", () => window.gBrowser.selectedBrowser.fixupAndLoadURIString("about:home", { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() })],
+      ["vela-menu-bookmarks", "Bookmarks", sidebar("viewBookmarksSidebar")],
+      ["vela-menu-history", "History", sidebar("viewHistorySidebar")],
+      ["vela-menu-downloads", "Downloads", () => show("downloads")],
+      ["vela-menu-devices", "Tabs from other devices", () => show("devices")],
+      ["vela-menu-extensions", "Extensions", () => window.BrowserAddonUI.openAddonsMgr()],
+      [],
       ["vela-menu-settings", "Vela settings", () => openVela()],
       ["vela-menu-security", "Security and privacy", () => openVela("security")],
-      ["vela-menu-proairetos", "Open Proairetos", () => VelaApps.open(window, "proairetos")],
       ["vela-menu-browser", "Browser settings", () => window.openPreferences()],
     ]) {
+      if (!id) { menu.append(xul("menuseparator")); continue; }
+      if (id === "vela-menu-devices" && privateWindow) continue;
       const item = xul("menuitem", { id, label });
       item.addEventListener("command", run);
       menu.append(item);
     }
     velaButton.append(menu);
 
+    const toolbarButton = (id, label, run) => {
+      const element = xul("toolbarbutton", { id, class: "toolbarbutton-1 chromeclass-toolbar-additional", label, tooltiptext: label, "aria-haspopup": "dialog", "aria-expanded": "false", removable: "false" });
+      element.addEventListener("command", run);
+      return element;
+    };
+    const hubButton = toolbarButton("vela-hub-button", NAMES.hub, () => show("hub"));
+    // Downloads stand in the toolbar from the first one of this window's time until the list is looked at after they end.
+    const downloadsButton = toolbarButton("vela-downloads-button", NAMES.downloads, () => { show("downloads"); });
+    downloadsButton.hidden = true;
+    void followDownloads();
+    async function followDownloads() {
+      const { Downloads } = ChromeUtils.importESModule("resource://gre/modules/Downloads.sys.mjs");
+      const list = await Downloads.getList(privateWindow ? Downloads.PRIVATE : Downloads.PUBLIC);
+      const known = new WeakSet(await list.getAll());
+      const running = new Set();
+      const note = download => {
+        if (known.has(download) && download.stopped && !running.has(download)) return;
+        if (download.stopped) running.delete(download); else running.add(download);
+        downloadsButton.hidden = false;
+        downloadsButton.toggleAttribute("vela-busy", running.size > 0);
+        const text = running.size ? `Downloads: ${running.size} in progress` : NAMES.downloads;
+        downloadsButton.setAttribute("tooltiptext", text);
+        downloadsButton.setAttribute("aria-label", text);
+      };
+      const view = { onDownloadAdded: note, onDownloadChanged: note, onDownloadRemoved: download => { running.delete(download); downloadsButton.toggleAttribute("vela-busy", running.size > 0); } };
+      if (signal.aborted) return;
+      await list.addView(view);
+      cleanups.push(() => void list.removeView(view));
+      document.getElementById("vela-flyout").addEventListener("popuphidden", event => {
+        if (event.target.getAttribute("vela-page") === "downloads" && !running.size) downloadsButton.hidden = true;
+      }, { signal });
+    }
+
+    // Capture in the address bar, before the bookmark star, while a page that can be captured is in view.
+    const captureButton = xul("hbox", { id: "vela-capture-button", role: "button", class: "urlbar-page-action", tooltiptext: "Capture this page", "aria-label": "Capture this page", "aria-haspopup": "dialog", hidden: "true" });
+    captureButton.append(xul("image", { class: "urlbar-icon" }));
+    const capturePage = async () => {
+      const browser = window.gBrowser.selectedBrowser;
+      const page = webPageURL(browser.currentURI?.spec);
+      if (!page || privateWindow) return;
+      let text = "";
+      try { text = ((await browser.finder.getInitialSelection())?.selectedText ?? "").trim(); } catch { /* The page is captured without it. */ }
+      if (window.gBrowser.selectedBrowser === browser) show("capture", { title: (browser.contentTitle || page.host).trim(), text, url: page.href });
+    };
+    captureButton.addEventListener("click", event => { if (event.button === 0) void capturePage(); });
+    captureButton.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); void capturePage(); } });
+    /** The Hub and the address bar's Capture belong to a ProairetOS session, never to a private window. */
+    function showOwnButtons() {
+      const here = !privateWindow && Boolean(VelaBridge.app);
+      hubButton.hidden = !here || !Services.prefs.getBoolPref("vela.hub.show", true);
+      captureButton.hidden = !here || !Services.prefs.getBoolPref("vela.capture.button", true) || !webPageURL(window.gBrowser.selectedBrowser.currentURI?.spec);
+    }
+    window.gBrowser.tabContainer.addEventListener("TabSelect", showOwnButtons, { signal });
+    const located = { onLocationChange: (browser, progress) => { if (progress.isTopLevel && browser === window.gBrowser.selectedBrowser) showOwnButtons(); } };
+    window.gBrowser.addTabsProgressListener(located);
+    cleanups.push(() => window.gBrowser.removeTabsProgressListener(located));
+    watchPref("vela.hub.show", showOwnButtons);
+    watchPref("vela.capture.button", showOwnButtons);
+
     function placeToolbarButtons() {
       const panelButton = document.getElementById("PanelUI-button");
-      if (panelButton && velaButton.nextSibling !== panelButton) panelButton.before(velaButton);
+      const own = [downloadsButton, hubButton, velaButton];
+      if (panelButton && own.some((each, at) => each.nextSibling !== (own[at + 1] ?? panelButton))) panelButton.before(...own);
+      const star = document.getElementById("star-button-box");
+      if (star && captureButton.nextSibling !== star) star.before(captureButton);
     }
+    showOwnButtons();
     placeToolbarButtons();
     // Zen rebuilds the toolbar when its layout settings change; put the buttons back where they belong.
     if (navBar) {
@@ -697,7 +801,7 @@
       toolbarWatch.observe(navBar, { childList: true });
       cleanups.push(() => toolbarWatch.disconnect());
     }
-    cleanups.push(() => velaButton.remove());
+    cleanups.push(() => { for (const each of [velaButton, hubButton, downloadsButton, captureButton]) each.remove(); });
 
     /* ---------- Address bar ---------- */
     // The open address bar is a top-layer popover; keep it on the field's own line, below Vela's tab row.
@@ -731,6 +835,7 @@
     if (!privateWindow) {
       VelaBridge.watchPages();
       VelaSync.start();
+      VelaHub.start();
       const { tabContainer: realTabs } = window.gBrowser;
       const tabsMoved = () => VelaSync.tabsChanged();
       for (const name of ["TabOpen", "TabClose", "TabAttrModified", "TabMove"]) realTabs.addEventListener(name, tabsMoved, { signal });

@@ -1,4 +1,4 @@
-/* Vela's own pages: about:vela and the sidebar's panels. Sizes, colors and motion come from tokens.css. */
+/* Vela's own pages: about:vela and what the flyout shows. Sizes, colors and motion come from tokens.css. */
 * { box-sizing: border-box; }
 html { color-scheme: light dark; height: 100%; }
 body {
@@ -92,11 +92,13 @@ select option { background: var(--vela-layer); color: var(--vela-text); }
 .v-segments input:checked + span { background: var(--vela-selected); font-weight: var(--vela-strong); }
 .v-segments input:focus-visible + span { outline: var(--vela-focus-ring); }
 
-/* ---------- The sidebar's panels ---------- */
+/* ---------- What the flyout shows ---------- */
 body.v-panel { display: flex; flex-direction: column; background: var(--vela-layer); }
-#panel { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.v-top { flex: none; padding: var(--vela-space-half) var(--vela-space-3) var(--vela-space-2); }
-.v-list { flex: 1; min-height: 0; padding: 0 var(--vela-space-1) var(--vela-space-2); overflow: hidden auto; scrollbar-width: thin; }
+body.v-flyout { display: block; overflow: hidden auto; scrollbar-width: thin; }
+#panel { display: flex; flex-direction: column; padding-block: var(--vela-space-2); }
+[data-panel="spaces"] #panel { min-height: 240px; }
+.v-list { flex: 1; padding: 0 var(--vela-space-2) var(--vela-space-2); }
+.v-plain { padding: 0 var(--vela-space-1); }
 .v-item { position: relative; display: flex; align-items: center; border-radius: var(--vela-radius); transition: background-color var(--vela-fast); }
 .v-item + .v-item { margin-block-start: var(--vela-space-half); }
 .v-item:hover { background: var(--vela-hover); }
@@ -111,16 +113,39 @@ body.v-panel { display: flex; flex-direction: column; background: var(--vela-lay
 .v-item__text > small { color: var(--vela-muted); font-size: var(--vela-caption); line-height: var(--vela-caption-line); }
 .v-item progress { appearance: none; width: 100%; height: 4px; margin-block: var(--vela-space-1); border: 0; border-radius: var(--vela-radius-pill); background: var(--vela-selected); }
 .v-item progress::-moz-progress-bar { border-radius: var(--vela-radius-pill); background: var(--vela-accent); }
-/* What else can be done with a row, on pointing at it or reaching it with the keyboard; a pin that is on stays in view. */
+/* What else can be done with a row, on pointing at it or reaching it with the keyboard */
 .v-item__actions { display: flex; padding-inline-end: var(--vela-space-1); }
-.v-item:not(:hover, :focus-within) .v-item__actions > :not([aria-pressed="true"]) { width: 0; opacity: 0; }
-.v-icon-button[aria-pressed="true"] { color: var(--vela-accent); }
+.v-item:not(:hover, :focus-within) .v-item__actions > * { width: 0; overflow: hidden; opacity: 0; }
 .v-letter { flex: none; display: grid; place-items: center; width: var(--vela-icon); height: var(--vela-icon); border-radius: var(--vela-radius-small); box-shadow: inset 0 0 0 1.5px currentColor; font: var(--vela-strong) 11px/1 var(--vela-font); }
-.v-app { flex: none; width: 28px; height: 28px; border-radius: var(--vela-radius); }
-.v-gap { height: 1px; margin: var(--vela-space-2); background: var(--vela-hairline); }
 .v-head { display: flex; align-items: center; padding: var(--vela-space-2) var(--vela-space-1) var(--vela-space-1) var(--vela-space-2); }
 .v-head h2 { flex: 1; min-width: 0; overflow: hidden; font: var(--vela-strong) var(--vela-label)/var(--vela-label-line) var(--vela-font); text-overflow: ellipsis; white-space: nowrap; }
 .v-foot { flex: none; display: flex; flex-wrap: wrap; gap: var(--vela-space-2); padding: var(--vela-space-2) var(--vela-space-3) var(--vela-space-3); }
+
+.v-head h1 { margin: 0; font: var(--vela-strong) var(--vela-body)/var(--vela-body-line) var(--vela-font); }
+.v-head--page { padding: var(--vela-space-1) var(--vela-space-4) var(--vela-space-2); }
+.v-part { padding: var(--vela-space-1) var(--vela-space-1) 0; }
+.v-part .v-empty { padding: var(--vela-space-1) var(--vela-space-2) var(--vela-space-2); font-size: var(--vela-label); }
+.v-part .v-item__open { min-height: var(--vela-control-large); }
+.v-line { display: flex; gap: var(--vela-space-2); padding: 0 var(--vela-space-3); }
+.v-line > input { flex: 1; min-width: 0; }
+.v-status { padding: var(--vela-space-1) var(--vela-space-3) 0; color: var(--vela-muted); font-size: var(--vela-caption); line-height: var(--vela-caption-line); }
+.v-status:empty { display: none; }
+.v-hub { display: flex; align-items: center; gap: var(--vela-space-3); padding: var(--vela-space-1) var(--vela-space-2) var(--vela-space-2) var(--vela-space-4); }
+.v-hub .v-icon { color: var(--vela-accent); width: var(--vela-space-6); height: var(--vela-space-6); }
+.v-hub small { color: var(--vela-muted); font-size: var(--vela-caption); line-height: var(--vela-caption-line); }
+.v-hub small:empty { display: none; }
+/* Capture */
+.v-form { display: flex; flex-direction: column; gap: var(--vela-space-3); padding: var(--vela-space-2) var(--vela-space-4); }
+.v-form .v-actions { padding-block-start: var(--vela-space-1); }
+.v-form .v-status { padding: 0; }
+.v-label { display: flex; flex-direction: column; gap: var(--vela-space-1); flex: 1; min-width: 0; }
+.v-label > label { color: var(--vela-muted); font-size: var(--vela-caption); line-height: var(--vela-caption-line); }
+.v-words { height: auto; min-height: var(--vela-control); padding-block: var(--vela-space-2); line-height: var(--vela-label-line); resize: none; }
+.v-pair { display: flex; gap: var(--vela-space-2); }
+.v-check { display: flex; align-items: center; gap: var(--vela-space-2); font-size: var(--vela-label); overflow-wrap: anywhere; }
+.v-segments--wide > label { flex: 1 1 auto; }
+.v-segments--wide span { justify-content: center; padding: 0 var(--vela-space-1); white-space: nowrap; }
+.v-done { padding: var(--vela-space-6) var(--vela-space-4); text-align: center; }
 
 /* A question, and the line at the foot */
 .v-dialog { max-width: min(400px, calc(100vw - 32px)); padding: var(--vela-space-6); border: 1px solid var(--vela-hairline); border-radius: var(--vela-radius-panel); background: var(--vela-layer); color: inherit; box-shadow: var(--vela-float); }

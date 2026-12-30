@@ -4,7 +4,6 @@ import { el, icon, button, iconButton, browserWindow, say, ask, followColors, wa
 const { VelaBridge } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaBridge.sys.mjs");
 const { VelaSecurity } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaSecurity.sys.mjs");
 const { VelaHome } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaHome.sys.mjs");
-const { DESTINATIONS, railItems, setRailItems, moveRailItem } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaRail.sys.mjs");
 const { VelaSync } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaSync.sys.mjs");
 
 const page = document.getElementById("page");
@@ -48,47 +47,18 @@ async function appearance() {
   ];
 }
 
-// ---------- Sidebar ----------
-function sidebar() {
-  const items = railItems();
-  const off = DESTINATIONS.filter(each => !items.includes(each.id));
-  const on = name => Services.prefs.getBoolPref("vela.rail." + name, false);
-  const move = (id, to) => {
-    moveRailItem(id, to);
-    // The list is drawn again; the keyboard stays with the place that moved.
-    focusAfter = `[data-place="${id}"] button:not(:disabled)`;
-  };
-  return [
-    group("Layout",
-      toggle("Show sidebar", { on: !on("hidden"), set: value => Services.prefs.setBoolPref("vela.rail.hidden", !value) }),
-      prefToggle("Expanded, with names beside the icons", "vela.rail.expanded", false, { disabled: on("hidden") }),
-      prefToggle("Names under the icons", "vela.rail.labels", false, { disabled: on("hidden") || on("expanded") })),
-    group("In the sidebar", ...(items.length ? items.map((id, at) => {
-      const place = DESTINATIONS.find(each => each.id === id);
-      return el("div", { class: "v-row", "data-place": id }, icon(place.icon), el("span", { class: "v-row__text" }, place.name),
-        iconButton("chevron-up", `Move ${place.name} up`, () => move(id, at - 1), { disabled: at === 0 }),
-        iconButton("chevron-down", `Move ${place.name} down`, () => move(id, at + 1), { disabled: at === items.length - 1 }),
-        button("Remove", () => setRailItems(items.filter(each => each !== id)), { "aria-label": `Remove ${place.name}` }));
-    }) : [el("p", { class: "v-empty" }, "Nothing but Vela settings.")])),
-    off.length > 0 && group("Not in the sidebar", ...off.map(place => el("div", { class: "v-row" }, icon(place.icon), el("span", { class: "v-row__text" }, place.name),
-      button("Add", () => setRailItems([...items, place.id]), { "aria-label": `Add ${place.name}` })))),
-    el("p", {}, button("Restore defaults", () => {
-      const before = JSON.stringify(items);
-      Services.prefs.clearUserPref("vela.rail.items");
-      if (JSON.stringify(railItems()) !== before) say("Sidebar restored.", { label: "Undo", run: () => setRailItems(JSON.parse(before)) });
-    })),
-  ];
-}
-
 // ---------- New tab page ----------
 const NEW_TAB = "browser.newtabpage.activity-stream.";
 async function newTab() {
-  const picture = await VelaHome.hasWallpaper();
+  const { can } = await VelaBridge.about();
+  const picture = can.includes("wallpaper");
   return [
     group("Sections",
       prefToggle("Search", NEW_TAB + "showSearch", true),
       prefToggle("Shortcuts", NEW_TAB + "feeds.topsites", true),
-      prefToggle("Continue browsing", "vela.home.continue", false, { detail: "Tabs you closed lately and your last session, on this device." })),
+      prefToggle("Continue browsing", "vela.home.continue", false, { detail: "Tabs you closed lately and your last session, on this device." }),
+      VelaBridge.app && prefToggle("Tabs from another device", "vela.home.devices", false, { detail: "From browser sync." }),
+      can.includes("today") && prefToggle("Coming up", "vela.home.upcoming", false, { detail: "Titles and times from ProairetOS for the next 24 hours." })),
     group("Shortcuts", el("label", { class: "v-row" }, el("span", { class: "v-row__text" }, "Rows"),
       el("select", { class: "v-select", onchange: event => Services.prefs.setIntPref(NEW_TAB + "topSitesRows", Number(event.target.value)) },
         ...[1, 2, 3, 4].map(rows => el("option", { value: String(rows), selected: rows === Services.prefs.getIntPref(NEW_TAB + "topSitesRows", 1) }, String(rows)))))),
@@ -106,8 +76,12 @@ async function proairetos() {
     group("Proairetos pages",
       prefToggle("Open in ProairetOS", "vela.proairetos.openInApp", true, { disabled: !here, detail: "Pages in private windows always open in Vela." }),
       here && fact("If ProairetOS doesn’t open a page", "It opens in Vela")),
+    here && group("Toolbar",
+      prefToggle("ProairetOS Hub", "vela.hub.show", true),
+      can.includes("today") && prefToggle("Coming up in the Hub", "vela.hub.upcoming", true),
+      prefToggle("Capture in the address bar", "vela.capture.button", true)),
     group("Page menu",
-      prefToggle("Send to Capture", "vela.proairetos.capture", true),
+      prefToggle("Capture", "vela.proairetos.capture", true),
       prefToggle("Save to Mneme", "vela.proairetos.mneme", true)),
     here && group("ProairetOS on this device",
       fact("Confirms that a page opened", can.includes("answer") ? "Yes" : "Not in this version"),
@@ -120,8 +94,8 @@ async function openPlace(path) {
 
 // ---------- Sync ----------
 const SYNC_NAMES = {
-  bookmarks: ["Bookmarks"], shortcuts: ["Shortcuts", "On the new tab page"], preferences: ["Preferences", "Appearance, sidebar and new tab page"],
-  workspaces: ["Workspaces", "Names, icons and order"], tabs: ["Open tabs", "Shown on your other devices"],
+  bookmarks: ["Bookmarks"], shortcuts: ["Shortcuts", "On the new tab page"], preferences: ["Preferences", "Appearance, toolbar and new tab page"],
+  workspaces: ["Browsing spaces", "Names, icons and order"], tabs: ["Open tabs", "Shown on your other devices"],
 };
 const SYNC_STATE = {
   waiting: "Waiting for ProairetOS", "signed-out": "Sign in to ProairetOS to sync", locked: "Unlock your account in ProairetOS to sync",
@@ -271,16 +245,14 @@ function siteDataGroup() {
 // ---------- The page ----------
 const SECTIONS = {
   appearance: { name: "Appearance", icon: "palette", draw: appearance },
-  sidebar: { name: "Sidebar", icon: "sidebar", draw: sidebar },
   newtab: { name: "New tab page", icon: "new-tab", draw: newTab },
-  proairetos: { name: "ProairetOS", icon: "grid", draw: proairetos },
+  proairetos: { name: "ProairetOS", icon: "proairetos", draw: proairetos },
   sync: { name: "Sync", icon: "sync", draw: sync },
   security: { name: "Security and privacy", icon: "shield", draw: security },
 };
 const places = document.getElementById("places");
 let shown = "";
 let drawing = 0;
-let focusAfter = null;
 async function draw() {
   const wanted = location.hash.slice(1);
   const id = Object.hasOwn(SECTIONS, wanted) ? wanted : Object.keys(SECTIONS)[0];
@@ -298,8 +270,7 @@ async function draw() {
   page.scrollTop = top;
   page.dataset.section = id;
   shown = id;
-  const next = focusAfter ? page.querySelector(focusAfter) : held >= 0 ? controls()[Math.min(held, controls().length - 1)] : null;
-  focusAfter = null;
+  const next = held >= 0 ? controls()[Math.min(held, controls().length - 1)] : null;
   next?.focus({ preventScroll: true });
 }
 followColors();

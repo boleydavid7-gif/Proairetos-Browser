@@ -39,7 +39,6 @@ const SETTLE = 4000;
 const LIMIT = 4 * 1024 * 1024;
 
 const oneOf = (...values) => value => values.includes(value);
-const isList = known => value => { try { const list = JSON.parse(value); return Array.isArray(list) && list.length <= 64 && list.every(each => typeof each === "string" && known.test(each)); } catch { return false; } };
 /** The settings that sync: how Vela looks and is arranged. Nothing about security, privacy, sites or this device. */
 export const SETTINGS = {
   "vela.theme.colors": ["string", oneOf("vela", "system")],
@@ -47,12 +46,13 @@ export const SETTINGS = {
   "vela.mods.findbar": ["bool"],
   "vela.mods.urlbar": ["bool"],
   "vela.mods.menus": ["bool"],
-  "vela.apps.pinned": ["string", isList(/^[a-z]{2,20}$/)],
   "vela.proairetos.openInApp": ["bool"],
-  "vela.rail.expanded": ["bool"],
-  "vela.rail.labels": ["bool"],
-  "vela.rail.items": ["string", isList(/^[a-z]{2,20}$/)],
+  "vela.hub.show": ["bool"],
+  "vela.hub.upcoming": ["bool"],
+  "vela.capture.button": ["bool"],
   "vela.home.continue": ["bool"],
+  "vela.home.devices": ["bool"],
+  "vela.home.upcoming": ["bool"],
   "browser.newtabpage.activity-stream.feeds.topsites": ["bool"],
   "browser.newtabpage.activity-stream.showSearch": ["bool"],
   "vela.home.wallpaper": ["bool"],
@@ -143,6 +143,8 @@ class Sync {
     let stored = null;
     try { stored = await IOUtils.readJSON(this.#path("vela-sync.json")); } catch { /* The first time, or unreadable: joined afresh. */ }
     const valid = stored?.format === 1 && GUID_DEVICE.test(stored.device);
+    // A setting this version no longer has was not removed by the person: it is left as it is for devices that still have it.
+    for (const key of Object.keys(stored?.seen ?? {})) if (key.startsWith("p:") && !SETTINGS[key.slice(2)]) delete stored.seen[key];
     this.#state = valid
       ? { format: 1, device: stored.device, entries: stored.entries ?? {}, seen: stored.seen ?? {}, alias: stored.alias ?? {}, joined: stored.joined ?? [], account: stored.account ?? null }
       : { format: 1, device: Services.uuid.generateUUID().toString().slice(1, -1), entries: {}, seen: {}, alias: {}, joined: [], account: null };

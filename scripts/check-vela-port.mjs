@@ -42,9 +42,10 @@ assert.ok(browser.includes('tabContextMenu'), 'right-click opens Firefox\'s own 
 assert.ok(!browser.includes('zen.tabs.vertical.right-side'), 'Vela does not force Zen\'s sidebar to the right');
 const modules = Object.fromEntries(readdirSync(resolve(root, 'scripts/vela')).map(name => [name, read('scripts/vela/' + name)]));
 const bridge = modules['VelaBridge.sys.mjs'];
-const tokens = modules['tokens.css'], rail = modules['VelaRail.sys.mjs'], palette = modules['VelaPalette.sys.mjs'];
-assert.ok(rail.includes('gZenWorkspaces') && modules['vela-panel.js'].includes('changeWorkspaceWithID'), 'workspaces are Zen\'s own');
-assert.ok(rail.includes('SidebarController'), 'the sidebar\'s panels are Firefox\'s own sidebar, so they push the page aside');
+const tokens = modules['tokens.css'], flyout = modules['VelaFlyout.sys.mjs'], palette = modules['VelaPalette.sys.mjs'];
+assert.ok(browser.includes('gZenWorkspaces') && modules['vela-panel.js'].includes('changeWorkspaceWithID'), 'workspaces are Zen\'s own');
+assert.ok(!/vela-rail|VelaRail|VelaApps|vela-apps/.test(browser + chrome + Object.values(modules).join('')), 'the application sidebar and its app list are gone');
+assert.ok(flyout.includes('openPopup') && !flyout.includes('SidebarController'), 'what the toolbar opens lies over the page and never moves it');
 for (const name of Object.keys(modules).filter(each => /js$/.test(each))) execFileSync('node', ['--check', '--input-type=module'], { input: modules[name] });
 assert.ok(bridge.includes('.includes("Proairetos")') && bridge.includes('"/opt/Proairetos/proairetos"')
   && bridge.includes('--proairetos-open-url=') && bridge.includes('vela.proairetos.openInApp')
@@ -101,7 +102,7 @@ const named = new Set([
   ...[...(browser + chrome + mods + Object.values(modules).join('')).matchAll(/chrome:\/\/browser\/content\/vela-icons\/([\w-]+\.svg)"/g)].map(m => m[1]),
   'workspaces.svg', 'speaker.svg', 'speaker-muted.svg',
   // Named by the window's scripts: a place's icon, icon("…") and iconButton("…").
-  ...[...(rail + modules['vela-panel.js'] + modules['vela-page.js']).matchAll(/(?:icon: |icon\(|iconButton\()"([a-z-]+)"/g)].map(m => m[1] + '.svg'),
+  ...[...(modules['vela-hub.js'] + modules['vela-panel.js'] + modules['vela-page.js']).matchAll(/(?:icon: |icon\(|iconButton\()"([a-z-]+)"/g)].map(m => m[1] + '.svg'),
 ]);
 for (const icon of named) assert.ok(icons.has(icon), `missing icon: scripts/vela-icons/${icon}`);
 assert.ok(chrome.includes('url("vela-logo.svg")') && existsSync(resolve(root, 'scripts/vela.svg')), 'logo');
@@ -152,20 +153,20 @@ assert.ok(installer.includes('vela-surfaces.css') && preview.includes('vela-surf
 // Settings the layout depends on.
 const pref = (file, name) => read(file).match(new RegExp(`- name: ${name.replaceAll('.', '\\.')}\\n(?:  \\w+: .*\\n)*?  value: (.*)`))?.[1];
 assert.equal(pref('prefs/zen/view.yaml', 'zen.view.use-single-toolbar'), 'false', 'two-row window');
-assert.equal(pref('prefs/zen/view.yaml', 'zen.view.sidebar-expanded'), 'false', 'narrow sidebar for the rail');
+assert.equal(pref('prefs/zen/view.yaml', 'zen.view.sidebar-expanded'), 'false', 'Zen\'s own sidebar stays narrow and out of sight');
 assert.equal(pref('prefs/zen/view.yaml', 'zen.view.show-newtab-button-top'), 'false', 'new tabs at the end of the row');
 assert.equal(pref('prefs/zen/zen-urlbar.yaml', 'zen.urlbar.replace-newtab'), 'false', 'the new tab page, not a floating bar');
 assert.equal(pref('prefs/zen/zen-urlbar.yaml', 'zen.urlbar.behavior'), 'normal', 'the address field stays in the toolbar');
 assert.equal(pref('prefs/zen/welcome.yaml', 'zen.welcome-screen.seen'), 'true', 'Zen\'s welcome is skipped');
 assert.equal(pref('prefs/firefox/newtab.yaml', 'browser.newtabpage.activity-stream.feeds.topsites'), 'true', 'shortcut tiles');
-for (const name of ['vela.theme.colors', 'vela.rail.hidden', 'vela.mods.findbar', 'vela.mods.urlbar', 'vela.mods.menus',
+for (const name of ['vela.theme.colors', 'vela.hub.show', 'vela.capture.button', 'vela.mods.findbar', 'vela.mods.urlbar', 'vela.mods.menus',
   'browser.newtabpage.pinned', 'browser.topsites.useRemoteSetting']) {
   assert.ok(velaPrefs.includes(`- name: ${name}\n`), `missing setting ${name}`);
 }
 JSON.parse(velaPrefs.match(/- name: browser\.newtabpage\.pinned\n  value: '(.*)'/)[1]);
 
 // Vela's settings are a page of their own.
-for (const section of ['appearance', 'sidebar', 'newtab', 'proairetos', 'sync', 'security']) assert.ok(modules['vela-page.js'].includes(section), `about:vela has no ${section} section`);
+for (const section of ['appearance', 'newtab', 'proairetos', 'sync', 'security']) assert.ok(modules['vela-page.js'].includes(section), `about:vela has no ${section} section`);
 
 // Built-in mods and their notices.
 for (const [preference, attribute] of [['findbar', 'vela-mod-findbar'], ['urlbar', 'vela-mod-urlbar'], ['menus', 'vela-mod-menus']]) {

@@ -1,4 +1,5 @@
-/* The new tab page's side of VelaHome.sys.mjs: draws Continue browsing after the shortcuts and puts the wallpaper behind
+/* The new tab page's side of VelaHome.sys.mjs: draws what is coming up, Continue browsing and another device's
+ * tabs after the shortcuts, and puts the wallpaper behind
  * the page, with a veil as strong as the picture needs for the page's words to read.
  */
 
@@ -16,7 +17,7 @@ export function veilFor(spots, page, ink) {
 }
 
 export class VelaHomeChild extends JSWindowActorChild {
-  #section = null;
+  #sections = new Map();
   #address = null;
   #shownAt = 0;
   #wait = null;
@@ -36,7 +37,9 @@ export class VelaHomeChild extends JSWindowActorChild {
 
   #show(what) {
     if (!what || !this.document) return;
-    this.#resume(what.resume);
+    this.#list("next", "Coming up", what.next, "VelaHome:OpenNext");
+    this.#list("resume", "Continue browsing", what.resume, "VelaHome:Reopen");
+    this.#list("device", what.device ? `From ${what.device.name}` : "", what.device, "VelaHome:OpenDevice");
     void this.#wallpaper(what.wallpaper);
   }
 
@@ -46,43 +49,50 @@ export class VelaHomeChild extends JSWindowActorChild {
     element.append(...children);
     return element;
   }
-  #resume(resume) {
+  /** One titled list; `message` is sent with a row's id when it is chosen. */
+  #list(id, title, what, message) {
     const { document } = this;
-    const wanted = resume && (resume.tabs.length || resume.session);
-    const held = this.#section?.contains(document.activeElement) ? document.activeElement.dataset.id : null;
-    if (!wanted) { this.#section?.remove(); this.#section = null; return; }
-    const rows = resume.tabs.map(tab => {
-      const icon = tab.icon ? this.#make("img", { src: tab.icon, alt: "", width: 16, height: 16 }) : this.#make("span", { class: "vela-resume__page", "aria-hidden": "true" });
+    let section = this.#sections.get(id);
+    const held = section?.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    if (!what || !(what.tabs.length || what.session || what.empty)) { section?.remove(); this.#sections.delete(id); return; }
+    const rows = what.tabs.map(tab => {
+      const icon = id === "next" ? "" : tab.icon ? this.#make("img", { src: tab.icon, alt: "", width: 16, height: 16 }) : this.#make("span", { class: "vela-resume__page", "aria-hidden": "true" });
       const button = this.#make("button", { type: "button", "data-id": tab.id, title: tab.title }, icon,
         this.#make("span", { class: "vela-resume__title" }, tab.title), this.#make("span", { class: "vela-resume__host" }, tab.host));
-      button.addEventListener("click", () => this.sendAsyncMessage("VelaHome:Reopen", { id: tab.id }));
+      button.addEventListener("click", () => this.sendAsyncMessage(message, { id: tab.id }));
       return this.#make("li", {}, button);
     });
-    const heading = this.#make("h2", { id: "vela-resume" }, "Continue browsing");
+    const heading = this.#make("h2", { id: `vela-${id}` }, title);
     const parts = [this.#make("div", { class: "vela-resume__head" }, heading)];
-    if (resume.session) {
+    if (what.session) {
       const restore = this.#make("button", { type: "button", class: "vela-resume__restore", "data-id": "session" }, "Restore last session");
       restore.addEventListener("click", () => this.sendAsyncMessage("VelaHome:RestoreSession"));
       parts[0].append(restore);
     }
     if (rows.length) parts.push(this.#make("ul", {}, ...rows));
-    this.#section ??= this.#make("section", { class: "vela-resume", "aria-labelledby": "vela-resume" });
-    this.#section.replaceChildren(...parts);
-    if (held) [...this.#section.querySelectorAll("[data-id]")].find(each => each.dataset.id === held)?.focus();
+    else if (what.empty) parts.push(this.#make("p", {}, what.empty));
+    section ??= this.#make("section", { class: `vela-resume vela-resume--${id}`, "aria-labelledby": `vela-${id}` });
+    this.#sections.set(id, section);
+    section.replaceChildren(...parts);
+    if (held) [...section.querySelectorAll("[data-id]")].find(each => each.dataset.id === held)?.focus();
     this.#place();
   }
   /** After the shortcuts, in Firefox's own main part, once it has drawn it. */
   #place() {
     const { document } = this;
-    if (this.#section.isConnected) return;
+    // Always in this order, whichever arrived first.
+    const wanted = ["next", "resume", "device"].map(id => this.#sections.get(id)).filter(Boolean);
     const main = document.querySelector("main.newtab-main");
-    if (main) { main.append(this.#section); return; }
+    if (main) {
+      wanted.forEach((section, at) => { if (!section.isConnected || (at && wanted[at - 1].nextElementSibling !== section)) (at ? wanted[at - 1].after(section) : main.append(section)); });
+      return;
+    }
     if (this.#wait) return;
     this.#wait = new this.contentWindow.MutationObserver(() => {
       if (!document.querySelector("main.newtab-main")) return;
       this.#wait.disconnect();
       this.#wait = null;
-      if (this.#section) this.#place();
+      this.#place();
     });
     this.#wait.observe(document.getElementById("root"), { childList: true, subtree: true });
   }

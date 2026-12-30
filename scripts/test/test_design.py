@@ -102,7 +102,7 @@ class Design(unittest.TestCase):
         print("forced colors reach the window:", forced[0])
 
     def test_every_control_shows_where_the_keyboard_is(self):
-        bare = self.js("""const out = []; for (const id of ['vela-rail-toggle', 'vela-new-tab', 'vela-all-tabs-button', 'vela-minimize', 'vela-close', 'vela-rail-home', 'vela-rail-settings', 'reload-button', 'PanelUI-menu-button']) {
+        bare = self.js("""const out = []; for (const id of ['vela-spaces-button', 'vela-hub-button', 'vela-new-tab', 'vela-all-tabs-button', 'vela-minimize', 'vela-close', 'vela-menu-button', 'reload-button', 'PanelUI-menu-button']) {
           const e = document.getElementById(id); if (!e.hasAttribute('tabindex')) e.setAttribute('tabindex', '-1'); Services.focus.setFocus(e, Services.focus.FLAG_BYKEY | Services.focus.FLAG_SHOWRING); await sleep(60);
           const shown = [e, ...e.querySelectorAll('*')].some(each => { const c = getComputedStyle(each); return c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) >= 2; }); if (!shown) out.push(id); }
           const tab = document.querySelector('.vela-tab[selected]'); Services.focus.setFocus(tab, Services.focus.FLAG_BYKEY | Services.focus.FLAG_SHOWRING); await sleep(60); if (getComputedStyle(tab).outlineStyle === 'none') out.push('tab'); return out;""")

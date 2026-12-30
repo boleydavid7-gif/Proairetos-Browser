@@ -86,9 +86,10 @@ class Integration(unittest.TestCase):
             for (let i = 0; i < 80 && !win.document.documentElement.hasAttribute("vela-ready"); i++) await sleep(100);
             const tab = win.gBrowser.addTrustedTab(args[0]); win.gBrowser.selectedTab = tab;
             for (let i = 0; i < 60 && tab.linkedBrowser.currentURI.spec !== args[0]; i++) await sleep(100);
-            const answer = [tab.linkedBrowser.currentURI.spec, Boolean(win.document.getElementById("vela-send-to-capture")), Boolean(win.document.getElementById("vela-save-to-mneme"))];
+            const answer = [tab.linkedBrowser.currentURI.spec, Boolean(win.document.getElementById("vela-send-to-capture")), Boolean(win.document.getElementById("vela-save-to-mneme")),
+                win.document.getElementById("vela-hub-button").hidden, win.document.getElementById("vela-capture-button").hidden, Boolean(win.document.getElementById("vela-menu-devices"))];
             win.close(); return answer;""", SOMA)
-        self.assertEqual(result, [SOMA, False, False])
+        self.assertEqual(result, [SOMA, False, False, True, True, False])
         self.assertEqual(self.vela.asked(), [])
 
     def test_a_site_cannot_open_proairetos_by_itself(self):
@@ -147,23 +148,120 @@ class Integration(unittest.TestCase):
             if (item) testMenu.activateItem(item); else testMenu.hidePopup();
             await sleep(700); return rows;""", command)
 
-    def test_the_selection_the_link_or_the_page_goes_to_capture(self):
-        self.assertEqual(self.menu("#words", "vela-send-to-capture"), ["Send selection to Capture", "Save selection to Mneme"])
+    # ---------- Capture and the Hub ----------
+    KINDS = ("answer", "capture", "note-text", "long", "sync", "capture-kinds", "today")
+
+    def flyout(self, code, *args):
+        return self.vela.js("const d = velaFlyout.page, find = words => [...d.querySelectorAll('button')].find(e => e.textContent === words);" + code, *args)
+
+    def request(self):
+        """The capture Vela handed over, once it is there."""
+        for _ in range(60):
+            found = sorted(self.vela.shared.glob("capture-*.json"))
+            if found:
+                return found[0].stem.removeprefix("capture-"), json.loads(found[0].read_text())
+            time.sleep(0.1)
+        self.fail("No capture was handed over.")
+
+    def answer(self, token, **value):
+        (self.vela.shared / f"capture-{token}.json").unlink()
+        (self.vela.shared / f"captured-{token}.json").write_text(json.dumps({"format": 1, **value}))
+
+    def test_a_selection_is_looked_over_then_kept_in_capture(self):
+        self.vela.can(*self.KINDS)
+        try:
+            self.assertEqual(self.menu("#words", "vela-send-to-capture"), ["Capture selection", "Save selection to Mneme"])
+            self.vela.wait("return velaFlyout.page?.body?.hasAttribute('data-ready')", "Capture")
+            self.assertEqual(self.flyout("return [d.getElementById('title').value, d.getElementById('words').value]"), ["Lentil soup", "Soak the lentils overnight."])
+            self.flyout("d.querySelector('[value=\"make-time\"]').click(); d.getElementById('title').value = 'Cook this'; d.getElementById('day').value = '2099-01-02'; d.getElementById('time').value = '18:30'; find('Save').click()")
+            token, sent = self.request()
+            self.assertEqual(sent, {"format": 1, "kind": "make-time", "title": "Cook this", "notes": f"Soak the lentils overnight.\n\n{self.site.url}/", "day": "2099-01-02", "time": "18:30"})
+            # A refusal is said and nothing typed is lost; the same capture goes under the same name.
+            self.answer(token, kept=False, reason="locked")
+            self.vela.wait("return velaFlyout.page.querySelector('.v-status').textContent.includes('locked')", "the reason")
+            self.flyout("find('Save').click()")
+            again, _ = self.request()
+            self.assertEqual(again, token)
+            self.answer(token, kept=True)
+            self.vela.wait("return velaFlyout.page?.body.innerText.includes('Saved to Capture')", "the confirmation")
+            self.vela.wait("return !velaFlyout.isOpen", "Capture to close")
+            self.assertEqual(list(self.vela.shared.glob("captur*")), [])
+            self.assertEqual(self.vela.asked(), [])
+        finally:
+            self.vela.can("answer", "capture", "note-text", "long", "sync")
+
+    def test_the_address_bar_captures_the_page_and_says_when_nothing_answers(self):
+        self.vela.can(*self.KINDS)
+        try:
+            self.vela.js("return document.getElementById('vela-capture-button').hidden || Promise.reject('shown on Vela’s own page')")
+            self.vela.js(OPEN, self.site.url + "/", True)
+            self.vela.wait("return !document.getElementById('vela-capture-button').hidden && testTab.label === 'Lentil soup'", "the button")
+            self.vela.js("document.getElementById('vela-capture-button').click()")
+            self.vela.wait("return velaFlyout.page?.body?.hasAttribute('data-ready')", "Capture")
+            self.flyout("find('Save').click()")
+            self.assertIsNone(self.request()[1]["kind"])
+            self.vela.wait("return velaFlyout.page.querySelector('.v-status').textContent.includes('wasn’t saved')", "the reason", seconds=14)
+            self.assertEqual(list(self.vela.shared.glob("capture-*")), [], "left to be kept later without a word")
+        finally:
+            self.vela.js("velaFlyout.close()")
+            self.vela.can("answer", "capture", "note-text", "long", "sync")
+
+    def test_an_older_proairetos_gets_the_words_in_its_own_capture(self):
+        self.menu("#words", "vela-send-to-capture")
+        self.vela.wait("return velaFlyout.page?.body?.hasAttribute('data-ready')", "Capture")
+        self.assertFalse(self.flyout("return Boolean(d.querySelector('[name=kind]'))"))
+        self.flyout("find('Open in Proairetos').click()")
+        self.vela.wait("return !velaFlyout.isOpen", "Capture to close")
+        time.sleep(1)
         sent = self.vela.asked()[0][1].split("#capture=")[1]
-        self.assertEqual(unquote(sent), f"Soak the lentils overnight.\n{self.site.url}/")
+        self.assertEqual(unquote(sent), f"Lentil soup\nSoak the lentils overnight.\n\n{self.site.url}/")
+
+    def test_the_hub_asks_only_while_it_is_open_and_moves_nothing(self):
+        self.vela.can(*self.KINDS)
+        want, today = self.vela.shared / "want-today", self.vela.shared / "today.json"
+        size = "const r = gBrowser.selectedBrowser.getBoundingClientRect(); return [r.x, r.y, r.width, r.height]"
+        try:
+            self.assertFalse(want.exists())
+            before = self.vela.js(size)
+            self.vela.js("document.getElementById('vela-hub-button').doCommand()")
+            self.vela.wait("return velaFlyout.page?.body?.hasAttribute('data-ready')", "the Hub")
+            self.assertEqual(self.vela.js(size), before)
+            self.assertTrue(want.exists())
+            self.assertNotIn("Coming up", self.flyout("return d.body.innerText"), "shown before it was read")
+            now = int(time.time() * 1000)
+            said = lambda words: self.vela.wait("return velaFlyout.page.body.innerText.includes(args[0])", words, words)
+            today.write_text(json.dumps({"format": 1, "at": now, "account": "signed-in", "whole": True, "next": [{"title": "Dentist", "start": now - 60000, "end": now + 3600000}]}))
+            said("Dentist"); said("Until ")
+            for value, words in (([], "Nothing in the next 24 hours."), (None, "Couldn’t read your schedule.")):
+                time.sleep(0.05)
+                today.write_text(json.dumps({"format": 1, "at": now, "account": "local", "whole": True, "next": value}))
+                said(words)
+            self.flyout("d.getElementById('quick').value = 'Buy lemons'; find('Save').click()")
+            token, sent = self.request()
+            self.assertEqual([sent["title"], sent["kind"]], ["Buy lemons", None])
+            self.answer(token, kept=True)
+            said("Saved to Capture")
+            self.vela.key("key", "Escape")
+            self.vela.wait("return !velaFlyout.isOpen", "Escape to close the Hub")
+            time.sleep(0.4)
+            self.assertFalse(want.exists())
+        finally:
+            self.vela.js("velaFlyout.close()")
+            today.unlink(missing_ok=True)
+            self.vela.can("answer", "capture", "note-text", "long", "sync")
 
     def test_a_link_goes_to_mneme(self):
-        self.assertEqual(self.menu("#link", "vela-save-to-mneme"), ["Send link to Capture", "Save link to Mneme"])
+        self.assertEqual(self.menu("#link", "vela-save-to-mneme"), ["Capture link", "Save link to Mneme"])
         note = parse_qs(self.vela.asked()[0][1].split("/mneme/#")[1])
         self.assertEqual(note, {"vela-page": ["1"], "title": ["A second page"], "url": [self.site.url + "/two"]})
 
     def test_the_page_goes_with_its_words(self):
-        self.assertEqual(self.menu("html", "vela-save-to-mneme"), ["Send page to Capture", "Save page to Mneme"])
+        self.assertEqual(self.menu("html", "vela-save-to-mneme"), ["Capture page", "Save page to Mneme"])
         self.assertIn("title=Lentil%20soup", self.vela.asked()[0][1])
 
     def test_a_proairetos_link_offers_both_places(self):
         rows = self.menu("#app", "vela-link-in-vela")
-        self.assertEqual(rows, ["Open link in ProairetOS", "Open link in Vela", "Send link to Capture", "Save link to Mneme"])
+        self.assertEqual(rows, ["Open link in ProairetOS", "Open link in Vela", "Capture link", "Save link to Mneme"])
         self.vela.wait("return gBrowser.selectedBrowser.currentURI.spec === args[0]", "Soma in Vela", SOMA)
         self.assertEqual(self.vela.asked(), [])
 

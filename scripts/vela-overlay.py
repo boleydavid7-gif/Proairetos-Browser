@@ -85,7 +85,6 @@ def window(omni: Path, home: Path) -> None:
     shutil.copyfile(ROOT / "scripts/vela-logo-tint.svg", content / "vela-logo-tint.svg")
     shutil.copyfile(ROOT / "scripts/vela-native.js", content / "vela-native.js")
     shutil.rmtree(content / "vela-apps", ignore_errors=True)
-    shutil.copytree(ROOT / "scripts/vela-apps", content / "vela-apps")
     # Vela's modules, its pages and the design system's sheet (chrome://browser/content/vela/).
     shutil.rmtree(content / "vela", ignore_errors=True)
     shutil.copytree(ROOT / "scripts/vela", content / "vela")

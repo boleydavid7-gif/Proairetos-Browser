@@ -1,9 +1,9 @@
-/* The browser's frame, in browser.xhtml only (never in web pages): the tab row, the toolbar, the sidebar.
+/* The browser's frame, in browser.xhtml only (never in web pages): the tab row and the toolbar.
  *
- * On top of Zen's own two-row window (zen.view.use-single-toolbar false, sidebar collapsed):
+ * On top of Zen's own two-row window (zen.view.use-single-toolbar false), with Zen's sidebar out of sight:
  *   #vela-tabstrip  the tab row; the selected tab is the same surface as the toolbar under it
- *   #nav-bar        Zen's toolbar: back, forward, reload, the address field, Vela, the menu
- *   #vela-rail      the sidebar's places, in Zen's own sidebar; its panels are Firefox's (#sidebar-box)
+ *   #nav-bar        Zen's toolbar: back, forward, reload, the address field, downloads, the Hub, Vela, the menu
+ *   #sidebar-box    Bookmarks and History, only while one is open
  * Zen's tab list stays in the document, out of sight, so shortcuts, session restore and add-ons keep working.
  * Sizes, colors, states and motion are vela/tokens.css's; menus and panels are in vela-surfaces.css.
  */
@@ -86,7 +86,7 @@
 }
 .vela-icon-button > .toolbarbutton-icon { width: var(--vela-icon) !important; height: var(--vela-icon) !important; margin: 0 !important; padding: 0 !important; }
 .vela-icon-button > .toolbarbutton-text { display: none; }
-.vela-icon-button:hover { background: var(--vela-hover); }
+.vela-icon-button:is(:hover, [open]) { background: var(--vela-hover); }
 .vela-icon-button:hover:active { background: var(--vela-press); }
 .vela-icon-button:focus-visible { outline: var(--vela-focus-ring); outline-offset: -2px; }
 
@@ -104,8 +104,8 @@
   -moz-window-dragging: drag;
 }
 #vela-tabstrip :is(toolbarbutton, .vela-tab) { -moz-window-dragging: no-drag; }
-#vela-tabstrip-lead { display: flex; align-items: center; justify-content: center; flex: none; width: var(--vela-rail); height: 100%; }
-#vela-rail-toggle { list-style-image: url("vela-icons/sidebar.svg"); }
+#vela-tabstrip-lead { display: flex; align-items: center; justify-content: center; flex: none; width: var(--vela-space-12); height: 100%; }
+#vela-tabstrip-lead[hidden] { display: none; }
 
 #vela-tabs {
   display: flex;
@@ -270,6 +270,27 @@
 :root[vela] #nav-bar .toolbarbutton-1:not([disabled]):active:hover > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) { background: var(--vela-press) !important; }
 :root[vela] #nav-bar .toolbarbutton-1:focus-visible > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) { outline: var(--vela-focus-ring) !important; outline-offset: -2px; }
 #vela-menu-button { list-style-image: url("vela-logo.svg"); }
+#vela-hub-button { list-style-image: url("vela-icons/proairetos.svg"); }
+#vela-hub-button > .toolbarbutton-icon { fill: var(--vela-accent) !important; }
+#vela-downloads-button { list-style-image: url("vela-icons/downloads.svg"); }
+#vela-downloads-button[vela-busy] > .toolbarbutton-icon { fill: var(--vela-accent) !important; }
+#vela-capture-button { list-style-image: url("vela-icons/capture.svg"); }
+:root[vela] #vela-capture-button:focus-visible { outline: var(--vela-focus-ring); outline-offset: -2px; }
+/* The space in use, by its own icon or first letter. */
+.vela-space-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--vela-icon);
+  height: var(--vela-icon);
+  border-radius: var(--vela-radius-small);
+  box-shadow: inset 0 0 0 1.5px currentColor;
+  background: var(--icon, none) center / 12px no-repeat;
+  -moz-context-properties: fill, fill-opacity;
+  fill: currentColor;
+  font: var(--vela-strong) var(--vela-caption)/1 var(--vela-font);
+}
 
 /* The address field, one pill the height of the buttons beside it. */
 :root[vela] #urlbar-container {
@@ -321,99 +342,22 @@
 :root[vela] #star-button:not([starred]) { list-style-image: url("vela-icons/star.svg") !important; }
 :root[vela] #star-button[starred] { fill: var(--vela-accent) !important; }
 
-/* ---------- Sidebar: its places ---------- */
-:root[vela] { --rail-width: var(--vela-rail); }
-:root[vela][vela-rail="labels"] { --rail-width: var(--vela-rail-labels); }
-:root[vela][vela-rail="expanded"] { --rail-width: var(--vela-rail-expanded); }
+/* ---------- Zen's own sidebar: gone, with its tab list in the document for shortcuts, sessions and add-ons ---------- */
 :root[vela] #navigator-toolbox {
-  width: var(--rail-width) !important;
-  min-width: var(--rail-width) !important;
-  max-width: var(--rail-width) !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  max-width: 0 !important;
+  margin: 0 !important;
   padding: 0 !important;
   border: 0 !important;
-  background: var(--vela-ground) !important;
+  overflow: hidden !important;
+  visibility: hidden !important;
 }
-:root[vela][vela-rail="hidden"] #navigator-toolbox { margin-inline-start: calc(-1 * var(--rail-width)) !important; visibility: hidden; }
-/* Zen's own tab list and buttons stay in the document for shortcuts, sessions and add-ons, out of sight. */
 :root[vela] #navigator-toolbox > #titlebar { visibility: collapse !important; }
 /* Zen's download count makes itself visible inside the hidden strip. */
 :root[vela] #navigator-toolbox > #titlebar #library-button-badge { visibility: hidden !important; }
 
-#vela-rail {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-height: 0;
-  padding: var(--vela-space-1);
-  overflow: hidden auto;
-  scrollbar-width: none;
-  font: var(--vela-label)/var(--vela-label-line) var(--vela-font);
-}
-#vela-rail-items { display: flex; flex-direction: column; gap: var(--vela-space-1); }
-#vela-rail-spacer { flex: 1; min-height: var(--vela-space-2); }
-.vela-rail-button {
-  appearance: none !important;
-  position: relative;
-  display: flex;
-  align-items: center;
-  flex: none;
-  height: var(--vela-control-large);
-  margin: 0 !important;
-  padding: 0 calc((var(--vela-control-large) - var(--vela-icon)) / 2) !important;
-  border: 0;
-  border-radius: var(--vela-radius) !important;
-  background: transparent !important;
-  color: var(--vela-text);
-  -moz-context-properties: fill;
-  fill: currentColor;
-  transition: background-color var(--vela-fast);
-}
-.vela-rail-button:hover { background: var(--vela-hover) !important; }
-.vela-rail-button:hover:active { background: var(--vela-press) !important; }
-.vela-rail-button:focus-visible { outline: var(--vela-focus-ring); outline-offset: -2px; }
-.vela-rail-button > .toolbarbutton-icon { flex: none; width: var(--vela-icon) !important; height: var(--vela-icon) !important; margin: 0 !important; padding: 0 !important; }
-.vela-rail-button > .toolbarbutton-text { display: none; overflow: hidden; margin: 0 !important; padding: 0 !important; text-align: start; text-overflow: ellipsis; white-space: nowrap; }
-:root[vela-rail="expanded"] .vela-rail-button > .toolbarbutton-text { display: block; flex: 1; min-width: 0; margin-inline-start: var(--vela-space-3) !important; }
-:root[vela-rail="labels"] .vela-rail-button { flex-direction: column; justify-content: center; gap: var(--vela-space-half); height: calc(var(--vela-control-large) + var(--vela-space-4)); padding: var(--vela-space-2) var(--vela-space-half) !important; }
-:root[vela-rail="labels"] .vela-rail-button > .toolbarbutton-text { display: block; max-width: 100%; font-size: var(--vela-caption); line-height: var(--vela-caption-line); text-align: center; }
-/* The workspace in use, by its own icon or first letter. */
-.vela-rail-mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  box-sizing: border-box;
-  width: var(--vela-icon);
-  height: var(--vela-icon);
-  border-radius: var(--vela-radius-small);
-  box-shadow: inset 0 0 0 1.5px currentColor;
-  background: var(--icon, none) center / 12px no-repeat;
-  -moz-context-properties: fill, fill-opacity;
-  fill: currentColor;
-  font: var(--vela-strong) 11px/1 var(--vela-font);
-}
-/* One quiet well that slides to the place in view. */
-#vela-rail-light {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline: var(--vela-space-1);
-  height: var(--h, var(--vela-control-large));
-  border-radius: var(--vela-radius);
-  background: var(--vela-selected);
-  opacity: 0;
-  pointer-events: none;
-  translate: 0 var(--y, 0);
-}
-#vela-rail[vela-lit] > #vela-rail-light { opacity: 1; }
-#vela-rail:has([vela-dragging]) > #vela-rail-light { opacity: 0; }
-.vela-rail-button[vela-dragging] { z-index: 1; background: var(--vela-layer) !important; box-shadow: var(--vela-float); }
-@media (prefers-reduced-motion: no-preference) {
-  #vela-rail[vela-ready] > #vela-rail-light { transition: translate var(--vela-steady) var(--vela-ease), height var(--vela-steady) var(--vela-ease), opacity var(--vela-fast); }
-  #vela-rail:has([vela-dragging]) .vela-rail-button:not([vela-dragging]) { transition: translate var(--vela-steady) var(--vela-ease); }
-  :root[vela-ready] #navigator-toolbox { transition: width var(--vela-steady) var(--vela-ease), min-width var(--vela-steady) var(--vela-ease), max-width var(--vela-steady) var(--vela-ease), margin-inline-start var(--vela-steady) var(--vela-ease), visibility var(--vela-steady) !important; }
-}
-
-/* ---------- Sidebar: its panel, beside the page and never over it ---------- */
+/* ---------- Bookmarks and History: Firefox's own sidebar, there only while it is open, beside the page ---------- */
 :root[vela] #sidebar-box {
   min-width: 240px !important;
   /* As wide as it was dragged, up to two fifths of the window, so a small one keeps room for the page. */
@@ -459,7 +403,7 @@
 @media (forced-colors: active) {
   .vela-tab[selected]::before { box-shadow: inset 0 0 0 1px Highlight; }
   .vela-tab-corner { display: none !important; }
-  .vela-tab:not([selected]):hover, .vela-icon-button:hover, .vela-rail-button:is(:hover, [aria-current]) { color: HighlightText; forced-color-adjust: none; }
+  .vela-tab:not([selected]):hover, .vela-icon-button:hover { color: HighlightText; forced-color-adjust: none; }
 }
 
 /* With the desktop's colors, Vela's mark takes the accent: the sail in it, the back stroke a deeper shade and the flame
