@@ -35,7 +35,7 @@ class Account:
                 if not out["on"]:
                     self.copies.pop(out["device"]["id"], None)
                 elif out["entries"] is not None and out["account"] == account:
-                    self.copies[out["device"]["id"]] = {**out["device"], "at": out["at"], "entries": out["entries"], "tabs": out["tabs"]}
+                    self.copies[out["device"]["id"]] = {**out["device"], "at": out["at"], "entries": out["entries"], "tabs": out["tabs"], "history": out.get("history")}
             for other in self.devices:
                 (other.shared / "in.json").write_text(json.dumps({"format": 1, "state": state, "account": account, "devices": list(self.copies.values()) if state == "ready" else []}))
 
@@ -165,6 +165,23 @@ class Sync(unittest.TestCase):
         opened = self.two.js(MODULE + "return VelaSync.openTabs(window, VelaSync.status.devices[0].windows.flatMap(w => w.tabs))")
         self.assertEqual(opened, 1)
         self.assertEqual(self.one.js(MODULE + "const n = VelaSync.openTabs(privateWindow, [{ url: args[0] }]); privateWindow.close(); return n", url), 0)
+
+    def test_6b_a_sent_page_history_and_what_a_space_keeps(self):
+        names = [each.js(MODULE + "return VelaSync.status.devices.map(d => d.id)")[0] for each in (self.one, self.two)]
+        self.assertFalse(self.one.js(MODULE + "return VelaSync.kindOn('history')"))
+        for each in (self.one, self.two):
+            each.js("Services.prefs.setBoolPref('vela.sync.history', true)")
+        self.one.js("await PlacesUtils.history.insert({ url: 'https://example.org/read', title: 'Read', visits: [{ date: new Date(Date.now() - 60000) }] })")
+        self.one.js(MODULE + "await VelaSync.send(args[0], { url: 'https://example.org/sent', title: 'Sent' })", names[0])
+        self.one.js("const { VelaSpaces } = ChromeUtils.importESModule('chrome://browser/content/vela/VelaSpaces.sys.mjs'); await VelaSpaces.set(gZenWorkspaces.getWorkspaces()[0].uuid, 'note', 'Remember this')")
+        self.account.settle()
+        self.assertEqual(self.two.js(MODULE + "return VelaSync.status.inbox.map(each => each.url)"), ["https://example.org/sent"])
+        self.assertTrue(self.two.js("return !!(await PlacesUtils.history.fetch('https://example.org/read'))"))
+        self.assertEqual(self.two.js("const { VelaSpaces } = ChromeUtils.importESModule('chrome://browser/content/vela/VelaSpaces.sys.mjs'); return gZenWorkspaces.getWorkspaces().map(s => VelaSpaces.of(s.uuid).note).filter(Boolean)"), ["Remember this"])
+        self.one.js("await PlacesUtils.history.remove('https://example.org/read')")
+        self.one.js(MODULE + "await VelaSync.now()")
+        self.account.settle()
+        self.assertFalse(self.two.js("return !!(await PlacesUtils.history.fetch('https://example.org/read'))"))
 
     def test_7_a_bad_entry_changes_nothing(self):
         before = self.two.js(TREE)

@@ -85,5 +85,22 @@ export const VelaHub = {
     await lazy.VelaBridge.removeShared(request);
     return "no-answer";
   },
+  /**
+   * Asks ProairetOS for one thing the person chose (VelaHandoff.sys.mjs, "sync now"). Null once done, else why not. A
+   * request nobody took is taken back, so it is not done later without the person knowing.
+   */
+  async ask(request, most) {
+    const token = this.newToken();
+    if (!(await lazy.VelaBridge.writeShared(`ask-${token}.json`, { format: 1, ...request }))) return "no-answer";
+    for (const end = Date.now() + most; Date.now() < end;) {
+      await new Promise(resolve => setTimeout(resolve, 150));
+      const value = await lazy.VelaBridge.readShared(`asked-${token}.json`);
+      if (value?.format !== 1) continue;
+      await lazy.VelaBridge.removeShared(`asked-${token}.json`);
+      return value.done === true ? null : ["locked", "full", "too-large", "missing"].includes(value.reason) ? value.reason : "unavailable";
+    }
+    await lazy.VelaBridge.removeShared(`ask-${token}.json`);
+    return "no-answer";
+  },
   newToken() { return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, "0")).join(""); },
 };

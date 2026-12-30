@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""What Vela hands to ProairetOS and what a browsing space keeps, in the real browser:
+python3 scripts/test/test_handoff.py <patched release folder>"""
+import json
+import sys
+import threading
+import time
+import unittest
+from pathlib import Path
+
+from vela_browser import FakeApp, Site, Vela
+
+APP = Path(sys.argv.pop()) if len(sys.argv) > 1 else Path(".vela-preview/app")
+HANDOFF = "const { VelaHandoff } = ChromeUtils.importESModule('chrome://browser/content/vela/VelaHandoff.sys.mjs');"
+SPACES = "const { VelaSpaces } = ChromeUtils.importESModule('chrome://browser/content/vela/VelaSpaces.sys.mjs'); await VelaSpaces.ready(); const id = gZenWorkspaces.activeWorkspace;"
+
+
+class Handoff(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.fake, cls.site = FakeApp().__enter__(), Site().__enter__()
+        cls.vela = Vela(APP)
+        cls.vela.can("answer", "capture", "note-text", "long", "sync", "capture-kinds", "today", "notepad", "files", "calendar", "websites", "sync-now", "history")
+        cls.vela.js("gBrowser.selectedTab = gBrowser.addTab(args[0], { triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}) }); await sleep(900)", cls.site.url)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.vela.close(), cls.site.__exit__(), cls.fake.__exit__()
+
+    def answer(self, value: dict, seen: list):
+        def run():
+            for _ in range(80):
+                for file in self.vela.shared.glob("ask-*.json"):
+                    seen.append(json.loads(file.read_text()))
+                    file.unlink()
+                    (self.vela.shared / file.name.replace("ask-", "asked-")).write_text(json.dumps({"format": 1, **value}))
+                    return
+                time.sleep(0.1)
+        threading.Thread(target=run, daemon=True).start()
+
+    def test_words_reach_notepad_and_a_refusal_is_said(self):
+        seen = []
+        self.answer({"done": True}, seen)
+        self.assertIsNone(self.vela.js(HANDOFF + "return VelaHandoff.note('A page', 'Words')"))
+        self.assertEqual(seen, [{"format": 1, "what": "note", "name": "A page", "text": "Words"}])
+        self.answer({"done": False, "reason": "locked"}, seen)
+        self.assertIn("locked", self.vela.js(HANDOFF + "return VelaHandoff.website('A', 'https://example.org/')"))
+
+    def test_groups_show_in_the_row_and_fold(self):
+        self.vela.js("""const make = () => gBrowser.addTrustedTab('about:blank', { skipAnimation: true });
+          window.pair = [make(), make()]; gBrowser.addTabGroup(pair, { label: 'Trip', color: 'blue', insertBefore: pair[0] }); await sleep(500)""")
+        state = "return [document.querySelector('.vela-group')?.getAttribute('aria-label'), document.querySelectorAll('.vela-tab[vela-grouped]:not([vela-leaving])').length]"
+        self.assertEqual(self.vela.js(state), ["Trip, 2 tabs", 2])
+        self.vela.js("document.querySelector('.vela-group').click(); await sleep(700)")
+        self.assertEqual(self.vela.js(state), ["Trip, 2 tabs", 0])
+        self.vela.js("document.querySelector('.vela-group').click(); await sleep(500)")
+
+    def test_a_space_keeps_websites_and_a_note(self):
+        self.vela.js(SPACES + "await VelaSpaces.add(id, 'sites', { url: 'https://example.org/', title: 'Example' }); await VelaSpaces.add(id, 'sites', { url: 'javascript:1', title: 'No' }); await VelaSpaces.set(id, 'note', 'Tickets')")
+        self.assertEqual(self.vela.js(SPACES + "return [VelaSpaces.of(id).sites.map(s => s.url), VelaSpaces.of(id).note]"), [["https://example.org/"], "Tickets"])
+        self.vela.js("velaShow('spaces'); await sleep(700); velaFlyout.page.querySelector('.v-item__actions button').click(); await sleep(500)")
+        shown = self.vela.js("return [velaFlyout.page.body.innerText, velaFlyout.page.getElementById('space-note').value]")
+        self.assertIn("Example", shown[0])
+        self.assertEqual(shown[1], "Tickets")
+        self.vela.js("velaFlyout.close()")
+
+    def test_zz_nothing_of_vela_failed(self):
+        self.assertEqual(self.vela.errors(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

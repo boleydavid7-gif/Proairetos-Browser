@@ -7,6 +7,7 @@
  *   out.json        written by Vela, in.json by ProairetOS: sync (VelaSync.sys.mjs)
  *   capture-<token>.json   written by Vela, answered with captured-<token>.json; want-today, answered with today.json
  *                   (VelaHub.sys.mjs)
+ *   ask-<token>.json   written by Vela when the person hands something over, answered with asked-<token>.json
  *   want-wallpaper  written by Vela while its new tab page shows the wallpaper, answered with wallpaper.jpg
  * packages/desktop-app/velaBridge.cjs in Proairetos is the other side, and siteLink.cjs checks every address again.
  */

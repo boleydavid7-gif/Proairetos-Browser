@@ -8,8 +8,12 @@
  *
  *   entries   key -> { t: when it changed, v: value } or { t, d: 1 } once removed. The newest change wins.
  *             b:<guid> a bookmark or folder, o:<guid> a folder's order, s:pinned the new tab page's shortcuts,
- *             p:<name> one of Vela's settings, w:<uuid> a workspace's name, icon and place
- *   tabs      this device's open tabs, shown on the other devices and opened there only when asked
+ *             p:<name> one of Vela's settings, w:<uuid> a space's name, icon and place, n: u: c:<uuid> its note, saved
+ *             websites and captures (VelaSpaces.sys.mjs)
+ *   tabs      this device's open tabs, shown on the other devices and opened there only when asked, and the pages the
+ *             person sent from here to one of them (`sent`, a week)
+ *   history   only when turned on for itself: the last 30 days' pages visited on this device, at most once every five
+ *             minutes, and the ones removed here. Clearing all history here leaves the other devices' alone
  *
  * Private windows are never read. What a removal elsewhere may do here is limited: a workspace that still has tabs, or a
  * folder that still has bookmarks, stays; and when much of what was here is suddenly gone, nothing is removed from
@@ -25,14 +29,19 @@ ChromeUtils.defineESModuleGetters(lazy, {
   PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
   PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
   VelaBridge: "chrome://browser/content/vela/VelaBridge.sys.mjs",
+  VelaHub: "chrome://browser/content/vela/VelaHub.sys.mjs",
+  VelaSpaces: "chrome://browser/content/vela/VelaSpaces.sys.mjs",
 });
 
 const ON = "vela.sync.enabled";
-export const KINDS = ["bookmarks", "shortcuts", "preferences", "workspaces", "tabs"];
+export const KINDS = ["bookmarks", "shortcuts", "preferences", "workspaces", "tabs", "history"];
 const PINNED = "browser.newtabpage.pinned";
 const SPACE_ICON = /^chrome:\/\/browser\/skin\/zen-icons\/selectable\/[\w-]+\.svg$/;
 const GUID = /^[A-Za-z0-9_-]{12}$/;
 const UUID = /^\{?[0-9a-fA-F-]{36}\}?$/;
+const DAY = 86400000;
+const WEEK = 7 * DAY;
+const HISTORY = { days: 30, most: 1500, every: 300000 };
 const FORGET_AFTER = 180 * 86400000;
 const TICK = 15000;
 const SETTLE = 4000;
@@ -47,6 +56,13 @@ export const SETTINGS = {
   "vela.mods.urlbar": ["bool"],
   "vela.mods.menus": ["bool"],
   "vela.proairetos.openInApp": ["bool"],
+  "vela.proairetos.capture": ["bool"],
+  "vela.proairetos.mneme": ["bool"],
+  "vela.proairetos.notepad": ["bool"],
+  "vela.proairetos.files": ["bool"],
+  "vela.proairetos.calendar": ["bool"],
+  "vela.proairetos.websites": ["bool"],
+  "vela.open.defaultApps": ["bool"],
   "vela.hub.show": ["bool"],
   "vela.hub.upcoming": ["bool"],
   "vela.capture.button": ["bool"],
@@ -105,7 +121,8 @@ export function noteLocal({ entries, seen, now, local, kindOf, dates = {}, joine
   return { entries: next, changed, held };
 }
 
-const KIND_OF = { b: "bookmarks", o: "bookmarks", s: "shortcuts", p: "preferences", w: "workspaces" };
+const KIND_OF = { b: "bookmarks", o: "bookmarks", s: "shortcuts", p: "preferences", w: "workspaces", n: "workspaces", u: "workspaces", c: "workspaces" };
+const SPACE_PARTS = { n: "note", u: "sites", c: "captures" };
 export const kindOf = key => KIND_OF[key[0]];
 
 class Sync {
@@ -117,14 +134,17 @@ class Sync {
   #started = false;
   #applying = false;
   #inAt = 0;
-  #outText = { data: "", tabs: "" };
+  #outText = { data: "", tabs: "", history: "" };
   #tabsAt = 0;
   #listeners = new Set();
-  #report = { held: [], devices: [], state: "off", lastRun: null, error: null };
+  #report = { held: [], devices: [], inbox: [], state: "off", lastRun: null, trouble: null, error: null };
+  #past = null;
+  #pastOut = null;
+  #pastAt = 0;
   #blockerAdded = false;
 
   get on() { return Services.prefs.getBoolPref(ON, false); }
-  kindOn(kind) { return Services.prefs.getBoolPref("vela.sync." + kind, true); }
+  kindOn(kind) { return Services.prefs.getBoolPref("vela.sync." + kind, kind !== "history"); }
   /** Why sync cannot run here, or null. */
   get unavailable() {
     if (lazy.PrivateBrowsingUtils.permanentPrivateBrowsing) return "private";
@@ -146,8 +166,8 @@ class Sync {
     // A setting this version no longer has was not removed by the person: it is left as it is for devices that still have it.
     for (const key of Object.keys(stored?.seen ?? {})) if (key.startsWith("p:") && !SETTINGS[key.slice(2)]) delete stored.seen[key];
     this.#state = valid
-      ? { format: 1, device: stored.device, entries: stored.entries ?? {}, seen: stored.seen ?? {}, alias: stored.alias ?? {}, joined: stored.joined ?? [], account: stored.account ?? null }
-      : { format: 1, device: Services.uuid.generateUUID().toString().slice(1, -1), entries: {}, seen: {}, alias: {}, joined: [], account: null };
+      ? { format: 1, device: stored.device, entries: stored.entries ?? {}, seen: stored.seen ?? {}, alias: stored.alias ?? {}, joined: stored.joined ?? [], account: stored.account ?? null, sent: stored.sent ?? [], got: stored.got ?? {}, inbox: stored.inbox ?? [] }
+      : { format: 1, device: Services.uuid.generateUUID().toString().slice(1, -1), entries: {}, seen: {}, alias: {}, joined: [], account: null, sent: [], got: {}, inbox: [] };
     return this.#state;
   }
   async #save() { await IOUtils.writeJSON(this.#path("vela-sync.json"), this.#state, { tmpPath: this.#path("vela-sync.json.tmp") }); }
@@ -167,6 +187,7 @@ class Sync {
   #touched = new Set();
   #placesListener = events => {
     for (const event of events) {
+      if (event.type === "page-visited" || event.type === "page-removed" || event.type === "history-cleared") { void this.#pastChanged(event); continue; }
       if (event.source === lazy.PlacesUtils.bookmarks.SOURCES.SYNC) continue;
       for (const guid of [event.guid, event.parentGuid, event.oldParentGuid]) if (guid) this.#touched.add(guid);
       this.soon();
@@ -174,11 +195,13 @@ class Sync {
   };
   #prefObserver = { observe: () => { if (!this.#applying) this.soon(); } };
   #listening = false;
+  #spacesOff = null;
   #listen() {
     if (!this.#listening) {
       this.#listening = true;
       lazy.PlacesUtils.observers.addListener(PLACES_EVENTS, this.#placesListener);
       for (const name of [PINNED, ...Object.keys(SETTINGS)]) Services.prefs.addObserver(name, this.#prefObserver);
+      this.#spacesOff = lazy.VelaSpaces.onChange(({ from }) => { if (from !== "sync") this.soon(); });
       if (!this.#blockerAdded) {
         this.#blockerAdded = true;
         lazy.AsyncShutdown.profileBeforeChange.addBlocker("Vela: finish the sync that is running", () => { this.#pause(); return this.#running; });
@@ -191,6 +214,7 @@ class Sync {
     this.#timer = this.#tick = 0;
     if (!this.#listening) return;
     this.#listening = false;
+    this.#spacesOff?.();
     lazy.PlacesUtils.observers.removeListener(PLACES_EVENTS, this.#placesListener);
     for (const name of [PINNED, ...Object.keys(SETTINGS)]) Services.prefs.removeObserver(name, this.#prefObserver);
   }
@@ -198,13 +222,15 @@ class Sync {
   async #stop() {
     const was = this.#listening;
     this.#pause();
-    this.#report = { held: [], devices: [], state: "off", lastRun: null, error: null };
+    this.#report = { held: [], devices: [], inbox: [], state: "off", lastRun: null, trouble: null, error: null };
     if (!was || this.on) return;
     try {
       await this.#running;
       const { device, alias } = await this.#load();
-      this.#state = { format: 1, device, entries: {}, seen: {}, alias, joined: [], account: null };
-      this.#outText = { data: "", tabs: "" };
+      this.#state = { format: 1, device, entries: {}, seen: {}, alias, joined: [], account: null, sent: [], got: {}, inbox: [] };
+      this.#outText = { data: "", tabs: "", history: "" };
+      this.#past = this.#pastOut = null;
+      await IOUtils.remove(this.#path("vela-history.json"), { ignoreAbsent: true });
       await this.#save();
       await this.#write({ format: 1, device: { id: device, name: this.#name() }, on: false, at: Date.now() });
     } catch (error) { console.warn("Vela: sync could not be turned off cleanly", error); }
@@ -232,6 +258,130 @@ class Sync {
       });
     return this.#running;
   }
+  /** The person asked: this device's changes go to ProairetOS, it syncs the account, and what came back is put here. */
+  async now() {
+    if (!this.on || this.unavailable) return;
+    this.#pastAt = 0;
+    await this.run();
+    if ((await lazy.VelaBridge.about()).can.includes("sync-now")) await lazy.VelaHub.ask({ what: "sync" }, 60000);
+    await this.run();
+  }
+
+  // ---------- Pages sent to one device ----------
+
+  /** Sends a page to another device of this account; it shows there once both have synced. False when it cannot be sent. */
+  async send(to, { url, title }) {
+    const address = webAddress(url);
+    if (!this.on || this.unavailable || !address || address.length > 2048 || !this.#report.devices.some(each => each.id === to)) return false;
+    const state = await this.#load();
+    const now = Date.now();
+    state.sent = [{ id: Services.uuid.generateUUID().toString().slice(1, -1), to, url: address, title: words(title, 300), at: now }, ...state.sent.filter(each => now - each.at < WEEK)].slice(0, 30);
+    await this.#save();
+    await this.now();
+    return true;
+  }
+  async dismiss(id) {
+    const state = await this.#load();
+    state.inbox = state.inbox.filter(each => each.id !== id);
+    this.#report.inbox = state.inbox;
+    await this.#save();
+    this.#tell();
+  }
+  #receive(others, state, now) {
+    const fresh = [];
+    for (const device of others) for (const each of Array.isArray(device.tabs?.sent) ? device.tabs.sent.slice(0, 30) : []) {
+      const url = webAddress(each?.url);
+      if (each?.to !== state.device || !url || !GUID_DEVICE.test(each.id ?? "") || state.got[each.id] || !(now - each.at < WEEK)) continue;
+      state.got[each.id] = now;
+      fresh.push({ id: each.id, url, title: words(each.title, 300) || url, from: words(device.name, 80) || "Another device", at: Math.min(each.at, now) });
+    }
+    for (const [id, at] of Object.entries(state.got)) if (now - at > 2 * WEEK) delete state.got[id];
+    state.inbox = [...fresh, ...state.inbox].filter(each => now - each.at < 30 * DAY).slice(0, 50);
+    this.#report.inbox = state.inbox;
+    if (Services.prefs.getBoolPref("vela.sync.notify", true)) for (const each of fresh.slice(0, 5)) this.#notify(each);
+  }
+  /** Through the system's own notifications. */
+  #notify(each) {
+    try {
+      const options = { name: "vela-sent-" + each.id, imageURL: "chrome://branding/content/icon128.png", title: `From ${each.from}`, text: each.title, textClickable: true, cookie: each.id };
+      let alert;
+      if (typeof AlertNotification === "function") alert = new AlertNotification(options);
+      else { alert = Cc["@mozilla.org/alert-notification;1"].createInstance(Ci.nsIAlertNotification); alert.init(options.name, options.imageURL, options.title, options.text, true, options.cookie); }
+      Cc["@mozilla.org/alerts-service;1"].getService(Ci.nsIAlertsService).showAlert(alert, (_subject, topic) => {
+        if (topic !== "alertclickcallback") return;
+        const window = this.#windows()[0];
+        if (!window) return;
+        window.focus();
+        this.openTabs(window, [each]);
+        void this.dismiss(each.id);
+      });
+    } catch (error) { console.warn("Vela: a page that was sent here could not be told", error); }
+  }
+
+  // ---------- History, only when turned on ----------
+
+  async #loadPast() {
+    if (!this.#past) {
+      const stored = await IOUtils.readJSON(this.#path("vela-history.json")).catch(() => null);
+      this.#past = { given: stored?.given ?? {}, gone: stored?.gone ?? {}, cleared: stored?.cleared ?? 0 };
+    }
+    return this.#past;
+  }
+  #applyingPast = new Set();
+  async #pastChanged(event) {
+    if (!this.kindOn("history")) return;
+    if (event.type === "page-visited") { this.soon(60000); return; }
+    const past = await this.#loadPast();
+    if (event.type === "history-cleared") Object.assign(past, { cleared: Date.now(), gone: {}, given: {} });
+    else {
+      // Pages Firefox forgets by age, or that sync itself took away, were not removed by the person here.
+      if (event.reason !== PlacesVisitRemoved.REASON_DELETED || !event.isRemovedFromStore || this.#applyingPast.has(event.url)) return;
+      past.gone[event.url] = Date.now();
+    }
+    this.#pastAt = 0;
+    this.soon();
+  }
+  async #latestVisits() {
+    const connection = await lazy.PlacesUtils.promiseDBConnection();
+    // Without embedded pages, redirects (5, 6) and downloads (7).
+    const rows = await connection.executeCached(`SELECT p.url, p.title, MAX(v.visit_date) AS at FROM moz_historyvisits v JOIN moz_places p ON p.id = v.place_id
+      WHERE v.visit_date > :since AND p.hidden = 0 AND v.visit_type NOT IN (4, 5, 6, 7, 8) GROUP BY p.id ORDER BY at DESC LIMIT 6000`, { since: (Date.now() - HISTORY.days * DAY) * 1000 });
+    return new Map(rows.map(row => [row.getResultByName("url"), { title: row.getResultByName("title") ?? "", at: Math.floor(row.getResultByName("at") / 1000) }]));
+  }
+  async #syncPast(others) {
+    const past = await this.#loadPast();
+    const now = Date.now(), since = Math.max(now - HISTORY.days * DAY, past.cleared);
+    const here = await this.#latestVisits();
+    const pages = new Map(), gone = new Map();
+    for (const { history } of others) {
+      if (!history || typeof history !== "object") continue;
+      for (const each of Array.isArray(history.visits) ? history.visits.slice(0, HISTORY.most) : []) {
+        const url = webAddress(each?.[0]), at = Math.min(Number(each?.[2]), now);
+        if (!url || !(at > since) || at <= (past.gone[url] ?? 0) || at <= (here.get(url)?.at ?? 0) || at <= (pages.get(url)?.at ?? 0)) continue;
+        pages.set(url, { at, title: words(each[1], 200) });
+      }
+      for (const [url, at] of Object.entries(history.gone ?? {}).slice(0, 1000)) if (Number(at) <= now) gone.set(url, Math.max(Number(at), gone.get(url) ?? 0));
+    }
+    for (const [url, at] of gone) {
+      if (pages.get(url)?.at <= at) pages.delete(url);
+      if (!here.has(url) || here.get(url).at > at) continue;
+      this.#applyingPast.add(url);
+      try { await lazy.PlacesUtils.history.remove(url); here.delete(url); } catch { /* It is not there any more. */ } finally { setTimeout(() => this.#applyingPast.delete(url), 1000); }
+    }
+    if (pages.size) {
+      await lazy.PlacesUtils.history.insertMany([...pages].map(([url, { at, title }]) => ({ url, title: title || undefined, visits: [{ date: new Date(at), transition: lazy.PlacesUtils.history.TRANSITIONS.LINK }] })));
+      for (const [url, { at }] of pages) past.given[url] = at;
+    }
+    for (const list of [past.gone, past.given]) for (const [url, at] of Object.entries(list)) if (now - at > HISTORY.days * DAY) delete list[url];
+    if (!this.#pastOut || now - this.#pastAt >= HISTORY.every) {
+      this.#pastAt = now;
+      // What another device gave is that device's to pass on.
+      this.#pastOut = { visits: [...here].filter(([url, each]) => each.at > since && each.at > (past.given[url] ?? 0) && webAddress(url) && url.length <= 1000 && !lazy.VelaBridge.supports(url))
+        .slice(0, HISTORY.most).map(([url, each]) => [url, words(each.title, 200), each.at]), gone: { ...past.gone } };
+    }
+    await IOUtils.writeJSON(this.#path("vela-history.json"), past, { tmpPath: this.#path("vela-history.json.tmp") });
+  }
+
   /** Every 15 seconds, one look at the time of ProairetOS's file; the work runs only when it changed. */
   async #look() {
     if (!this.#listening) return;
@@ -311,18 +461,25 @@ class Sync {
       state.account = account;
       state.seen = seen;
       state.joined = [...joined].filter(kind => this.kindOn(kind));
+      this.#receive(others, state, now);
+      if (this.kindOn("history")) await this.#syncPast(others); else this.#pastOut = null;
       this.#report.held = [...noted.held];
-      this.#report.lastRun = now;
+      // What the account itself last did, where this ProairetOS says it: that is when the devices were in step.
+      this.#report.lastRun = Number.isFinite(incoming.synced) ? incoming.synced : now;
+      this.#report.trouble = ["offline", "limited", "failed"].includes(incoming.trouble) ? incoming.trouble : null;
       this.#report.devices = others.map(each => this.#device(each));
       await this.#save();
     }
     const data = ready ? JSON.stringify(state.entries) : "";
-    const tabs = ready && this.kindOn("tabs") ? this.#tabs() : null;
+    const sent = state.sent.filter(each => Date.now() - each.at < WEEK);
+    const tabs = ready && (this.kindOn("tabs") || sent.length) ? { ...(this.kindOn("tabs") ? this.#tabs() : { windows: [] }), ...(sent.length ? { sent } : {}) } : null;
+    const history = ready ? this.#pastOut : null;
+    const historyText = history ? JSON.stringify(history) : "";
     const tabsText = JSON.stringify(tabs);
-    if (data !== this.#outText.data || tabsText !== this.#outText.tabs || !(await IOUtils.exists(PathUtils.join(folder, "out.json")))) {
+    if (data !== this.#outText.data || tabsText !== this.#outText.tabs || historyText !== this.#outText.history || !(await IOUtils.exists(PathUtils.join(folder, "out.json")))) {
       if (tabsText !== this.#outText.tabs) this.#tabsAt = Date.now();
-      const wrote = await this.#write({ format: 1, device: { id: state.device, name: this.#name() }, on: true, at: Date.now(), account: ready ? account : null, entries: ready ? state.entries : null, tabs, tabsAt: this.#tabsAt });
-      if (wrote) this.#outText = { data, tabs: tabsText };
+      const wrote = await this.#write({ format: 1, device: { id: state.device, name: this.#name() }, on: true, at: Date.now(), account: ready ? account : null, entries: ready ? state.entries : null, tabs, tabsAt: this.#tabsAt, history });
+      if (wrote) this.#outText = { data, tabs: tabsText, history: historyText };
     }
   }
 
@@ -338,7 +495,7 @@ class Sync {
     // A workspace's place shifts when another comes or goes, so only its name and icon tell.
     const told = (key, v) => key[0] === "w" && v ? { n: v.n, i: v.i } : v;
     for (const key of new Set([...Object.keys(before), ...Object.keys(seen)])) {
-      if ("spw".includes(key[0]) && !same(told(key, before[key]?.v), told(key, seen[key])) && !(applied.has(key) && !this.#skipped.has(key))) later.add(key);
+      if ("spwnuc".includes(key[0]) && !same(told(key, before[key]?.v), told(key, seen[key])) && !(applied.has(key) && !this.#skipped.has(key))) later.add(key);
     }
     for (const key of later) {
       if (!(key in before) && !(key in seen)) continue;
@@ -371,6 +528,13 @@ class Sync {
       const spaces = this.#spaces();
       if (spaces) values.set("workspaces", Object.fromEntries(spaces.map((space, index) => ["w:" + (names.get(space.uuid) ?? space.uuid),
         { n: words(space.name, 200), i: SPACE_ICON.test(space.icon ?? "") || (space.icon ?? "").length <= 8 ? space.icon ?? "" : "", o: index }])));
+      if (spaces) {
+        await lazy.VelaSpaces.ready();
+        for (const space of spaces) {
+          const kept = lazy.VelaSpaces.of(space.uuid);
+          for (const [letter, part] of Object.entries(SPACE_PARTS)) if (kept[part].length) values.get("workspaces")[`${letter}:${names.get(space.uuid) ?? space.uuid}`] = kept[part];
+        }
+      }
     }
     return { values, dates };
   }
@@ -394,7 +558,7 @@ class Sync {
     const out = {};
     for (const [key, entry] of Object.entries(entries)) {
       const letter = key[0];
-      if (!"bow".includes(letter) || !entry) { out[key] = entry; continue; }
+      if (!"bownuc".includes(letter) || !entry) { out[key] = entry; continue; }
       const next = letter + ":" + name(key.slice(2));
       let v = entry.v;
       if (letter === "b" && v?.p) v = { ...v, p: name(v.p) };
@@ -508,6 +672,12 @@ class Sync {
     for (const [, entry] of of("s")) if (!entry.d && Array.isArray(entry.v) && !theirs("s:pinned", this.#pinned())) this.#applyPinned(entry.v);
     for (const [key, entry] of of("p")) if (SETTINGS[key.slice(2)] && !theirs(key, this.#setting(key.slice(2), SETTINGS[key.slice(2)][0]))) this.#applySetting(key.slice(2), entry);
     await this.#applySpaces(of("w"), state, apart, kept);
+    const present = new Set(this.#spaces()?.map(space => space.uuid));
+    for (const [letter, part] of Object.entries(SPACE_PARTS)) for (const [key, entry] of of(letter)) {
+      const id = this.#here(state, key.slice(2));
+      const mine = lazy.VelaSpaces.of(id)[part];
+      if (present.has(id) && !theirs(key, mine.length ? mine : undefined)) await lazy.VelaSpaces.set(id, part, entry.d ? (part === "note" ? "" : []) : entry.v, "sync");
+    }
     return kept;
   }
 
@@ -691,6 +861,7 @@ class Sync {
 }
 const GUID_DEVICE = /^[0-9a-f-]{36}$/;
 const BOOKMARK_ROOTS = ["toolbar_____", "menu________", "unfiled_____", "mobile______"];
-const PLACES_EVENTS = ["bookmark-added", "bookmark-removed", "bookmark-moved", "bookmark-title-changed", "bookmark-url-changed", "bookmark-tags-changed"];
+const PLACES_EVENTS = ["bookmark-added", "bookmark-removed", "bookmark-moved", "bookmark-title-changed", "bookmark-url-changed", "bookmark-tags-changed",
+  "page-visited", "page-removed", "history-cleared"];
 
 export const VelaSync = new Sync();

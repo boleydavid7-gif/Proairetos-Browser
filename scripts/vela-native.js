@@ -20,6 +20,8 @@
   const { VelaSync } = ChromeUtils.importESModule(VELA + "VelaSync.sys.mjs");
   const { VelaFlyout } = ChromeUtils.importESModule(VELA + "VelaFlyout.sys.mjs");
   const { VelaHome } = ChromeUtils.importESModule(VELA + "VelaHome.sys.mjs");
+  const { VelaHandoff } = ChromeUtils.importESModule(VELA + "VelaHandoff.sys.mjs");
+  const { VelaSpaces } = ChromeUtils.importESModule(VELA + "VelaSpaces.sys.mjs");
   const { VelaHub } = ChromeUtils.importESModule(VELA + "VelaHub.sys.mjs");
   const { VelaPalette, mirrorColors } = ChromeUtils.importESModule(VELA + "VelaPalette.sys.mjs");
   // Before any tab loads, so an about:vela tab left open last time comes back.
@@ -278,17 +280,27 @@
       if (!tabsBox.isConnected) return;
       const tabs = visibleTabs();
       const wanted = new Set(tabs);
+      const groups = groupsShown(tabs);
       for (const [tab, item] of items) {
         if (!wanted.has(tab)) { items.delete(tab); leave(item); }
       }
       let previous = null;
+      const put = chip => {
+        const next = previous ? previous.nextSibling : tabsBox.firstChild;
+        if (next !== chip) tabsBox.insertBefore(chip, next);
+        previous = chip;
+      };
       for (const tab of tabs) {
+        for (const chip of groups.get(tab) ?? []) put(chip);
         const item = items.get(tab) || makeItem(tab);
         updateItem(item, tab);
         const next = previous ? previous.nextSibling : tabsBox.firstChild;
         if (next !== item) tabsBox.insertBefore(item, next);
         previous = item;
+        item.toggleAttribute("vela-grouped", Boolean(tab.group));
+        item.style.setProperty("--vela-group", tab.group ? groupColor(tab.group) : "");
       }
+      for (const chip of groups.get(null) ?? []) put(chip);
       const selected = items.get(window.gBrowser.selectedTab);
       // Background loading and audio events must not yank the strip away from the user.
       if (selected && selected !== lastSelectedItem && !dragState) selected.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -326,6 +338,77 @@
       stay();
       window.addEventListener("TabSwitchDone", () => window.requestAnimationFrame(stay), { once: true, signal });
     }
+
+    /* ---------- Tab groups ----------
+     * Firefox's own groups, drawn in this row: a group's name before its first tab, in the group's color. A press folds the
+     * group; its tabs, name and color come back with the session. Firefox's editor hangs from Zen's hidden row, so naming
+     * happens here.
+     */
+    const chips = new Map();
+    const GROUP_COLORS = { blue: "#4f8fe0", purple: "#9a72d8", cyan: "#2fa8b5", orange: "#e08a3c", yellow: "#d1a92c", pink: "#d6699f", green: "#4fa467", gray: "#8b8f97", red: "#d9615c" };
+    const groupColor = group => GROUP_COLORS[group.color] ?? "var(--vela-accent)";
+    /** The chips to put before each tab (null: at the end), by where the groups stand among the tabs in view. */
+    function groupsShown(tabs) {
+      const found = new Map();
+      const mine = (window.gBrowser.tabGroups ?? []).filter(group => !group.hidden && group.tabs.length && (tabs.some(tab => tab.group === group)
+        || (group.collapsed && !group.tabs[0].hidden && group.tabs[0].getAttribute("zen-workspace-id") === (window.gZenWorkspaces?.activeWorkspace ?? group.tabs[0].getAttribute("zen-workspace-id")))));
+      for (const [group, chip] of chips) if (!mine.includes(group)) { chip.remove(); chips.delete(group); }
+      for (const group of mine) {
+        const first = tabs.find(tab => tab.group === group) ?? tabs.find(tab => !tab.pinned && tab._tPos > group.tabs.at(-1)._tPos) ?? null;
+        found.set(first, [...(found.get(first) ?? []), groupChip(group)]);
+      }
+      return found;
+    }
+    function groupChip(group) {
+      let chip = chips.get(group);
+      if (!chip) {
+        chip = xul("hbox", { class: "vela-group", role: "button", tabindex: "-1" });
+        chip.append(xul("label", { class: "vela-group-name" }));
+        const fold = () => { group.collapsed = !group.collapsed; scheduleTabs(); };
+        chip.addEventListener("click", event => { if (event.button === 0 && !event.target.closest("input")) fold(); });
+        chip.addEventListener("keydown", event => { if (event.target === chip && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); fold(); } });
+        chip.addEventListener("contextmenu", event => { event.preventDefault(); groupMenu.group = group; groupMenu.openPopupAtScreen(event.screenX, event.screenY, true, event); });
+        chips.set(group, chip);
+      }
+      const count = group.tabs.length;
+      chip.style.setProperty("--vela-group", groupColor(group));
+      chip.firstChild.setAttribute("value", (group.label || "Group") + (group.collapsed ? ` ${count}` : ""));
+      chip.setAttribute("aria-expanded", String(!group.collapsed));
+      const text = `${group.label || "Tab group"}, ${count === 1 ? "1 tab" : `${count} tabs`}`;
+      chip.setAttribute("aria-label", text);
+      chip.setAttribute("tooltiptext", text);
+      return chip;
+    }
+    function nameGroup(group) {
+      renderTabs();
+      const chip = chips.get(group);
+      if (!chip || chip.querySelector("input")) return;
+      const field = document.createElementNS("http://www.w3.org/1999/xhtml", "input");
+      Object.assign(field, { value: group.label ?? "", maxLength: 60, className: "vela-group-field" });
+      field.setAttribute("aria-label", "Group name");
+      const done = keep => { if (!field.isConnected) return; const { value } = field; field.remove(); chip.firstChild.hidden = false; if (keep) group.label = value.trim(); scheduleTabs(); };
+      field.addEventListener("keydown", event => { event.stopPropagation(); if (event.key === "Enter") done(true); if (event.key === "Escape") done(false); });
+      field.addEventListener("blur", () => done(true));
+      chip.firstChild.hidden = true;
+      chip.append(field);
+      field.focus();
+      field.select();
+    }
+    const groupMenu = xul("menupopup", { id: "vela-group-menu" });
+    for (const [label, run] of [
+      ["Rename", group => window.setTimeout(() => nameGroup(group), 0)],
+      ["New tab in group", group => { const tab = window.gBrowser.addTrustedTab("about:newtab"); group.addTabs([tab]); window.gBrowser.selectedTab = tab; }],
+      ["Ungroup", group => group.ungroupTabs()],
+      ["Close group", group => void window.gBrowser.removeTabGroup(group)],
+    ]) {
+      const item = xul("menuitem", { label });
+      item.addEventListener("command", () => { run(groupMenu.group); scheduleTabs(); });
+      groupMenu.append(item);
+    }
+    document.getElementById("mainPopupSet").append(groupMenu);
+    cleanups.push(() => groupMenu.remove());
+    if (window.gBrowser.tabGroupMenu) window.gBrowser.tabGroupMenu.openCreateModal = window.gBrowser.tabGroupMenu.openEditModal = group => nameGroup(group);
+    for (const name of ["TabGroupCreate", "TabGroupRemoved", "TabGroupUpdate", "TabGroupCollapse", "TabGroupExpand", "TabGrouped", "TabUngrouped", "TabGroupMoved"]) window.addEventListener(name, () => scheduleTabs(), { signal });
 
     // Firefox's own tab menu (Reload, Duplicate, Pin, Move, Close others…), for the tab that was right-clicked.
     function openTabMenu(event, tab) {
@@ -380,7 +463,7 @@
         if (!dragState.moved && Math.abs(dx) < 6) return;
         if (!dragState.moved) {
           // Where every tab rests, before any is drawn elsewhere. Pinned tabs stay among the pinned.
-          const all = [...tabsBox.children].filter(other => !other.hasAttribute("vela-leaving") && other.hasAttribute("pinned") === item.hasAttribute("pinned"));
+          const all = [...tabsBox.querySelectorAll(":scope > .vela-tab")].filter(other => !other.hasAttribute("vela-leaving") && other.hasAttribute("pinned") === item.hasAttribute("pinned"));
           Object.assign(dragState, { moved: true, all, at: all.indexOf(item), boxes: all.map(other => other.getBoundingClientRect()), to: all.indexOf(item) });
           item.setPointerCapture(dragState.pointer);
           item.setAttribute("vela-dragging", "true");
@@ -532,6 +615,23 @@
         const address = VelaBridge.noteAddress(page);
         await send(address, what.text || address.length > 4096 ? "note-text" : null, gContextMenu?.browser);
       });
+      // The selected words as a new note in Notepad; a picture or PDF in the system's own app for it.
+      const toNotepad = item("vela-open-in-notepad", async () => {
+        const what = picked();
+        if (what?.what !== "selection") return;
+        const why = await VelaHandoff.note(what.title, what.text);
+        if (why) notice(why);
+      });
+      let copy = null;
+      const inApp = item("vela-open-in-app", async () => {
+        if (copy) await VelaHandoff.openCopy(copy.app, copy).catch(error => { console.warn("Vela: could not open a copy", error); notice(`Couldn’t open this in ${copy.app.name}.`); });
+      });
+      const toSpace = item("vela-save-to-space", async () => {
+        const what = picked(), space = VelaSpaces.current(window);
+        if (!what?.url || !space) return;
+        await VelaSpaces.add(space.uuid, "sites", { url: what.url, title: what.title || what.url });
+        notice(`Saved in ${space.name}.`);
+      });
       const linkThere = item("vela-link-in-proairetos", async () => {
         const link = webPageURL(gContextMenu?.linkURL)?.href;
         if (link && !(await VelaBridge.open(link))) openInVela(link);
@@ -550,6 +650,14 @@
         const name = { selection: "selection", link: "link", page: "page" }[what?.what];
         toCapture.hidden = !what || !Services.prefs.getBoolPref("vela.proairetos.capture", true);
         toMneme.hidden = !what || !Services.prefs.getBoolPref("vela.proairetos.mneme", true);
+        void readAbilities();
+        toNotepad.hidden = what?.what !== "selection" || !abilities.includes("notepad") || !Services.prefs.getBoolPref("vela.proairetos.notepad", true);
+        const space = VelaSpaces.current(window);
+        toSpace.hidden = !space || !what?.url || what.what === "selection";
+        if (space) toSpace.setAttribute("label", `Save ${name} in ${space.name}`);
+        copy = appCopy();
+        inApp.hidden = !copy;
+        if (copy) inApp.setAttribute("label", `Open ${copy.kind} in ${copy.app.name}`);
         toCapture.setAttribute("label", `Capture ${name}`);
         toMneme.setAttribute("label", `Save ${name} to Mneme`);
         const inSession = Boolean(VelaBridge.app);
@@ -557,13 +665,40 @@
         linkThere.hidden = linkHere.hidden = !inSession || !link;
         pageThere.hidden = !inSession || what?.what !== "page" || !VelaBridge.supports(what.url);
       };
+      function appCopy() {
+        const context = typeof gContextMenu === "undefined" ? null : gContextMenu;
+        if (!context?.browser || !Services.prefs.getBoolPref("vela.open.defaultApps", true)) return null;
+        const { browser } = context;
+        const referrerInfo = context.contentData?.referrerInfo;
+        if (context.onImage && webPageURL(context.mediaURL)) {
+          const type = context.contentData?.contentType ?? "";
+          const leaf = URL.parse(context.mediaURL).pathname.split("/").pop();
+          const app = VelaHandoff.defaultApp({ type: /^image\//.test(type) ? type : "", name: /\.\w+$/.test(leaf) ? leaf : "picture.png" });
+          return app && { app, kind: "picture", url: context.mediaURL, type, browser, referrerInfo };
+        }
+        if (browser.contentPrincipal?.spec?.startsWith("resource://pdf.js") || browser.documentContentType === "application/pdf") {
+          const url = webPageURL(browser.currentURI?.spec)?.href;
+          const app = url && VelaHandoff.defaultApp({ type: "application/pdf", name: "a.pdf" });
+          return app && { app, kind: "PDF", url, type: "application/pdf", browser };
+        }
+        return null;
+      }
+      toNotepad.setAttribute("label", "Open selection in Notepad");
       linkThere.setAttribute("label", "Open link in ProairetOS");
       linkHere.setAttribute("label", "Open link in Vela");
       pageThere.setAttribute("label", "Open page in ProairetOS");
-      savePage.after(toCapture, toMneme, pageThere);
+      savePage.after(toCapture, toMneme, toNotepad, toSpace, inApp, pageThere);
       (document.getElementById("context-openlinkintab") || savePage).after(linkThere, linkHere);
       pageMenu.addEventListener("popupshowing", update, { signal });
     }
+
+    /** What this ProairetOS answers, read ahead since a menu cannot wait. */
+    var abilities = [];
+    async function readAbilities() { abilities = await VelaHandoff.abilities(); }
+    void readAbilities();
+    void VelaSpaces.ready();
+    window.addEventListener("activate", () => void readAbilities(), { signal });
+    function notice(text) { say(text); }
 
     /** One line from the browser, in Firefox's own notification bar. */
     function say(text) {
@@ -715,16 +850,50 @@
       ["vela-menu-devices", "Tabs from other devices", () => show("devices")],
       ["vela-menu-extensions", "Extensions", () => window.BrowserAddonUI.openAddonsMgr()],
       [],
+      ["vela-menu-space", "Save page in this space", async () => {
+        const browser = window.gBrowser.selectedBrowser, space = VelaSpaces.current(window), page = webPageURL(browser.currentURI?.spec);
+        if (!space || !page) return;
+        await VelaSpaces.add(space.uuid, "sites", { url: page.href, title: browser.contentTitle || page.host });
+        say(`Saved in ${space.name}.`);
+      }],
+      ["vela-menu-send", "Send page to device", null],
+      ["vela-menu-install", "Install this website", async () => {
+        const browser = window.gBrowser.selectedBrowser, page = webPageURL(browser.currentURI?.spec);
+        if (page?.protocol !== "https:") return;
+        const name = (browser.contentTitle || page.host).trim().slice(0, 80);
+        say((await VelaHandoff.website(name, page.href)) ?? `${name} is in the dock and App Center.`);
+      }],
+      [],
       ["vela-menu-settings", "Vela settings", () => openVela()],
       ["vela-menu-security", "Security and privacy", () => openVela("security")],
       ["vela-menu-browser", "Browser settings", () => window.openPreferences()],
     ]) {
       if (!id) { menu.append(xul("menuseparator")); continue; }
-      if (id === "vela-menu-devices" && privateWindow) continue;
-      const item = xul("menuitem", { id, label });
-      item.addEventListener("command", run);
+      if (["vela-menu-devices", "vela-menu-space", "vela-menu-send", "vela-menu-install"].includes(id) && privateWindow) continue;
+      const item = xul(run ? "menuitem" : "menu", { id, label });
+      if (run) item.addEventListener("command", run); else item.append(xul("menupopup"));
       menu.append(item);
     }
+    menu.addEventListener("popupshowing", event => {
+      if (event.target !== menu || privateWindow) return;
+      void readAbilities();
+      const page = webPageURL(window.gBrowser.selectedBrowser.currentURI?.spec);
+      const part = id => document.getElementById(id) ?? menu.querySelector("#" + id);
+      part("vela-menu-space").hidden = !page || !VelaSpaces.current(window);
+      part("vela-menu-install").hidden = page?.protocol !== "https:" || !abilities.includes("websites") || !Services.prefs.getBoolPref("vela.proairetos.websites", true);
+      const send = part("vela-menu-send"), { on, devices } = VelaSync.status;
+      send.hidden = !page || !on || !devices.length;
+      send.firstChild.replaceChildren(...devices.map(device => {
+        const item = xul("menuitem", { label: device.name });
+        item.addEventListener("command", async () => {
+          const browser = window.gBrowser.selectedBrowser;
+          say(await VelaSync.send(device.id, { url: page.href, title: browser.contentTitle || page.host }) ? `Sent to ${device.name}. It arrives when that device next syncs.` : "Couldn’t send this page.");
+        });
+        return item;
+      }));
+      const line = send.previousElementSibling?.localName === "menuseparator" ? send.previousElementSibling : part("vela-menu-space").previousElementSibling;
+      line.hidden = ["vela-menu-space", "vela-menu-send", "vela-menu-install"].every(id => part(id).hidden);
+    }, { signal });
     velaButton.append(menu);
 
     const toolbarButton = (id, label, run) => {

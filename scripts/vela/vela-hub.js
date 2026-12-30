@@ -13,6 +13,9 @@ const SYNC = {
   waiting: "Waiting for ProairetOS", "signed-out": "Sign in to ProairetOS to sync", locked: "Unlock your account in ProairetOS to sync", local: "Your account keeps its data on this device",
   paused: "Browser sync is off in ProairetOS", "other-account": "Another account is signed in to ProairetOS", "too-large": "There is too much to sync",
 };
+export const TROUBLE = {
+  offline: "Offline, will sync once connected", limited: "Your storage asked to wait, will try again", failed: "ProairetOS couldn’t sync, will try again",
+};
 const host = url => URL.parse(url)?.host.replace(/^www\./, "") ?? "";
 const empty = text => el("p", { class: "v-empty" }, text);
 const line = (mark, title, detail, onclick) => el("li", { class: "v-item" }, el("button", { type: "button", class: "v-item__open", onclick },
@@ -35,14 +38,14 @@ export async function hub(panel, { onClose, latestDownloads }) {
 
   // ---------- The account and sync ----------
   const account = el("small", {}), state = el("small", {});
-  const syncNow = quiet("Sync now", () => void VelaSync.run());
+  const syncNow = quiet("Sync now", async () => { syncNow.disabled = true; state.textContent = "Syncing"; try { await VelaSync.now(); } finally { syncNow.disabled = false; drawSync(); } });
   const syncOn = quiet("Set up sync", () => { flyout.close(); owner.velaSettings("sync"); });
   panel.append(el("header", { class: "v-hub" }, icon("proairetos"), el("div", { class: "v-row__text" }, el("strong", {}, "ProairetOS"), account, state), syncNow, syncOn));
   const drawSync = () => {
-    const { on, error, state: now, lastRun } = VelaSync.status;
+    const { on, error, state: now, lastRun, trouble } = VelaSync.status;
     syncNow.hidden = !on;
     syncOn.hidden = on;
-    state.textContent = !on ? "Browser sync is off" : error ?? SYNC[now] ?? (lastRun ? `Synced ${new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(lastRun)}` : "Syncing");
+    state.textContent = !on ? "Browser sync is off" : error ?? SYNC[now] ?? TROUBLE[trouble] ?? (lastRun ? `Synced ${new Intl.DateTimeFormat(undefined, { timeStyle: "short" }).format(lastRun)}` : "Syncing");
   };
   drawSync();
   onClose(VelaSync.onChange(() => { drawSync(); drawDevice(); }));

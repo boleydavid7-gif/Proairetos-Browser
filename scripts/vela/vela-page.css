@@ -147,6 +147,16 @@ body.v-flyout { display: block; overflow: hidden auto; scrollbar-width: thin; }
 .v-segments--wide span { justify-content: center; padding: 0 var(--vela-space-1); white-space: nowrap; }
 .v-done { padding: var(--vela-space-6) var(--vela-space-4); text-align: center; }
 
+/* One browsing space */
+.v-head--page:has(> .v-icon-button) { gap: var(--vela-space-2); padding-inline-start: var(--vela-space-2); }
+.v-icons { display: grid; grid-template-columns: repeat(9, 1fr); gap: var(--vela-space-half); padding: 0 var(--vela-space-3); }
+.v-icons label { position: relative; display: grid; place-items: center; height: var(--vela-control); border-radius: var(--vela-radius); }
+.v-icons label:hover { background: var(--vela-hover); }
+.v-icons label:has(:checked) { background: var(--vela-selected); color: var(--vela-accent); }
+.v-icons label:has(:focus-visible) { outline: var(--vela-focus-ring); }
+.v-icons input { position: absolute; inset: 0; margin: 0; opacity: 0; }
+.v-line > textarea { flex: 1; min-width: 0; }
+
 /* A question, and the line at the foot */
 .v-dialog { max-width: min(400px, calc(100vw - 32px)); padding: var(--vela-space-6); border: 1px solid var(--vela-hairline); border-radius: var(--vela-radius-panel); background: var(--vela-layer); color: inherit; box-shadow: var(--vela-float); }
 .v-dialog::backdrop { background: var(--vela-scrim); }

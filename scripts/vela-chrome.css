@@ -198,6 +198,27 @@
 .vela-tab[pinned] :is(.vela-tab-title, .vela-tab-close) { display: none; }
 .vela-tab[pinned][vela-audible] { width: 64px; gap: var(--vela-space-1); }
 
+/* A tab group: its name in its color before its tabs, and the same color along their feet. */
+.vela-group {
+  flex: none;
+  align-items: center;
+  align-self: center;
+  max-width: 160px;
+  height: var(--vela-control-small);
+  margin: 0 var(--vela-space-1) var(--vela-space-1);
+  padding: 0 var(--vela-space-2);
+  border-radius: var(--vela-radius);
+  background: color-mix(in srgb, var(--vela-group) 26%, var(--vela-window));
+  color: var(--vela-text);
+  font-size: var(--vela-caption);
+}
+.vela-group:hover { background: color-mix(in srgb, var(--vela-group) 36%, var(--vela-window)); }
+.vela-group:focus-visible { outline: var(--vela-focus-ring); outline-offset: -2px; }
+.vela-group-name { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vela-group-field { width: 112px; border: 0; background: transparent; color: inherit; font: inherit; }
+.vela-group-field:focus { outline: none; }
+#vela-tabs .vela-tab[vela-grouped]:not([vela-container])::after { content: ""; position: absolute; inset: auto var(--vela-space-2) 0; width: auto; height: 2px; opacity: 1; border-radius: var(--vela-radius-pill); background: var(--vela-group); pointer-events: none; }
+
 #vela-new-tab, #vela-all-tabs-button { margin-block-end: var(--vela-space-1); }
 #vela-new-tab { list-style-image: url("vela-icons/plus.svg"); }
 #vela-all-tabs-button { list-style-image: url("vela-icons/tabs.svg"); margin-inline-end: var(--vela-space-1); }

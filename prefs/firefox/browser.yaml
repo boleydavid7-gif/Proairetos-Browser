@@ -54,7 +54,7 @@
   value: false
 
 - name: browser.tabs.groups.enabled
-  value: false
+  value: true
 
 - name: browser.urlbar.scotchBonnet.enableOverride
   value: false

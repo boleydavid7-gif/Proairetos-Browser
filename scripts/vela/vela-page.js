@@ -6,6 +6,7 @@ const { VelaSecurity } = ChromeUtils.importESModule("chrome://browser/content/ve
 const { VelaHome } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaHome.sys.mjs");
 const { VelaSync } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaSync.sys.mjs");
 
+const { VelaHandoff } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaHandoff.sys.mjs");
 const page = document.getElementById("page");
 const day = time => new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(time);
 const moment = time => new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(time);
@@ -72,6 +73,7 @@ async function proairetos() {
   const here = Boolean(VelaBridge.app);
   const { can } = await VelaBridge.about();
   return [
+    ...appsGroups(here),
     here ? null : el("p", { class: "v-note" }, "Vela isn’t running in a ProairetOS session on this device, so its pages open in Vela."),
     group("Proairetos pages",
       prefToggle("Open in ProairetOS", "vela.proairetos.openInApp", true, { disabled: !here, detail: "Pages in private windows always open in Vela." }),
@@ -80,13 +82,36 @@ async function proairetos() {
       prefToggle("ProairetOS Hub", "vela.hub.show", true),
       can.includes("today") && prefToggle("Coming up in the Hub", "vela.hub.upcoming", true),
       prefToggle("Capture in the address bar", "vela.capture.button", true)),
-    group("Page menu",
+    group("Page menu and downloads",
       prefToggle("Capture", "vela.proairetos.capture", true),
-      prefToggle("Save to Mneme", "vela.proairetos.mneme", true)),
+      prefToggle("Save to Mneme", "vela.proairetos.mneme", true),
+      can.includes("notepad") && prefToggle("Open selected text in Notepad", "vela.proairetos.notepad", true),
+      can.includes("files") && prefToggle("Save downloads to Files", "vela.proairetos.files", true),
+      can.includes("calendar") && prefToggle("Add invitations to Calendar", "vela.proairetos.calendar", true),
+      can.includes("websites") && prefToggle("Install websites in the dock", "vela.proairetos.websites", true)),
     here && group("ProairetOS on this device",
       fact("Confirms that a page opened", can.includes("answer") ? "Yes" : "Not in this version"),
       row("Settings and Updates", null, button("Open settings", () => openPlace("/settings")))),
   ];
+}
+/** The system's default apps, which decide what opens a file or a link; Vela only asks for them. */
+function appsGroups(here) {
+  const gio = Cc["@mozilla.org/gio-service;1"]?.getService(Ci.nsIGIOService);
+  let vela = null, now = null;
+  try { vela = gio.createHandlerAppFromAppId("vela.desktop"); } catch { /* Not installed as a program of this device. */ }
+  try { now = gio.getAppForURIScheme("https"); } catch { /* None chosen. */ }
+  const reader = VelaHandoff.defaultApp({ type: "application/pdf", name: "a.pdf" }), photos = VelaHandoff.defaultApp({ type: "image/png", name: "a.png" });
+  const mine = Boolean(vela && now && (now.id ?? now.name) === (vela.id ?? vela.name));
+  return [group("Default apps",
+    vela && row("Default browser", null, el("span", { class: "v-value" }, mine ? "Vela" : now?.name || "None"), !mine && button("Use Vela", () => {
+      try {
+        for (const scheme of ["http", "https"]) vela.setAsDefaultForURIScheme(scheme);
+        vela.setAsDefaultForMimeType("text/html");
+      } catch { say("Couldn’t change the default browser."); }
+      void draw();
+    })),
+    prefToggle("Open pictures and PDFs in the default app", "vela.open.defaultApps", true, { detail: [reader && `PDFs in ${reader.name}`, photos && `pictures in ${photos.name}`].filter(Boolean).join(", ") || "No other app is set for them.", disabled: !reader && !photos }),
+    here && row("All default apps", null, button("Open settings", () => openPlace("/settings?system-settings=view:file-associations"))))];
 }
 async function openPlace(path) {
   if (!(await VelaBridge.open("https://proairetos.com" + path))) say("Couldn’t open ProairetOS.");
@@ -95,12 +120,16 @@ async function openPlace(path) {
 // ---------- Sync ----------
 const SYNC_NAMES = {
   bookmarks: ["Bookmarks"], shortcuts: ["Shortcuts", "On the new tab page"], preferences: ["Preferences", "Appearance, toolbar and new tab page"],
-  workspaces: ["Browsing spaces", "Names, icons and order"], tabs: ["Open tabs", "Shown on your other devices"],
+  workspaces: ["Browsing spaces", "Names, icons, notes, saved websites and links to captures"], tabs: ["Open tabs", "Shown on your other devices"],
+  history: ["History", "Pages visited in the last 30 days. Clearing all history here leaves it on your other devices."],
 };
 const SYNC_STATE = {
   waiting: "Waiting for ProairetOS", "signed-out": "Sign in to ProairetOS to sync", locked: "Unlock your account in ProairetOS to sync",
   local: "Your account keeps its data on this device only", paused: "Browser sync is off in ProairetOS",
   "other-account": "A different account is signed in to ProairetOS. Turn sync off and on to use it here.", "too-large": "There is too much to sync",
+};
+const SYNC_TROUBLE = {
+  offline: "Offline. It will sync once this device is connected.", limited: "Your storage asked ProairetOS to wait. It will be tried again.", failed: "ProairetOS couldn’t sync. It will be tried again.",
 };
 function sync() {
   const status = VelaSync.status;
@@ -108,15 +137,16 @@ function sync() {
     return [el("p", { class: "v-note" }, status.unavailable === "private" ? "Sync is off while Vela always uses private browsing."
       : "Sync uses the account that is signed in to ProairetOS on this device. Vela isn’t running in a ProairetOS session.")];
   }
-  const state = !status.on ? null : status.error ?? SYNC_STATE[status.state] ?? (status.lastRun ? `Last synced ${moment(status.lastRun)}` : "Syncing");
+  const state = !status.on ? null : status.error ?? SYNC_STATE[status.state] ?? SYNC_TROUBLE[status.trouble] ?? (status.lastRun ? `Last synced ${moment(status.lastRun)}` : "Syncing");
   return [
     group(null,
       toggle("Sync this browser", { on: status.on, detail: "Uses your ProairetOS account. Encrypted on this device before it is stored. Private windows are never included.",
         set: on => Services.prefs.setBoolPref("vela.sync.enabled", on) }),
       state && row(state, status.held.length ? `Much of what was here is missing (${status.held.map(kind => SYNC_NAMES[kind][0].toLowerCase()).join(", ")}), so nothing was removed from your account.` : null,
-        button("Sync now", () => { void VelaSync.run(); }))),
+        button("Sync now", async event => { event.target.disabled = true; await VelaSync.now(); void draw(); }))),
     status.on && group("What to sync", ...Object.entries(SYNC_NAMES).map(([kind, [name, detail]]) =>
-      prefToggle(name, "vela.sync." + kind, true, { detail }))),
+      prefToggle(name, "vela.sync." + kind, kind !== "history", { detail }))),
+    status.on && group("Pages sent to this device", prefToggle("Notify when one arrives", "vela.sync.notify", true)),
     status.on && status.devices.length > 0 && group("Other devices", ...status.devices.map(device => {
       const count = device.windows.reduce((sum, each) => sum + each.tabs.length, 0);
       return row(device.name, `${count === 1 ? "1 open tab" : `${number(count)} open tabs`}${device.at ? `, ${moment(device.at)}` : ""}`,

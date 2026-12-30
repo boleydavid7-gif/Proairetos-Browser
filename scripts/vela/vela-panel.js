@@ -3,6 +3,8 @@
  */
 import { el, icon, button, iconButton, browserWindow, say, ask, followColors, size, number, listKeys } from "chrome://browser/content/vela/dom.js";
 
+const { VelaSpaces, webAddress } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaSpaces.sys.mjs");
+const { VelaHandoff } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaHandoff.sys.mjs");
 const owner = browserWindow();
 const flyout = owner.velaFlyout;
 const panel = document.getElementById("panel");
@@ -18,7 +20,8 @@ function redraw(list, ...children) {
 }
 
 // ---------- Workspaces ----------
-function workspaces() {
+const ICON_NAMES = ["globe-1", "star-1", "heart", "flag", "bookmark", "briefcase", "school", "book", "code", "brush", "palette", "music", "video", "image", "game-controller", "mail", "chat", "people", "basket", "card", "coins", "wallet", "cutlery", "cafe", "airplane", "map", "bed", "paw", "leaf", "sun", "moon", "cloud", "flask", "rocket", "construct", "key"];
+async function workspaces() {
   const manager = owner.gZenWorkspaces;
   if (!manager?.workspaceEnabled || manager.privateWindowOrDisabled) {
     panel.append(empty(isPrivate ? "Private windows have no browsing spaces." : "Browsing spaces are off in Browser settings."));
@@ -51,10 +54,12 @@ function workspaces() {
       el("button", { type: "button", class: "v-item__open", "aria-current": current && "true", onclick: () => { flyout.close(); if (!current) void manager.changeWorkspaceWithID(space.uuid); } },
         mark(space), el("span", { class: "v-item__text" }, el("span", {}, space.name), el("small", {}, tabs === 1 ? "1 tab" : `${number(tabs)} tabs`))),
       el("span", { class: "v-item__actions" },
+        iconButton("chevron-right", `Open ${space.name}’s details`, () => void details(space.uuid)),
         iconButton("edit", `Rename ${space.name}`, () => { renaming = space.uuid; draw(); }),
-        all.length > 1 && iconButton("trash", `Delete ${space.name}`, event => ask(event.currentTarget, tabs ? `Delete ${space.name} and close its ${tabs === 1 ? "tab" : `${number(tabs)} tabs`}?` : `Delete ${space.name}?`, "Delete", async () => {
+        all.length > 1 && iconButton("trash", `Delete ${space.name}`, event => ask(event.currentTarget, `${tabs ? `Delete ${space.name} and close its ${tabs === 1 ? "tab" : `${number(tabs)} tabs`}?` : `Delete ${space.name}?`}${Object.values(VelaSpaces.of(space.uuid)).some(part => part.length) ? " Its note, websites and links to captures and files go too." : ""}`, "Delete", async () => {
           if (current) await manager.changeWorkspaceWithID(all.find(each => each.uuid !== space.uuid).uuid);
           await manager.removeWorkspace(space.uuid);
+          await VelaSpaces.forget(space.uuid);
         }))));
   };
   const draw = () => { const all = manager.getWorkspaces(); redraw(list, ...all.map(space => row(space, all))); };
@@ -70,9 +75,112 @@ function workspaces() {
     owner.addEventListener("TabSwitchDone", back, { once: true });
     setTimeout(() => owner.removeEventListener("TabSwitchDone", back), 2000);
   });
-  panel.append(list, el("div", { class: "v-foot" }, add));
+  const front = [list, el("div", { class: "v-foot" }, add)];
+  panel.append(...front);
   listKeys(list);
+  await VelaSpaces.ready();
   draw();
+
+  // ---------- One space: its icon, groups, websites, note, captures and files ----------
+  let leave = null;
+  const heading = panel.querySelector(".v-head--page");
+  async function details(id) {
+    const space = () => manager.getWorkspaces().find(each => each.uuid === id);
+    if (!space()) return;
+    const body = el("div", { class: "v-space" });
+    const back = iconButton("chevron-left", "All browsing spaces", () => {
+      leave?.();
+      leave = null;
+      body.remove();
+      heading.replaceChildren(el("h1", {}, "Browsing spaces"));
+      panel.append(...front);
+      draw();
+      [...list.querySelectorAll("[data-key]")].find(each => each.dataset.key === id)?.querySelector("button")?.focus();
+    });
+    for (const each of front) each.remove();
+    heading.replaceChildren(back, el("h1", {}, space().name));
+    panel.append(body);
+    const current = () => manager.activeWorkspace === id;
+    const section = (title, ...rest) => el("section", { class: "v-part" }, el("div", { class: "v-head" }, el("h2", {}, title), ...rest));
+    const linkRow = (mark, title, detail, open, remove) => el("li", { class: "v-item" },
+      el("button", { type: "button", class: "v-item__open", title, onclick: open }, icon(mark), el("span", { class: "v-item__text" }, el("span", {}, title), detail && el("small", {}, detail))),
+      el("span", { class: "v-item__actions" }, iconButton("trash", `Remove ${title}`, remove)));
+    /** Takes one thing off and offers to put it back. */
+    const takeOff = async (part, each, title) => {
+      const before = VelaSpaces.of(id)[part];
+      await VelaSpaces.set(id, part, before.filter(other => other !== each));
+      say(`${title} removed.`, { label: "Undo", run: () => VelaSpaces.set(id, part, before) });
+    };
+
+    const icons = el("div", { class: "v-icons", role: "radiogroup", "aria-label": "Icon" }, ...ICON_NAMES.map(name => {
+      const address = `chrome://browser/skin/zen-icons/selectable/${name}.svg`;
+      return el("label", { title: name.replace(/-\d$/, "").replaceAll("-", " ") }, el("input", { type: "radio", name: "icon", checked: space().icon === address, "aria-label": name.replaceAll("-", " "),
+        onchange: () => manager.saveWorkspace({ ...space(), icon: address }) }), el("span", { class: "v-icon", style: `--icon: url("${address}")` }));
+    }));
+    const note = el("textarea", { class: "v-search v-words", id: "space-note", rows: 4, maxlength: 20000 }, VelaSpaces.of(id).note);
+    let later = 0;
+    const keep = () => { clearTimeout(later); later = 0; return VelaSpaces.set(id, "note", note.value); };
+    note.addEventListener("input", () => { clearTimeout(later); later = setTimeout(keep, 500); });
+    note.addEventListener("blur", () => void keep());
+
+    const groups = section("Tab groups"), groupList = el("ul", { class: "v-plain" });
+    const addPage = button("Add this page", async () => {
+      const browser = owner.gBrowser.selectedBrowser, url = webAddress(browser.currentURI?.spec);
+      if (url) await VelaSpaces.add(id, "sites", { url, title: browser.contentTitle || url });
+    }, { class: "v-button v-button--quiet" });
+    const sites = section("Saved websites", addPage), siteList = el("ul", { class: "v-plain" });
+    const captures = section("Captured here"), captureList = el("ul", { class: "v-plain" });
+    const files = section("Files", button("Add files", async () => {
+      const picker = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+      picker.init(owner.browsingContext, "Add files", Ci.nsIFilePicker.modeOpenMultiple);
+      picker.appendFilters(Ci.nsIFilePicker.filterAll);
+      // The flyout closes when the window with the files takes over; what was chosen is kept all the same.
+      picker.open(async answer => {
+        if (answer !== Ci.nsIFilePicker.returnOK) return;
+        for (const file of picker.files) await VelaSpaces.add(id, "files", file.path);
+      });
+    }, { class: "v-button v-button--quiet" })), fileList = el("ul", { class: "v-plain" });
+    groups.append(groupList); sites.append(siteList); captures.append(captureList); files.append(fileList);
+    body.append(section("Icon"), icons, groups, sites, el("section", { class: "v-part" }, el("div", { class: "v-head" }, el("h2", {}, el("label", { for: "space-note" }, "Note"))), el("div", { class: "v-line" }, note)), captures, files);
+
+    const drawKept = async () => {
+      const kept = VelaSpaces.of(id);
+      addPage.disabled = !webAddress(owner.gBrowser.selectedBrowser.currentURI?.spec);
+      siteList.replaceChildren(...kept.sites.map(each => linkRow("page", each.title || each.url, URL.parse(each.url)?.host.replace(/^www\./, ""), async () => {
+        flyout.close();
+        if (!current()) await manager.changeWorkspaceWithID(id);
+        owner.gBrowser.selectedTab = owner.gBrowser.addTab(each.url, { triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}) });
+      }, () => void takeOff("sites", each, each.title || each.url))));
+      captures.hidden = !kept.captures.length;
+      captureList.replaceChildren(...kept.captures.map(each => linkRow("capture", each.title, null, () => { flyout.close(); owner.velaOpen(`https://proairetos.com/?open=item:vela-${each.token}`); }, () => void takeOff("captures", each, each.title))));
+      const there = await Promise.all(kept.files.map(each => IOUtils.exists(each).catch(() => false)));
+      fileList.replaceChildren(...kept.files.map((each, at) => {
+        const name = PathUtils.filename(each);
+        const { FileUtils } = ChromeUtils.importESModule("resource://gre/modules/FileUtils.sys.mjs");
+        const row = linkRow("file", name, there[at] ? null : "Moved or deleted", () => { flyout.close(); new FileUtils.File(each).launch(); }, () => void takeOff("files", each, name));
+        if (!there[at]) row.querySelector("button").disabled = true;
+        return row;
+      }));
+      if (document.activeElement !== note && !later && note.value !== kept.note) note.value = kept.note;
+    };
+    const drawGroups = () => {
+      const mine = owner.gBrowser.tabGroups.filter(group => group.tabs[0]?.getAttribute("zen-workspace-id") === id);
+      groups.hidden = !mine.length;
+      groupList.replaceChildren(...mine.map(group => el("li", { class: "v-item" }, el("button", { type: "button", class: "v-item__open", onclick: async () => {
+        flyout.close();
+        if (!current()) await manager.changeWorkspaceWithID(id);
+        group.collapsed = false;
+        owner.gBrowser.selectedTab = group.tabs[0];
+      } }, icon("folder"), el("span", { class: "v-item__text" }, el("span", {}, group.label || "Tab group"), el("small", {}, group.tabs.length === 1 ? "1 tab" : `${number(group.tabs.length)} tabs`))))));
+    };
+    for (const each of [siteList, captureList, fileList, groupList]) listKeys(each);
+    drawGroups();
+    await drawKept();
+    const off = VelaSpaces.onChange(change => { if (change.id === id) void drawKept(); });
+    leave = () => { off(); if (later) void keep(); };
+    back.focus();
+  }
+  onClose(() => leave?.());
   let waiting = 0;
   const soon = () => { if (!renaming) { cancelAnimationFrame(waiting); waiting = requestAnimationFrame(draw); } };
   const names = ["ZenWorkspaceChanged", "ZenWorkspacesUIUpdate", "ZenWorkspaceDataChanged"], tabs = ["TabOpen", "TabClose", "TabAttrModified"];
@@ -90,6 +198,17 @@ async function downloads() {
   const { DownloadsCommon } = ChromeUtils.importESModule("moz-src:///browser/components/downloads/DownloadsCommon.sys.mjs");
   const all = await Downloads.getList(isPrivate ? Downloads.PRIVATE : Downloads.PUBLIC);
   const list = el("ul", { class: "v-list" });
+  // What may be done with a finished file besides opening it here; nothing from a private window goes to another app's own storage.
+  const can = isPrivate ? [] : await VelaHandoff.abilities();
+  const offered = (ability, pref) => can.includes(ability) && Services.prefs.getBoolPref(pref, true);
+  const handOver = async (run, done) => { say("Working…"); const why = await run; say(why ?? done); };
+  const elsewhere = (download, name) => {
+    const { path } = download.target;
+    if (/\.ics$/i.test(name) && offered("calendar", "vela.proairetos.calendar")) return iconButton("calendar", `Add ${name} to Calendar`, () => void handOver(VelaHandoff.toCalendar(path), "Opened in Calendar for review."));
+    // Pictures and PDFs open in Vela; the system's own app for them is one press away.
+    const app = !isPrivate && Services.prefs.getBoolPref("vela.open.defaultApps", true) && /\.(pdf|png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(name) ? VelaHandoff.defaultApp({ type: download.contentType ?? "", name }) : null;
+    return app && iconButton("open-out", `Open ${name} in ${app.name}`, () => app.open(path));
+  };
   const clear = button("Clear finished", async () => {
     const gone = (await all.getAll()).filter(each => each.stopped && !each.hasPartialData);
     for (const each of gone) { await all.remove(each); await each.finalize(true); }
@@ -121,6 +240,8 @@ async function downloads() {
       icon("file"), el("span", { class: "v-item__text" }, el("span", {}, name), el("small", {}, words(download)),
         running && el("progress", { "aria-label": name, max: "100", value: download.hasProgress ? String(download.progress) : null })));
     return el("li", { class: "v-item", "data-key": keyOf(download) }, open, el("span", { class: "v-item__actions" },
+      here && elsewhere(download, name),
+      here && offered("files", "vela.proairetos.files") && iconButton("files", `Save ${name} to Files`, () => void handOver(VelaHandoff.toFiles(download.target.path), `${name} saved to Files.`)),
       here && iconButton("folder", `Show ${name} in its folder`, () => void download.showContainingDirectory().catch(() => say("Couldn’t open the folder."))),
       running && iconButton("close", `Cancel ${name}`, () => void download.cancel()),
       !running && !download.succeeded && !blocked && iconButton("reload", `Download ${name} again`, () => void download.start().catch(() => {})),
@@ -179,17 +300,21 @@ function devices() {
   };
   const host = url => URL.parse(url)?.host.replace(/^www\./, "") ?? "";
   const draw = () => {
-    const { on, unavailable, devices: known } = VelaSync.status;
+    const { on, unavailable, devices: known, inbox } = VelaSync.status;
     if (unavailable || !on) {
       redraw(list, empty(unavailable ? "Sync uses your ProairetOS account, in a ProairetOS session." : "Sync is off."), el("div", { class: "v-foot" }, button("Sync settings", settings)));
       return;
     }
     const others = known.map(device => ({ ...device, tabs: device.windows.flatMap(each => each.tabs) })).filter(device => device.tabs.length);
-    redraw(list, others.length ? others.map(device => el("section", {},
+    const sentHere = inbox.length > 0 && el("section", {}, el("div", { class: "v-head" }, el("h2", {}, "Sent to this device")), el("ul", {}, ...inbox.map(each =>
+      el("li", { class: "v-item", "data-key": each.id }, el("button", { type: "button", class: "v-item__open", title: each.title, onclick: () => { open([each]); void VelaSync.dismiss(each.id); } }, icon("page"),
+        el("span", { class: "v-item__text" }, el("span", {}, each.title), el("small", {}, `${host(each.url)}, from ${each.from}`))),
+        el("span", { class: "v-item__actions" }, iconButton("trash", `Remove ${each.title}`, () => void VelaSync.dismiss(each.id)))))));
+    redraw(list, sentHere, others.length ? others.map(device => el("section", {},
       el("div", { class: "v-head" }, el("h2", {}, device.name), button("Open all", () => open(device.tabs), { class: "v-button v-button--quiet" })),
       el("ul", {}, ...device.tabs.map((tab, at) => el("li", { class: "v-item", "data-key": `${device.id}-${at}` },
         el("button", { type: "button", class: "v-item__open", title: tab.title || tab.url, onclick: () => open([tab]) }, icon("page"),
-          el("span", { class: "v-item__text" }, el("span", {}, tab.title || tab.url), el("small", {}, host(tab.url))))))))) : empty("No tabs open on your other devices."));
+          el("span", { class: "v-item__text" }, el("span", {}, tab.title || tab.url), el("small", {}, host(tab.url))))))))) : !sentHere && empty("No tabs open on your other devices."));
   };
   panel.append(list);
   listKeys(list);

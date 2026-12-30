@@ -4,6 +4,7 @@
  */
 import { el, button, browserWindow } from "chrome://browser/content/vela/dom.js";
 const { VelaHub } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaHub.sys.mjs");
+const { VelaSpaces } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaSpaces.sys.mjs");
 const { VelaBridge } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaBridge.sys.mjs");
 
 const KINDS = [["do", "Do"], ["remember", "Remember"], ["make-time", "Make time"], ["thinking", "Thinking"]];
@@ -60,6 +61,9 @@ export async function capture(panel) {
     status.textContent = "";
     const reason = await VelaHub.capture(token, fields);
     if (reason) { save.disabled = false; status.textContent = WHY_NOT[reason]; return; }
+    // The space it was captured in keeps a link to it; the words themselves are only in Proairetos.
+    const space = VelaSpaces.current(owner);
+    if (space) await VelaSpaces.add(space.uuid, "captures", { token, title: heading }).catch(console.warn);
     panel.replaceChildren(el("p", { class: "v-done", role: "status" }, "Saved to Capture"));
     setTimeout(() => flyout.close(), 1200);
   }

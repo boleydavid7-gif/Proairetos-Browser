@@ -43,6 +43,13 @@
 - name: vela.sync.tabs
   value: true
 
+# The pages visited here, only when turned on for itself.
+- name: vela.sync.history
+  value: false
+
+- name: vela.sync.notify
+  value: true
+
 # In a ProairetOS session: the Hub in the toolbar, what is coming up in it, and Capture in the address bar
 # (scripts/vela/VelaHub.sys.mjs).
 - name: vela.hub.show
@@ -150,4 +157,27 @@
   value: false
 
 - name: zen.updates.show-update-notification
+  value: false
+
+# What Vela offers to hand to ProairetOS's apps and to the system's default apps, each only on the person's own press.
+- name: vela.proairetos.notepad
+  value: true
+
+- name: vela.proairetos.files
+  value: true
+
+- name: vela.proairetos.calendar
+  value: true
+
+- name: vela.proairetos.websites
+  value: true
+
+- name: vela.open.defaultApps
+  value: true
+
+# Tab groups are the person's: no model is downloaded to suggest any.
+- name: browser.tabs.groups.smart.enabled
+  value: false
+
+- name: browser.tabs.groups.smart.userEnabled
   value: false

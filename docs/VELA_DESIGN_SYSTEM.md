@@ -72,3 +72,33 @@ to a 712 px column and its shortcuts fill the rows that fit.
 2. Draw it in the file for its kind, above. A rule for one screen that repeats another belongs with the other.
 3. Give it hover, pressed, selected, disabled and keyboard focus from the states above, and check high contrast.
 4. Run `node scripts/check-vela-port.mjs` and `scripts/test/run.sh <patched release>`.
+
+## The logo
+
+Vela's logo is the owner's picture (`scripts/vela-logo.png`, December 30, 2026): never redrawn, recolored or tinted, in any palette.
+`scripts/make-vela-logo.py` writes every size of it; `--cut ARTWORK` cuts a new picture out of its halo.
+
+## Handing things over
+
+Only on the person's press, never from a private window, and only what this ProairetOS says it takes (`can` in `app.json`):
+
+| What | Where it goes | How |
+| --- | --- | --- |
+| Selected text | Notepad, a new unsaved note | `ask-<token>.json`, `what: "note"` |
+| A finished download | Files | `what: "file"` |
+| An invitation (`.ics`) | Calendar's import, reviewed before anything is added | `what: "event"` |
+| A website | the dock and App Center | `what: "website"` |
+| A picture or PDF | the system's default app for it, whichever that is | `VelaHandoff.defaultApp` |
+| A page | another device of the account | `VelaSync.send` |
+
+Vela keeps its own saved passwords: ProairetOS has no Passwords app to hand them to.
+
+## Browsing spaces
+
+Tabs, tab groups, names and icons are Zen's and Firefox's own and come back with the session. `VelaSpaces.sys.mjs` keeps the
+rest as references: a note, website addresses, capture ids and file paths. Files stay on the device; the others sync with the space.
+
+## Sync
+
+History is a kind of its own, off until turned on: the last 30 days, at most once every five minutes. Status comes from what the account
+last did (`synced`, `trouble` in `in.json`); waiting, backoff and rate limits are ProairetOS's own sync.
