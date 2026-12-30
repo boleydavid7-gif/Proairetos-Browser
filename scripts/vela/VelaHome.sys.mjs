@@ -168,36 +168,37 @@ export class VelaHomeParent extends JSWindowActorParent {
     const open = account => ["signed-in", "local"].includes(account);
     const { last } = lazy.VelaWidgets;
     const widgets = [];
-    for (const { id, title, pref, file } of possible) {
+    for (const { id, title, pref, file, column } of possible) {
       if (!on(pref)) continue;
-      if (id === "capture") widgets.push({ id, title });
+      if (id === "capture") widgets.push({ id, title, column, kinds: can.includes("capture-all") });
       else if (id === "day" && open(coming?.account)) {
-        widgets.push({ id, title, rows: (coming.next ?? []).slice(0, 4).map(each => ({ title: each.title, detail: lazy.whenWords(each) })),
+        widgets.push({ id, title, column, rows: (coming.next ?? []).slice(0, 6),
           empty: coming.next === null ? "Couldn’t read your schedule." : coming.whole ? "Nothing in the next 24 hours." : "Part of your schedule couldn’t be read." });
       } else if (file && open(last?.account) && id in last) {
         const value = last[id];
-        if (id === "weather") widgets.push({ id, title, weather: value && value !== "off" ? value : null, empty: value === "off" ? "Weather is off in ProairetOS." : "No reading yet." });
-        else widgets.push({ id, title, rows: value ?? [], empty: value ? { todo: "Nothing chosen for today.", practices: "No practices on Today.", attention: "Nothing right now." }[id] : "Couldn’t read this." });
+        if (id === "weather") widgets.push({ id, title, column, weather: value && value !== "off" ? value : null, empty: value === "off" ? "Weather is off in ProairetOS." : "No reading yet." });
+        else widgets.push({ id, title, column, rows: value ?? [], empty: value ? { todo: "Nothing chosen for today.", practices: "No practices on Today.", attention: "Nothing right now." }[id] : "Couldn’t read this." });
       }
     }
     return { widgets, choices: possible.map(({ id, title, pref }) => ({ id, title, on: on(pref) })) };
   }
   /** Opens what a widget's row or heading stands for. The page says which row; the address is ProairetOS's own. */
-  #openWidget({ id, at }) {
+  #openWidget({ id, at, add }) {
     const row = ["practices", "attention"].includes(id) && lazy.VelaWidgets.last?.[id]?.[at];
-    const address = row ? HOME + row.open : HOME + (id === "day" ? "/calendar" : "/");
+    const address = row ? HOME + (add ? row.add : row.open) : HOME + (id === "day" ? "/calendar" : "/");
     const window = this.#window;
-    if (!row?.open && row) return;
+    if (row && !(add ? row.add : row.open)) return;
     void lazy.VelaBridge.open(address).then(opened => { if (!opened) window?.velaNotOpened?.(address); });
   }
   #token = "";
   #words = "";
   /** Words from Quick capture. The same words tried again are the same capture, so they are kept once. */
-  async #capture(title) {
+  async #capture({ title, kind = null }) {
     const text = String(title ?? "").trim().slice(0, 500);
     if (!text) return "empty";
-    if (text !== this.#words) { this.#words = text; this.#token = lazy.VelaHub.newToken(); }
-    const why = await lazy.VelaHub.capture(this.#token, { title: text });
+    if (![null, "do", "remember", "concern", "idea", "feeling", "grateful"].includes(kind)) return "empty";
+    if (kind + text !== this.#words) { this.#words = kind + text; this.#token = lazy.VelaHub.newToken(); }
+    const why = await lazy.VelaHub.capture(this.#token, { kind, title: text });
     if (!why) this.#words = "";
     return why;
   }
@@ -217,7 +218,7 @@ export class VelaHomeParent extends JSWindowActorParent {
     const widget = lazy.WIDGETS.find(each => each.id === data?.id);
     if (name === "VelaHome:Choose" && widget) Services.prefs.setBoolPref(widget.pref, data.on === true);
     if (name === "VelaHome:OpenWidget" && widget && on(widget.pref)) this.#openWidget(data);
-    if (name === "VelaHome:Capture") return this.#capture(data?.title);
+    if (name === "VelaHome:Capture") return this.#capture(data ?? {});
     if (name === "VelaHome:CheckOff") return this.#checkOff(data ?? {});
     // Only a tab that device still shows; the page cannot name an address of its own.
     if (name === "VelaHome:OpenDevice" && on(DEVICES)) {

@@ -13,14 +13,14 @@ const LOOK = 2000;
 const ACCOUNTS = new Set(["signed-in", "local", "signed-out", "locked"]);
 const SKIES = new Set(["clear", "partly", "cloudy", "fog", "rain", "snow", "storm"]);
 
-/** In the order they stand on the page. `needs` is what this ProairetOS has to know; `file` says widgets.json fills it. */
+/** In the order they are offered; `column` is where a card stands, as on Today. `needs` is what this ProairetOS has to know; `file` says widgets.json fills it. */
 export const WIDGETS = [
-  { id: "weather", title: "Weather", pref: "vela.home.weather", needs: "widgets", file: true },
-  { id: "day", title: "Your day", pref: "vela.home.upcoming", needs: "today" },
-  { id: "todo", title: "Today’s to-do", pref: "vela.home.todo", needs: "widgets", file: true },
-  { id: "capture", title: "Quick capture", pref: "vela.home.capture", needs: "capture-kinds" },
-  { id: "practices", title: "Daily practices", pref: "vela.home.practices", needs: "widgets", file: true },
-  { id: "attention", title: "Worth your attention", pref: "vela.home.attention", needs: "widgets", file: true },
+  { id: "weather", title: "Weather", column: 2, pref: "vela.home.weather", needs: "widgets", file: true },
+  { id: "day", title: "Your day", column: 0, pref: "vela.home.upcoming", needs: "today" },
+  { id: "todo", title: "Today’s to-do", column: 1, pref: "vela.home.todo", needs: "widgets", file: true },
+  { id: "capture", title: "Quick capture", column: 0, pref: "vela.home.capture", needs: "capture-kinds" },
+  { id: "practices", title: "Daily practices", column: 1, pref: "vela.home.practices", needs: "widgets", file: true },
+  { id: "attention", title: "Worth your attention", column: 2, pref: "vela.home.attention", needs: "widgets", file: true },
 ];
 
 const words = (value, most) => typeof value === "string" ? value.slice(0, most) : "";
@@ -32,10 +32,12 @@ export function readWidgets(value) {
   if ("todo" in value) out.todo = list(value.todo, each => words(each?.id, 200) && words(each?.title, 200) ? { id: words(each.id, 200), title: words(each.title, 200), done: each.done === true } : null);
   if ("weather" in value) {
     const sky = value.weather;
-    out.weather = sky === "off" ? "off" : Number.isFinite(sky?.temp) && SKIES.has(sky.sky) ? { temp: Math.round(sky.temp), sky: sky.sky, day: sky.day !== false, label: words(sky.label, 60), place: words(sky.place, 80) } : null;
+    out.weather = sky === "off" ? "off" : Number.isFinite(sky?.temp) && SKIES.has(sky.sky) ? { temp: Math.round(sky.temp), sky: sky.sky, day: sky.day !== false, label: words(sky.label, 60), place: words(sky.place, 80),
+      hours: list(sky.hours, each => SKIES.has(each?.sky) && Number.isFinite(each.temp) ? { when: words(each.when, 20), sky: each.sky, day: each.day !== false, temp: Math.round(each.temp) } : null)?.slice(0, 5) ?? [],
+      days: list(sky.days, each => SKIES.has(each?.sky) && Number.isFinite(each.high) && Number.isFinite(each.low) ? { when: words(each.when, 20), sky: each.sky, high: Math.round(each.high), low: Math.round(each.low), chance: Number.isFinite(each.chance) ? Math.round(each.chance) : null } : null)?.slice(0, 5) ?? [] } : null;
   }
-  if ("practices" in value) out.practices = list(value.practices, each => words(each?.detail, 200) ? { app: words(each.app, 40), title: words(each.detail, 200), open: words(each.open, 1000), progress: Number.isFinite(each.progress) ? Math.min(1, Math.max(0, each.progress)) : null } : null);
-  if ("attention" in value) out.attention = list(value.attention, each => words(each?.title, 200) ? { app: words(each.app, 40), title: words(each.title, 200), detail: words(each.detail, 200), open: words(each.open, 1000) } : null);
+  if ("practices" in value) out.practices = list(value.practices, each => words(each?.detail, 200) ? { id: words(each.id, 20), app: words(each.app, 40), title: words(each.detail, 200), open: words(each.open, 1000), add: words(each.add, 1000), time: words(each.time, 20), progress: Number.isFinite(each.progress) ? Math.min(1, Math.max(0, each.progress)) : null } : null);
+  if ("attention" in value) out.attention = list(value.attention, each => words(each?.title, 200) ? { id: words(each.id, 20), app: words(each.app, 40), title: words(each.title, 200), detail: words(each.detail, 200), open: words(each.open, 1000) } : null);
   return out;
 }
 

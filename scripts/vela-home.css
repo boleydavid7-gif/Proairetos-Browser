@@ -149,14 +149,25 @@ content-search-handoff-ui {
 .top-site-outer.add-button-tile moz-button.add-button::part(button) { width: 100% !important; height: 100% !important; }
 
 /* ---------- The widgets: what ProairetOS's Today shows ---------- */
-main.newtab-main > .vela-widgets { display: grid; grid-template-columns: 1fr 1fr; gap: var(--vela-space-2); padding-block-start: var(--vela-space-8) !important; }
-.vela-widgets > div { display: flex; flex-direction: column; gap: var(--vela-space-2); min-width: 0; }
-.vela-widgets[data-one] { grid-template-columns: 1fr !important; }
-.vela-widgets[data-one] > div:empty { display: none; }
-.vela-widget { padding: var(--vela-space-2) var(--vela-space-1); border: 1px solid var(--vela-hairline); border-radius: var(--vela-radius-card); background: var(--vela-surface); }
-.vela-widget h2 { margin: 0; padding: var(--vela-space-1) var(--vela-space-3); font: var(--vela-strong) var(--vela-label)/var(--vela-label-line) var(--vela-font); }
+/* Three columns, wider than the shortcuts above, as Today's are. */
+main.newtab-main > .vela-widgets { display: grid; grid-template-columns: 1fr; align-items: start; gap: var(--vela-space-3); padding-block-start: var(--vela-space-8) !important; }
+main.newtab-main > .vela-widgets > div { display: flex; flex-direction: column; gap: var(--vela-space-3); min-width: 0; }
+@media (min-width: 760px) {
+  main.newtab-main > .vela-widgets[data-columns="2"], main.newtab-main > .vela-widgets[data-columns="3"] { grid-template-columns: 1fr 1fr; }
+  main.newtab-main > .vela-widgets[data-columns="3"] > div:last-child { grid-column: 1 / -1; flex-direction: row; align-items: flex-start; }
+  main.newtab-main > .vela-widgets[data-columns="3"] > div:last-child > .vela-widget { flex: 1; min-width: 0; }
+}
+@media (min-width: 1100px) {
+  main.newtab-main > .vela-widgets[data-columns="2"] { width: 880px !important; max-width: none !important; align-self: center !important; justify-self: center !important; margin-inline: 0 !important; }
+  main.newtab-main > .vela-widgets[data-columns="3"] { width: min(1240px, 100vw - 80px) !important; max-width: none !important; align-self: center !important; justify-self: center !important; margin-inline: 0 !important; grid-template-columns: repeat(3, 1fr); }
+  main.newtab-main > .vela-widgets[data-columns="3"] > div:last-child { grid-column: auto; flex-direction: column; align-items: stretch; }
+  main.newtab-main > .vela-widgets[data-columns="3"] > div:last-child > .vela-widget { flex: none; }
+}
+.vela-widget { padding: var(--vela-space-3) var(--vela-space-2); border: 1px solid var(--vela-hairline); border-radius: var(--vela-radius-card); background: var(--vela-surface); }
+.vela-widget h2 { margin: 0; padding: var(--vela-space-1) var(--vela-space-3); font: var(--vela-strong) var(--vela-body)/var(--vela-body-line) var(--vela-font); }
+.vela-widget h2 small { margin-inline-start: var(--vela-space-3); font-weight: 400; }
 .vela-widget button { appearance: none; border: 0; border-radius: var(--vela-radius); background: none; color: inherit; font: var(--vela-label)/var(--vela-label-line) var(--vela-font); transition: background-color var(--vela-fast); }
-.vela-widget h2 button { margin: calc(-1 * var(--vela-space-1)) calc(-1 * var(--vela-space-2)); padding: var(--vela-space-1) var(--vela-space-2); font-weight: inherit; }
+.vela-widget h2 button { font-size: inherit; margin: calc(-1 * var(--vela-space-1)) calc(-1 * var(--vela-space-2)); padding: var(--vela-space-1) var(--vela-space-2); font-weight: inherit; }
 .vela-widget button:hover, .vela-todo:hover { background: var(--vela-hover); }
 .vela-widget button:active { background: var(--vela-press); }
 .vela-widget :is(button, .vela-todo input):focus-visible { outline: var(--vela-focus-ring); outline-offset: -2px; }
@@ -181,18 +192,66 @@ main.newtab-main > .vela-widgets { display: grid; grid-template-columns: 1fr 1fr
 .vela-widget form input:focus { outline: none; border-color: var(--vela-accent); box-shadow: inset 0 0 0 1px var(--vela-accent); }
 .vela-widget .vela-widget__save { flex: none; height: var(--vela-control); padding: 0 var(--vela-space-3); background: var(--vela-accent); color: var(--vela-accent-ink); }
 .vela-widget .vela-widget__save:hover { background: color-mix(in srgb, var(--vela-accent) 90%, var(--vela-window)); }
+/* The weather, with Today's own pictures. */
 .vela-weather { display: flex; align-items: center; gap: var(--vela-space-3); padding: var(--vela-space-1) var(--vela-space-3) var(--vela-space-2); font: var(--vela-label)/var(--vela-label-line) var(--vela-font); }
-.vela-weather strong { font: 400 var(--vela-title)/var(--vela-title-line) var(--vela-font); }
-.vela-weather > span:last-child { min-width: 0; display: flex; flex-direction: column; }
-.vela-sky { flex: none; width: var(--vela-control); height: var(--vela-control); background: var(--vela-accent); mask: var(--sky) center / contain no-repeat; forced-color-adjust: none; }
-.vela-sky[data-sky="clear"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400'/%3E%3C/svg%3E"); }
-.vela-sky[data-sky="night"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 14.500A8 8 0 1 1 9.500 4a6.500 6.500 0 0 0 10.500 10.500z'/%3E%3C/svg%3E"); }
-.vela-sky[data-sky="partly"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 19a4 4 0 0 1 .4-7.980A5.500 5.500 0 0 1 17.900 12.400 3.350 3.350 0 0 1 17.500 19z'/%3E%3Cpath d='M8.500 8a4 4 0 0 1 7-1.500M12 2.500v1M5.500 5.500l.7.7M18.500 5.500l-.7.7'/%3E%3C/svg%3E"); }
-.vela-sky[data-sky="cloudy"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 18.500a4 4 0 0 1 .4-7.980A5.500 5.500 0 0 1 17.900 12.400 3.350 3.350 0 0 1 17.500 19z'/%3E%3C/svg%3E"); }
-.vela-sky[data-sky="fog"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 9h14M3 13h18M6 17h12'/%3E%3C/svg%3E"); }
-.vela-sky[data-sky="rain"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 16a4 4 0 0 1 .4-7.980A5.500 5.500 0 0 1 17.900 9.400 3.350 3.350 0 0 1 17.500 16z'/%3E%3Cpath d='M9 19l-.8 2M13 19l-.8 2M17 19l-.8 2'/%3E%3C/svg%3E"); }
-.vela-sky[data-sky="snow"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 16a4 4 0 0 1 .4-7.980A5.500 5.500 0 0 1 17.900 9.400 3.350 3.350 0 0 1 17.500 16z'/%3E%3Cpath d='M8.500 20h.01M12 19h.01M15.500 20h.01M12 22h.01'/%3E%3C/svg%3E"); }
-.vela-sky[data-sky="storm"] { --sky: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 16a4 4 0 0 1 .4-7.980A5.500 5.500 0 0 1 17.900 9.400 3.350 3.350 0 0 1 17.500 16z'/%3E%3Cpath d='M12.500 14l-2.500 4h3.500l-2 4'/%3E%3C/svg%3E"); }
+.vela-weather > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.vela-weather strong { font: 500 var(--vela-title)/var(--vela-title-line) var(--vela-font); }
+.vela-weather__range { align-self: end; white-space: pre; }
+.vela-widget h3 { margin: 0; color: var(--vela-muted); font: var(--vela-strong) var(--vela-caption)/var(--vela-caption-line) var(--vela-font); }
+.vela-weather ~ h3 { margin: 0 var(--vela-space-3); padding: var(--vela-space-2) 0 var(--vela-space-1); border-block-start: 1px solid var(--vela-hairline); }
+.vela-weather__row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin: 0; padding: 0 var(--vela-space-1) var(--vela-space-2); list-style: none; font: var(--vela-label)/var(--vela-label-line) var(--vela-font); font-variant-numeric: tabular-nums; }
+.vela-weather__row li { display: flex; flex-direction: column; align-items: center; gap: var(--vela-space-half); padding: var(--vela-space-1) 0; border-radius: var(--vela-radius); white-space: nowrap; }
+.vela-weather__row strong { font-weight: var(--vela-strong); }
+.vela-weather__days li:first-child { background: var(--vela-hover); }
+.vela-widget .vela-weather__chance { color: var(--vela-accent); }
+/* The day. */
+.vela-day { margin: 0; padding: 0 var(--vela-space-1); list-style: none; }
+.vela-widget .vela-day__entry { margin-block: var(--vela-space-1); }
+.vela-widget .vela-day__entry button { position: relative; padding-inline-start: var(--vela-space-5); background: var(--vela-hover); }
+.vela-widget .vela-day__entry button:hover { background: var(--vela-selected-hover); }
+.vela-day__entry button::before { content: ""; position: absolute; inset-block: var(--vela-space-2); inset-inline-start: var(--vela-space-2); width: var(--vela-space-1); border-radius: var(--vela-radius-pill); background: var(--vela-accent); }
+.vela-day__later ~ .vela-day__entry button::before { background: var(--vela-edge); }
+.vela-day__time { flex: none; display: flex; flex-direction: column; min-width: 72px; font-variant-numeric: tabular-nums; }
+.vela-day__now { display: flex; align-items: center; gap: var(--vela-space-2); padding: var(--vela-space-1) var(--vela-space-2); color: var(--vela-accent); font: var(--vela-strong) var(--vela-caption)/var(--vela-caption-line) var(--vela-font); }
+.vela-day__now::before { content: ""; flex: none; width: var(--vela-space-2); height: var(--vela-space-2); border-radius: 50%; background: currentColor; }
+.vela-day__now::after { content: ""; flex: 1; height: 1px; background: linear-gradient(to right, currentColor, transparent); }
+.vela-widget .vela-day__later { display: flex; justify-content: space-between; margin-block-start: var(--vela-space-2); padding: var(--vela-space-2) var(--vela-space-2) 0; border-block-start: 1px solid var(--vela-hairline); }
+/* With widgets the page starts higher, so more of them are in view. */
+main.newtab-main:has(> .vela-widgets) { padding-block-start: var(--vela-space-10) !important; }
+/* An app's mark, the small glyphs, the practices and what each app holds. */
+.vela-mark, .vela-glyph { flex: none; width: var(--vela-icon); height: var(--vela-icon); background: currentColor; mask: center / contain no-repeat; }
+.vela-glyph { width: var(--vela-icon-small); height: var(--vela-icon-small); color: var(--vela-muted); }
+.vela-glyph[data-glyph="chevron"]:dir(rtl) { scale: -1 1; }
+.vela-widget__time { flex: none; padding: var(--vela-space-half) var(--vela-space-2); border-radius: var(--vela-radius-pill); background: var(--vela-selected); font: var(--vela-caption)/var(--vela-caption-line) var(--vela-font); font-variant-numeric: tabular-nums; }
+.vela-widget .vela-practice { display: flex; align-items: center; margin: 0 var(--vela-space-1) var(--vela-space-1); border: 1px solid var(--vela-hairline); border-radius: var(--vela-radius); }
+.vela-widget .vela-practice button:first-child { flex: 1; min-width: 0; gap: var(--vela-space-2); padding-inline: var(--vela-space-2); }
+.vela-practice strong { flex: none; width: 68px; overflow: hidden; text-overflow: ellipsis; font-weight: var(--vela-strong); }
+.vela-widget .vela-practice__add { flex: none; justify-content: center; width: var(--vela-control-small); min-height: var(--vela-control-small); height: var(--vela-control-small); margin-inline: var(--vela-space-1) var(--vela-space-2); padding: 0; border: 1px solid var(--vela-edge); }
+.vela-attention { padding: 0 var(--vela-space-1); }
+.vela-attention summary { display: flex; align-items: center; gap: var(--vela-space-3); min-height: var(--vela-control-large); padding: var(--vela-space-1) var(--vela-space-2); border-radius: var(--vela-radius); list-style: none; font: var(--vela-label)/var(--vela-label-line) var(--vela-font); }
+.vela-attention summary:hover { background: var(--vela-hover); }
+.vela-attention summary:focus-visible { outline: var(--vela-focus-ring); outline-offset: -2px; }
+.vela-attention summary strong { font-weight: var(--vela-strong); }
+.vela-attention details + details { border-block-start: 1px solid var(--vela-hairline); }
+.vela-attention summary .vela-glyph { transition: rotate var(--vela-steady) var(--vela-ease); }
+.vela-attention details[open] summary .vela-glyph { rotate: 90deg; }
+.vela-attention details[open] summary small { display: none; }
+.vela-widget .vela-attention li button { padding-inline-start: var(--vela-space-10); }
+/* Capture's kinds. */
+.vela-widget form > .vela-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--vela-space-1); margin-block-start: var(--vela-space-2); }
+.vela-widget .vela-kinds button { display: flex; flex-direction: column; align-items: center; gap: var(--vela-space-half); padding: var(--vela-space-2) 0; border: 1px solid var(--vela-hairline); background: var(--vela-hover); font: var(--vela-caption)/var(--vela-caption-line) var(--vela-font); }
+.vela-widget .vela-kinds button:hover { background: var(--vela-selected); }
+.vela-widget .vela-kinds .vela-glyph { color: var(--vela-accent); }
+.vela-widget .vela-kinds button[aria-pressed="true"] { border-color: var(--vela-accent); background: var(--vela-tint); }
+.vela-glyph[data-glyph="chevron"] { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.5 5.5 16 12l-6.5 6.5'/%3E%3C/svg%3E"); }
+.vela-glyph[data-glyph="plus"] { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E"); }
+.vela-glyph[data-glyph="do"] { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.5 12.5l4 4 9-9'/%3E%3C/svg%3E"); }
+.vela-glyph[data-glyph="concern"] { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 18.5h10.5a3.5 3.5 0 0 0 .4-7A5.5 5.5 0 0 0 7.3 10 4.3 4.3 0 0 0 7 18.5z'/%3E%3C/svg%3E"); }
+.vela-glyph[data-glyph="idea"] { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 17.5h6M10 20.5h4M12 3.5a6 6 0 0 0-3.5 10.9c.4.3.5.7.5 1.1v2h6v-2c0-.4.2-.8.5-1.1A6 6 0 0 0 12 3.5z'/%3E%3C/svg%3E"); }
+.vela-glyph[data-glyph="feeling"] { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19.5s-7.5-4.6-7.5-10A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7.5 2.5c0 5.4-7.5 10-7.5 10z'/%3E%3C/svg%3E"); }
+.vela-glyph[data-glyph="grateful"] { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.8l2.5 5.1 5.6.8-4 3.9.9 5.6-5-2.6-5 2.6.9-5.6-4-3.9 5.6-.8z'/%3E%3C/svg%3E"); }
+.vela-glyph[data-glyph="remember"] { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V10'/%3E%3Cpath d='M8 10h4.5M8 13.5h7M8 17h5M17.5 3.5l3 3-5 5H12.5v-3z'/%3E%3C/svg%3E"); }
+
 /* Their switches, in Customize. Firefox's own widgets are off, so its section would be a heading alone. */
 .customize-menu .widgets-section { display: none !important; }
 #vela-choices { padding: var(--vela-space-4) 0; }
@@ -264,7 +323,6 @@ main.newtab-main > .vela-resume { padding-block-start: var(--vela-space-8) !impo
 /* ---------- Smaller windows ---------- */
 @media (max-width: 760px), (max-height: 620px) {
   :root { --mark: 64px; --name-h: 46px; --byline-h: 12px; --lockup-gap: var(--vela-space-1); --tile: 88px; }
-  main.newtab-main > .vela-widgets { grid-template-columns: 1fr; }
   main.newtab-main { padding: max(var(--vela-space-6), 8vh) var(--vela-space-4) var(--vela-space-10) !important; }
   .logo-and-wordmark { margin-block-end: var(--vela-space-6) !important; }
   .search-wrapper { padding-block-end: var(--vela-space-6) !important; }

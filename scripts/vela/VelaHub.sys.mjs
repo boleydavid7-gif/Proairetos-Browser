@@ -27,7 +27,7 @@ export function whenWords({ start, end }, now = Date.now()) {
 export function readToday(value, now = Date.now()) {
   if (value?.format !== 1 || !ACCOUNTS.has(value.account)) return null;
   const next = Array.isArray(value.next) ? value.next.filter(each => typeof each?.title === "string" && each.title && Number.isFinite(each.start) && Number.isFinite(each.end) && each.end > now)
-    .slice(0, 8).map(({ title, start, end }) => ({ title: title.slice(0, 200), start, end })) : null;
+    .slice(0, 8).map(({ title, start, end, app }) => ({ title: title.slice(0, 200), start, end, app: typeof app === "string" ? app.slice(0, 20) : "" })) : null;
   return { account: value.account, next, whole: value.whole === true };
 }
 
