@@ -247,7 +247,7 @@ class Site:
     PAGES = {
         "/": "<title>Lentil soup</title><p id=words>Soak the lentils overnight.</p><a id=link href='/two'>A second page</a><a id=app href='https://proairetos.com/soma/'>Soma</a>",
         "/two": "<title>Second page</title><p>Two</p>",
-        "/jump": "<title>Jump</title><script>location.href='https://proairetos.com/soma/'</script>",
+        "/jump": "<title>Jump</title><script>location.href='https://proairetos.com/soma/#capture=words'</script>",
     }
 
     def __enter__(self):

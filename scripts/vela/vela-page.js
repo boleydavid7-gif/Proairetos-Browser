@@ -77,7 +77,7 @@ async function proairetos() {
     here ? null : el("p", { class: "v-note" }, "Vela isn’t running in a ProairetOS session on this device, so its pages open in Vela."),
     group("Proairetos pages",
       prefToggle("Open in ProairetOS", "vela.proairetos.openInApp", true, { disabled: !here, detail: "Pages in private windows always open in Vela." }),
-      here && fact("If ProairetOS doesn’t open a page", "It opens in Vela")),
+      here && fact("If ProairetOS doesn’t open a page", "Vela says so and offers it here")),
     here && group("Toolbar",
       prefToggle("ProairetOS Hub", "vela.hub.show", true),
       can.includes("today") && prefToggle("Coming up in the Hub", "vela.hub.upcoming", true),

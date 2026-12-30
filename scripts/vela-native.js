@@ -575,8 +575,14 @@
         const { can } = await VelaBridge.about();
         if ((!needs || can.includes(needs)) && await VelaBridge.open(address)) return;
       }
+      if (VelaBridge.app && Services.prefs.getBoolPref("vela.proairetos.openInApp", true)) { notOpened(address); return; }
       openInVela(address, userContextId);
     }
+    /** A link to an app is its window, not the site: when it did not open, the page here is only the person's choice. */
+    function notOpened(address) {
+      say("ProairetOS didn’t open this page.", { label: "Open in Vela", run: () => openInVela(address) });
+    }
+    window.velaNotOpened = notOpened;
 
     /* ---------- The page menu: Capture, Mneme and ProairetOS ----------
      * What was right-clicked goes along: the selected words, else the link, else the page. Capture shows it to look over
@@ -634,7 +640,7 @@
       });
       const linkThere = item("vela-link-in-proairetos", async () => {
         const link = webPageURL(gContextMenu?.linkURL)?.href;
-        if (link && !(await VelaBridge.open(link))) openInVela(link);
+        if (link && !(await VelaBridge.open(link))) notOpened(link);
       });
       const linkHere = item("vela-link-in-vela", () => {
         const link = webPageURL(gContextMenu?.linkURL)?.href;
@@ -701,11 +707,11 @@
     function notice(text) { say(text); }
 
     /** One line from the browser, in Firefox's own notification bar. */
-    function say(text) {
+    function say(text, action) {
       const box = window.gNotificationBox;
       if (!box || window.closed) return;
       box.getNotificationWithValue("vela-notice")?.close();
-      void box.appendNotification("vela-notice", { label: text, priority: box.PRIORITY_INFO_MEDIUM });
+      void box.appendNotification("vela-notice", { label: text, priority: box.PRIORITY_INFO_MEDIUM }, action ? [{ label: action.label, callback: () => { action.run(); } }] : undefined);
     }
 
     /* ---------- All tabs, and the Vela button ---------- */

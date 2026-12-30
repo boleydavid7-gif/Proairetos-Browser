@@ -52,18 +52,23 @@ class Integration(unittest.TestCase):
         self.assertRegex(asked[0][2], r"^--proairetos-open-token=[0-9a-f]{32}$")
         self.assertEqual(len(self.urls()), before)
 
-    def test_when_proairetos_fails_the_page_loads_here_once(self):
-        self.vela.mode("fail")
-        self.vela.js(OPEN, SOMA)
-        self.vela.wait("return window.testTab.linkedBrowser.currentURI.spec === args[0]", "the page in Vela", SOMA)
-        time.sleep(1)
-        self.assertEqual(len(self.vela.asked()), 1)
-        self.assertTrue(self.vela.js("return !window.testTab.closing"))
+    def test_when_proairetos_does_not_open_it_vela_says_so_and_offers_the_page(self):
+        for mode in ("fail", "silent"):
+            self.vela.mode(mode)
+            before = self.urls().count(SOMA)
+            self.vela.js(OPEN, SOMA)
+            self.vela.wait("return !!gNotificationBox.getNotificationWithValue('vela-notice')", "the line", seconds=12)
+            self.assertEqual(self.urls().count(SOMA), before)
+            self.vela.js("gNotificationBox.getNotificationWithValue('vela-notice').querySelector('button.notification-button, .notification-button').click(); await sleep(800)")
+            self.assertIn(SOMA, self.urls())
+            self.vela.js("gNotificationBox.getNotificationWithValue('vela-notice')?.close(); ChromeUtils.importESModule('chrome://browser/content/vela/VelaBridge.sys.mjs').VelaBridge._opening.clear()")
+            self.setUp()
 
-    def test_when_proairetos_gives_no_answer_the_page_loads_here(self):
-        self.vela.mode("silent")
-        self.vela.js(OPEN, SOMA)
-        self.vela.wait("return window.testTab.linkedBrowser.currentURI.spec === args[0]", "the page in Vela", SOMA, seconds=12)
+    def test_a_link_from_another_program_and_graphes_site_open_their_windows(self):
+        for address in (SOMA, "https://writer.proairetos.com/"):
+            self.vela.js("window.browserDOMWindow.openURI(Services.io.newURI(args[0]), null, Ci.nsIBrowserDOMWindow.OPEN_NEWTAB, Ci.nsIBrowserDOMWindow.OPEN_EXTERNAL, Services.scriptSecurityManager.createNullPrincipal({})); await sleep(1500)", address)
+            self.assertNotIn(address, self.urls())
+            self.assertIn(f"--proairetos-open-url={address}", self.vela.asked()[-1])
 
     def test_an_older_proairetos_that_never_answers_is_trusted(self):
         self.vela.can("sync")
@@ -92,24 +97,18 @@ class Integration(unittest.TestCase):
         self.assertEqual(result, [SOMA, False, False, True, True, False])
         self.assertEqual(self.vela.asked(), [])
 
-    def test_a_site_cannot_open_proairetos_by_itself(self):
+    def test_a_page_that_moves_on_by_itself_opens_the_window_without_its_own_words(self):
         self.vela.js(OPEN, self.site.url + "/jump")
-        self.vela.wait("return window.testTab.linkedBrowser.currentURI.spec === args[0]", "the page in Vela", SOMA)
-        self.assertEqual(self.vela.asked(), [])
+        self.vela.js("await sleep(1500)")
+        self.assertNotIn(SOMA, self.urls())
+        self.assertIn(f"--proairetos-open-url={SOMA}", self.vela.asked()[-1])
+        self.assertNotIn("#", self.vela.asked()[-1][1])
 
     def test_turned_off_pages_stay_here(self):
         self.vela.js("Services.prefs.setBoolPref('vela.proairetos.openInApp', false)")
         self.vela.js(OPEN, SOMA)
         self.vela.wait("return window.testTab.linkedBrowser.currentURI.spec === args[0]", "the page in Vela", SOMA)
         self.assertEqual(self.vela.asked(), [])
-
-    def test_reloading_a_page_kept_here_does_not_hand_it_over(self):
-        self.vela.mode("fail")
-        self.vela.js(OPEN, SOMA)
-        self.vela.wait("return window.testTab.linkedBrowser.currentURI.spec === args[0]", "the page in Vela", SOMA)
-        self.vela.mode("ok")
-        self.vela.js("gBrowser.reloadTab(window.testTab); await sleep(1200)")
-        self.assertEqual(len(self.vela.asked()), 1)
 
     def test_addresses_are_checked(self):
         rows = self.vela.js("""
@@ -251,17 +250,17 @@ class Integration(unittest.TestCase):
             self.vela.can("answer", "capture", "note-text", "long", "sync")
 
     def test_a_link_goes_to_mneme(self):
-        self.assertEqual(self.menu("#link", "vela-save-to-mneme"), ["Capture link", "Save link to Mneme"])
+        self.assertEqual(self.menu("#link", "vela-save-to-mneme"), ["Capture link", "Save link to Mneme", "Save link in Space"])
         note = parse_qs(self.vela.asked()[0][1].split("/mneme/#")[1])
         self.assertEqual(note, {"vela-page": ["1"], "title": ["A second page"], "url": [self.site.url + "/two"]})
 
     def test_the_page_goes_with_its_words(self):
-        self.assertEqual(self.menu("html", "vela-save-to-mneme"), ["Capture page", "Save page to Mneme"])
+        self.assertEqual(self.menu("html", "vela-save-to-mneme"), ["Capture page", "Save page to Mneme", "Save page in Space"])
         self.assertIn("title=Lentil%20soup", self.vela.asked()[0][1])
 
     def test_a_proairetos_link_offers_both_places(self):
         rows = self.menu("#app", "vela-link-in-vela")
-        self.assertEqual(rows, ["Open link in ProairetOS", "Open link in Vela", "Capture link", "Save link to Mneme"])
+        self.assertEqual(rows, ["Open link in ProairetOS", "Open link in Vela", "Capture link", "Save link to Mneme", "Save link in Space"])
         self.vela.wait("return gBrowser.selectedBrowser.currentURI.spec === args[0]", "Soma in Vela", SOMA)
         self.assertEqual(self.vela.asked(), [])
 

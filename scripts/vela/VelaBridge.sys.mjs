@@ -15,6 +15,8 @@ import { setTimeout } from "resource://gre/modules/Timer.sys.mjs";
 
 export const PROAIRETOS_ORIGIN = "https://proairetos.com";
 const PROAIRETOS_APP = "/opt/Proairetos/proairetos";
+/** Graphe's own site; its front page is the Graphe window (GRAPHE in siteLink.cjs). */
+const GRAPHE_SITE = "writer.proairetos.com";
 const PROAIRETOS_SITES = new Set(["proairetos.com", "www.proairetos.com"]);
 /** Proairetos's own places (ROUTES in Proairetos's siteLink.cjs) and its add-ons' paths (the generated catalog). */
 const PLACES = new Set([
@@ -136,6 +138,7 @@ export const VelaBridge = {
   supports(spec, limit = LONG_LIMIT) {
     if (typeof spec !== "string" || spec.length > limit.url || /[\u0000-\u001f\u007f\s]/.test(spec)) return false;
     const url = URL.parse(spec);
+    if (url?.protocol === "https:" && url.hostname === GRAPHE_SITE) return url.pathname === "/" && !url.port && !url.username && !url.password && !url.search && !url.hash;
     if (!url || url.protocol !== "https:" || !PROAIRETOS_SITES.has(url.hostname)) return false;
     if (url.port || url.username || url.password || url.search.length > limit.search || url.hash.length > limit.hash) return false;
     const parts = url.pathname.split("/").filter(Boolean);
@@ -210,9 +213,10 @@ export const VelaBridge = {
   /**
    * Vela keeps its own browser storage, so proairetos.com in a tab knows neither the account nor the apps added (an
    * add-on showed "Add" though it was added). In the ProairetOS session such a page is handed to the app before
-   * anything is sent: an add-on opens in its own window, Today, Settings and the other places on the desktop. When the
-   * app does not open it, or with vela.proairetos.openInApp false, the page loads in Vela. One observer for the
-   * whole browser, registered by its first window.
+   * anything is sent: an add-on opens in its own window, Today, Settings and the other places on the desktop. A link never
+   * turns into the site by itself: when the app does not open it, a line says so and offers the page in Vela. With
+   * vela.proairetos.openInApp false, and in private windows, the page loads in Vela. One observer for the whole browser,
+   * registered by its first window.
    */
   watchPages() {
     if (this._watching) return;
@@ -224,33 +228,31 @@ export const VelaBridge = {
     const channel = subject.QueryInterface(Ci.nsIHttpChannel);
     const { loadInfo } = channel;
     if (loadInfo?.externalContentPolicyType !== Ci.nsIContentPolicy.TYPE_DOCUMENT || !loadInfo.isTopLevelLoad) return;
-    if (!PROAIRETOS_SITES.has(channel.URI.asciiHost) || !this.supports(channel.URI.spec)) return;
+    if ((!PROAIRETOS_SITES.has(channel.URI.asciiHost) && channel.URI.asciiHost !== GRAPHE_SITE) || !this.supports(channel.URI.spec)) return;
     if (!Services.prefs.getBoolPref("vela.proairetos.openInApp", true) || channel.requestMethod !== "GET") return;
     // Never from a private window.
     if (loadInfo.originAttributes.privateBrowsingId) return;
-    // A site may not start another program by itself: only the person's own click or address does.
-    if (!loadInfo.triggeringPrincipal.isSystemPrincipal && !loadInfo.hasValidUserGestureActivation) return;
     // Reloading, going back and a session coming back show what the tab already had.
     if (channel.loadFlags & (Ci.nsIRequest.VALIDATE_ALWAYS | Ci.nsIRequest.VALIDATE_NEVER | Ci.nsIRequest.LOAD_FROM_CACHE)) return;
     const browser = loadInfo.targetBrowsingContext?.top.embedderElement;
     const tab = browser?.documentGlobal?.gBrowser?.getTabForBrowser(browser) ?? browser?.ownerDocument?.defaultView?.gBrowser?.getTabForBrowser(browser);
     if (!tab || this._here.has(browser) || !this.app) return;
+    // The person's own click or address, or a link from another program (a message, a document), goes as it is. A page that
+    // moves on by itself may bring its app forward only from the tab in view, and hands it no words of its own.
+    const own = loadInfo.triggeringPrincipal.isSystemPrincipal || loadInfo.hasValidUserGestureActivation || loadInfo.loadTriggeredFromExternal;
+    if (!own && !tab.selected) return;
     channel.cancel(Cr.NS_BINDING_ABORTED);
-    void this._handOver(browser, tab, channel.URI.spec, loadInfo.triggeringPrincipal);
+    void this._handOver(browser, tab, own ? channel.URI.spec : channel.URI.specIgnoringRef, loadInfo.triggeringPrincipal);
   },
   async _handOver(browser, tab, spec, triggeringPrincipal) {
     const opened = await this.open(spec);
     const window = tab.ownerDocument?.defaultView;
     if (!window || window.closed || tab.closing || !tab.isConnected) return;
-    if (!opened) {
-      this.keepHere(browser);
-      browser.fixupAndLoadURIString(spec, { triggeringPrincipal });
-      return;
-    }
+    if (!opened) window.velaNotOpened?.(spec, triggeringPrincipal);
     // A tab opened only for this page has nothing to show: take it away, as long as others are left.
     const { gBrowser } = window;
     const shown = browser.currentURI?.spec ?? "";
-    if (!browser.canGoBack && gBrowser.tabs.length > 1 && (["", "about:blank", spec].includes(shown))) gBrowser.removeTab(tab);
+    if (!browser.canGoBack && gBrowser.tabs.length > 1 && (["", "about:blank"].includes(shown) || shown.replace(/^http:/, "https:").startsWith(spec))) gBrowser.removeTab(tab);
     else browser.userTypedValue = null;
   },
 
