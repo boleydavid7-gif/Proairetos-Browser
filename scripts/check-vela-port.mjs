@@ -56,8 +56,8 @@ assert.ok(!browser.includes('PathUtils.homeDir'), 'PathUtils.homeDir does not ex
 assert.ok(palette.includes('Services.dirsvc.get("Home"') && palette.includes('vela.theme.colors'), 'the ProairetOS palette is found through the home folder');
 assert.ok(tokens.includes('AccentColor') && tokens.includes('Canvas') && tokens.includes('[vela-colors="system"]'), 'system colors use the system\'s own colors');
 assert.ok(tokens.includes('prefers-reduced-motion') && tokens.includes('prefers-contrast') && tokens.includes('forced-colors'), 'the design system answers reduced motion, more contrast and high contrast');
-assert.ok(home.includes('@VELA_MARK_SAIL@') && home.includes('@VELA_BYLINE_OS@'),
-  'the mark and byline are masks the page colors');
+assert.ok(home.includes('@VELA_LOGO@') && !home.includes('--mark-') && !chrome.includes('vela-logo-tint') && home.includes('@VELA_BYLINE_OS@'),
+  'the mark is the picture itself, never tinted');
 assert.ok(chrome.includes('pointer-events: none;') && chrome.includes('.vela-tab-close:focus-visible'),
   'hidden tab close controls do not intercept clicks and remain keyboard reachable');
 assert.ok(mods.includes('menupopup') && mods.includes('_moz-menuactive') && mods.includes('.subviewbutton') && mods.includes('menuseparator') && mods.includes('panelview'),
@@ -105,7 +105,7 @@ const named = new Set([
   ...[...(modules['vela-hub.js'] + modules['vela-panel.js'] + modules['vela-page.js']).matchAll(/(?:icon: |icon\(|iconButton\()"([a-z-]+)"/g)].map(m => m[1] + '.svg'),
 ]);
 for (const icon of named) assert.ok(icons.has(icon), `missing icon: scripts/vela-icons/${icon}`);
-assert.ok(chrome.includes('url("vela-logo.svg")') && existsSync(resolve(root, 'scripts/vela.svg')), 'logo');
+assert.ok(chrome.includes('url("vela-logo.svg")') && existsSync(resolve(root, 'scripts/vela-small.svg')), 'logo');
 assert.ok(chrome.includes('url("fonts/eb-garamond-500.woff2")') && existsSync(resolve(root, 'scripts/fonts/eb-garamond-500.woff2')),
   'the wordmark\'s serif');
 assert.ok(existsSync(resolve(root, 'scripts/fonts/OFL-EB-Garamond.txt')), 'the font\'s license travels with it');

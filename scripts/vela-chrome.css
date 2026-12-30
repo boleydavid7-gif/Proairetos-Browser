@@ -405,12 +405,3 @@
   .vela-tab-corner { display: none !important; }
   .vela-tab:not([selected]):hover, .vela-icon-button:hover { color: HighlightText; forced-color-adjust: none; }
 }
-
-/* With the desktop's colors, Vela's mark takes the accent: the sail in it, the back stroke a deeper shade and the flame
- * pale over them (vela-logo-tint.svg). Vela's own colors keep the gold mark. */
-:root[vela-colors="system"][vela-desktop-palette] :is(.vela-tab[vela-home] .vela-tab-icon, #vela-menu-button) { list-style-image: url("vela-logo-tint.svg"); }
-:root[vela-colors="system"][vela-desktop-palette] :is(.vela-tab[vela-home] .vela-tab-icon, #vela-menu-button > .toolbarbutton-icon) {
-  -moz-context-properties: fill, stroke !important;
-  fill: var(--vela-accent) !important;
-  stroke: color-mix(in oklab, var(--vela-accent) 48%, black) !important;
-}

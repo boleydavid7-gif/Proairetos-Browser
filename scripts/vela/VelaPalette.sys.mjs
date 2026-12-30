@@ -59,7 +59,7 @@ function handToPages() {
   const pages = Services.io.newURI(PAGES);
   if (!service.sheetRegistered(pages, service.USER_SHEET)) service.loadAndRegisterSheet(pages, service.USER_SHEET);
   const css = values && system() ? `@-moz-document url("about:home"), url("about:newtab"), url-prefix("about:home?"), url-prefix("about:newtab?"), url("about:privatebrowsing"), ${DOCUMENTS} {
-:root { color-scheme: ${luminance(values.base) > 0.45 ? "light" : "dark"} !important; ${Object.entries(values).map(([role, color]) => `--lamplight-${role}: ${color} !important;`).join(" ")} --vela-session-accent: ${values.accent} !important; --mark-shade: 48% !important; --mark-pale: 62% !important; }
+:root { color-scheme: ${luminance(values.base) > 0.45 ? "light" : "dark"} !important; ${Object.entries(values).map(([role, color]) => `--lamplight-${role}: ${color} !important;`).join(" ")} }
 }` : "";
   const next = css ? "data:text/css;charset=utf-8," + encodeURIComponent(css) : "";
   const previous = Services.prefs.getStringPref(PAGE_SHEET, "");

@@ -81,8 +81,7 @@ def window(omni: Path, home: Path) -> None:
         shutil.copyfile(icon, content / "vela-icons" / icon.name)
     (content / "fonts").mkdir(exist_ok=True)
     shutil.copyfile(ROOT / "scripts/fonts/eb-garamond-500.woff2", content / "fonts/eb-garamond-500.woff2")
-    shutil.copyfile(ROOT / "scripts/vela.svg", content / "vela-logo.svg")
-    shutil.copyfile(ROOT / "scripts/vela-logo-tint.svg", content / "vela-logo-tint.svg")
+    shutil.copyfile(ROOT / "scripts/vela-small.svg", content / "vela-logo.svg")
     shutil.copyfile(ROOT / "scripts/vela-native.js", content / "vela-native.js")
     shutil.rmtree(content / "vela-apps", ignore_errors=True)
     # Vela's modules, its pages and the design system's sheet (chrome://browser/content/vela/).
@@ -275,7 +274,7 @@ def _png_size(data: bytes) -> tuple[int, int] | None:
 def _vela_picture(path: Path) -> None:
     mark = ROOT / ("scripts/vela-wordmark.svg" if "wordmark" in path.name else "scripts/vela.svg")
     if path.suffix.lower() == ".svg":
-        shutil.copyfile(mark, path)
+        shutil.copyfile(mark if "wordmark" in path.name else ROOT / "scripts/vela-page.svg", path)
         return
     width, height = _png_size(path.read_bytes()) or (256, 256)
     side = max(16, min(width, height))
@@ -371,7 +370,7 @@ def check(release: Path) -> None:
     import tempfile, zipfile
     module = _branding_module()
     word = re.compile(r"(?<![\w./@-])(Firefox|Zen)(?![\w./@-])")
-    vela = {(ROOT / "scripts/vela.svg").read_bytes(), (ROOT / "scripts/vela-wordmark.svg").read_bytes()}
+    vela = {(ROOT / "scripts/vela-page.svg").read_bytes(), (ROOT / "scripts/vela-wordmark.svg").read_bytes()}
     problems: list[str] = []
     for archive in (release / "browser/omni.ja", release / "omni.ja"):
         with tempfile.TemporaryDirectory() as folder:

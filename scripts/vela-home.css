@@ -6,14 +6,6 @@
 /* @tokens */
 
 :root {
-  /* The mark in Vela's own gold (vela.svg); with the ProairetOS palette, from its accent. */
-  --mark-back-1: color-mix(in oklab, var(--mark-accent, #b8743a) var(--mark-shade, 100%), black);
-  --mark-back-2: color-mix(in oklab, var(--mark-accent, #5e2f14) var(--mark-shade, 100%), black);
-  --mark-sail-1: color-mix(in oklab, var(--mark-accent, #ffd27a) var(--mark-pale, 100%), white);
-  --mark-sail-2: var(--mark-accent, #f2a52e);
-  --mark-sail-3: var(--mark-accent, #d9801b);
-  --mark-flame-1: #fff6d8;
-  --mark-flame-2: color-mix(in oklab, var(--mark-accent, #ffc34d) var(--mark-pale, 100%), white);
   --mark: 80px;
   --name-h: 58px;
   --byline-h: 15px;
@@ -22,11 +14,6 @@
   --tile-icon: 32px;
   --page-width: 712px;
 }
-@media -moz-pref("vela.theme.colors", "system") {
-  /* --vela-session-accent is set only by the sheet that hands ProairetOS's palette over (VelaPalette.sys.mjs). */
-  :root { --mark-accent: var(--vela-session-accent); }
-}
-
 html, body, body.activity-stream {
   --newtab-background-color: var(--vela-window);
   --newtab-background-color-secondary: var(--vela-surface);
@@ -68,8 +55,8 @@ main.newtab-main > * { box-sizing: border-box; width: min(100%, var(--page-width
 .outer-wrapper { padding: 0 !important; }
 
 /* ---------- The logo and the name ----------
- * One lockup over the search field: the mark, then "Vela" in the serif over "by ProairetOS". The mark is three masks (its
- * back stroke, its sail, its flame) filled from --mark-*; the byline is two masks over one box (make-vela-byline.py),
+ * One lockup over the search field: the mark, then "Vela" in the serif over "by ProairetOS". The mark is Vela's
+ * picture, never tinted; the byline is two masks over one box (make-vela-byline.py),
  * "by Proairet" in the muted ink and "OS" in the accent. */
 .logo-and-wordmark-wrapper { display: flex !important; justify-content: center !important; width: 100% !important; margin: 0 !important; padding: 0 !important; }
 .logo-and-wordmark {
@@ -81,19 +68,8 @@ main.newtab-main > * { box-sizing: border-box; width: min(100%, var(--page-width
   width: max-content !important;
   margin: 0 auto var(--vela-space-8) !important;
 }
-.logo-and-wordmark .logo { flex: none; width: var(--mark) !important; height: var(--mark) !important; background: linear-gradient(135deg, var(--mark-back-1), var(--mark-back-2)) !important; mask: url("@VELA_MARK_BACK@") center / contain no-repeat; }
-.logo-and-wordmark::before, .logo-and-wordmark::after, .logo-and-wordmark .wordmark::before, .logo-and-wordmark .wordmark::after { content: ""; display: block; flex: none; }
-/* The sail and the flame lie on the logo's box; a mask on .logo would cut them, so they draw on the lockup. */
-.logo-and-wordmark::before {
-  position: absolute;
-  inset-inline-start: 0;
-  inset-block-start: calc(50% - var(--mark) / 2);
-  width: var(--mark);
-  height: var(--mark);
-  background: radial-gradient(circle at 54% 52%, var(--mark-flame-1) 0 7%, var(--mark-flame-2) 14%, transparent 22%), linear-gradient(160deg, var(--mark-sail-1), var(--mark-sail-2) 55%, var(--mark-sail-3));
-  mask: url("@VELA_MARK_SAIL@") center / contain no-repeat, url("@VELA_MARK_FLAME@") center / contain no-repeat;
-  pointer-events: none;
-}
+.logo-and-wordmark .logo { flex: none; width: var(--mark) !important; height: var(--mark) !important; background: url("@VELA_LOGO@") center / contain no-repeat !important; }
+.logo-and-wordmark::after, .logo-and-wordmark .wordmark::before, .logo-and-wordmark .wordmark::after { content: ""; display: block; flex: none; }
 .logo-and-wordmark .wordmark { display: flex !important; flex-direction: column; align-items: flex-start; gap: var(--vela-space-2); width: auto !important; height: auto !important; margin: 0 !important; background: none !important; font-size: 0 !important; line-height: 0; }
 .logo-and-wordmark .wordmark::before { width: calc(var(--name-h) * 1664 / 736); height: var(--name-h); background: var(--vela-text); mask: url("@VELA_WORDMARK@") left center / contain no-repeat; }
 .logo-and-wordmark .wordmark::after { width: calc(var(--byline-h) * 12692 / 1927); height: var(--byline-h); margin-inline-start: 2px; background: var(--vela-muted); mask: url("@VELA_BYLINE_BY@") left center / contain no-repeat; }
@@ -248,7 +224,7 @@ main.newtab-main > .vela-resume { padding-block-start: var(--vela-space-8) !impo
 }
 @keyframes vela-in { from { opacity: 0; translate: 0 8px; } }
 @media (forced-colors: active) {
-  .logo-and-wordmark .logo, .logo-and-wordmark .wordmark::before, .logo-and-wordmark .wordmark::after, .logo-and-wordmark::before, .logo-and-wordmark::after, .top-site-outer.add-button-tile::before { forced-color-adjust: none; }
+  .logo-and-wordmark .logo, .logo-and-wordmark .wordmark::before, .logo-and-wordmark .wordmark::after, .logo-and-wordmark::after, .top-site-outer.add-button-tile::before { forced-color-adjust: none; }
   .top-site-outer .icon-wrapper.letter-fallback { background: Canvas !important; }
   .top-site-outer .top-site-button, .top-site-outer.add-button-tile { border-color: ButtonText !important; }
   .vela-resume button:hover { color: HighlightText; forced-color-adjust: none; }

@@ -39,7 +39,7 @@ Every measure, color and motion comes from one system: [docs/VELA_DESIGN_SYSTEM.
 | `scripts/vela/tokens.css` | The design system's values; the other `scripts/vela-*.css` sheets read them |
 | `scripts/test/` | Tests in the real browser: `scripts/test/run.sh <patched release>` |
 | `scripts/vela-home.css` | The new tab page; `build-vela-home.py` puts the logo and wordmark inside it |
-| `scripts/vela.svg`, `vela-wordmark.svg`, `vela-icons/` | Logo, wordmark (drawn by `make-vela-wordmark.py`), line icons |
+| `scripts/vela-logo.png`, `vela*.svg`, `vela-wordmark.svg`, `vela-icons/` | Logo (the owner's picture; `make-vela-logo.py` writes every size of it), wordmark (drawn by `make-vela-wordmark.py`), line icons |
 | `scripts/fonts/` | EB Garamond for the wordmark (SIL Open Font License, `OFL-EB-Garamond.txt`) |
 | `prefs/zen/vela.yaml` | Vela's settings and the new tab shortcuts |
 | `configs/branding/` | App icons and About-window art |
