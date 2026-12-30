@@ -225,17 +225,17 @@
 #vela-tabstrip > .vela-icon-button > .toolbarbutton-icon { width: var(--vela-icon-small) !important; height: var(--vela-icon-small) !important; }
 #vela-tabstrip-space { flex: 1 1 var(--vela-space-6); min-width: var(--vela-space-6); align-self: stretch; }
 
-#vela-window-controls { display: none; flex: none; align-self: stretch; }
+/* ProairetOS's own window buttons (its packages/desktop-app/theme.cjs, window-chrome.json): the same drawings, sizes and
+ * order as every other window there. Pointed at, the glyph takes the accent; no ground and no color of its own for Close. */
+#vela-window-controls { display: none; flex: none; align-self: stretch; align-items: center; gap: var(--vela-space-1); padding-inline: var(--vela-space-1) var(--vela-window-button-inset); }
 :root[vela-own-controls] #vela-window-controls { display: flex; }
-/* Caption buttons fill the row to its edge and corner, as on Windows. */
-#vela-window-controls > .vela-icon-button { width: 44px; height: 100%; border-radius: 0; }
-#vela-window-controls > .vela-icon-button > .toolbarbutton-icon { width: var(--vela-icon-small) !important; height: var(--vela-icon-small) !important; }
-#vela-minimize { list-style-image: url("vela-icons/minimize.svg"); }
-#vela-maximize { list-style-image: url("vela-icons/maximize.svg"); }
-:root[sizemode="maximized"] #vela-maximize { list-style-image: url("vela-icons/restore.svg"); }
-#vela-close { list-style-image: url("vela-icons/close.svg"); }
-#vela-close:hover { background: var(--vela-close); color: var(--vela-close-ink); }
-#vela-close:hover:active { background: color-mix(in srgb, var(--vela-close) 88%, var(--vela-window)); }
+#vela-window-controls > .vela-icon-button { width: var(--vela-window-button); height: var(--vela-window-button); }
+#vela-window-controls > .vela-icon-button > .toolbarbutton-icon { width: var(--vela-window-button) !important; height: var(--vela-window-button) !important; }
+#vela-window-controls > .vela-icon-button:hover { background: transparent; color: var(--vela-accent); }
+#vela-minimize { list-style-image: url("vela-icons/window-minimize.svg"); }
+#vela-maximize { list-style-image: url("vela-icons/window-maximize.svg"); }
+:root[sizemode="maximized"] #vela-maximize { list-style-image: url("vela-icons/window-restore.svg"); }
+#vela-close { list-style-image: url("vela-icons/window-close.svg"); }
 :root[vela]:-moz-window-inactive #vela-tabstrip { color: var(--vela-muted); }
 /* Zen's and Firefox's own caption buttons give way to these. */
 :root[vela] :is(.titlebar-buttonbox-container, #zen-sidebar-top-buttons) { display: none !important; }

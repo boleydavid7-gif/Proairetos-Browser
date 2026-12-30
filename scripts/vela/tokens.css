@@ -45,6 +45,9 @@
   --vela-tab-row: 40px;
   --vela-tab: 36px;
   --vela-toolbar: 44px;
+  /* The window's buttons, as ProairetOS draws them on every window. */
+  --vela-window-button: 28px;
+  --vela-window-button-inset: 10px;
 
   /* Corners: controls, cards and panels. A field that takes typing at the top of the window is a pill. */
   --vela-radius-small: 4px;
@@ -71,8 +74,6 @@
   --vela-danger: light-dark(#b3261e, #ff9d94);
   --vela-danger-ink: light-dark(#ffffff, #2b0906);
   --vela-scrim: rgb(0 0 0 / .32);
-  --vela-close: #c42b1c;
-  --vela-close-ink: #ffffff;
   --vela-good: light-dark(#1f6b3a, #7fd39b);
   --vela-warn: light-dark(#7a5200, #f3c969);
 }
