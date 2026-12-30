@@ -21,7 +21,7 @@
   const { VelaFlyout } = ChromeUtils.importESModule(VELA + "VelaFlyout.sys.mjs");
   const { VelaHome } = ChromeUtils.importESModule(VELA + "VelaHome.sys.mjs");
   const { VelaHandoff } = ChromeUtils.importESModule(VELA + "VelaHandoff.sys.mjs");
-  const { VelaSpaces } = ChromeUtils.importESModule(VELA + "VelaSpaces.sys.mjs");
+  const { VelaSpaces, spaceLetters } = ChromeUtils.importESModule(VELA + "VelaSpaces.sys.mjs");
   const { VelaHub } = ChromeUtils.importESModule(VELA + "VelaHub.sys.mjs");
   const { VelaPalette, mirrorColors } = ChromeUtils.importESModule(VELA + "VelaPalette.sys.mjs");
   // Before any tab loads, so an about:vela tab left open last time comes back.
@@ -521,7 +521,7 @@
     busyWatch.observe(container, { subtree: true, attributes: true, attributeFilter: ["busy"] });
     cleanups.push(() => busyWatch.disconnect());
     // Zen's spaces show and hide tabs as one moves between them.
-    for (const name of ["ZenWorkspaceChanged", "ZenWorkspacesUIUpdate"]) window.addEventListener(name, scheduleTabs, { signal });
+    for (const name of ["ZenWorkspacesUIUpdate"]) window.addEventListener(name, scheduleTabs, { signal });
 
     /* ---------- Vela's own places ---------- */
     const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
@@ -533,6 +533,12 @@
     });
     // The sidebar's places had settings of their own until Vela had none (December 2026).
     for (const name of [...Services.prefs.getChildList("vela.rail."), ...Services.prefs.getChildList("vela.apps.")]) Services.prefs.clearUserPref(name);
+    // Zen's own layouts: "Only Sidebar" leaves Vela's window with no address field, and the settings page once offered it.
+    const oneLayout = () => {
+      for (const name of ["zen.view.use-single-toolbar", "zen.view.sidebar-expanded", "zen.view.show-newtab-button-top"]) Services.prefs.clearUserPref(name);
+    };
+    oneLayout();
+    watchPref("zen.view.", oneLayout);
     // Firefox's own panels, opened when asked for, take the colors in use.
     window.addEventListener("SidebarShown", () => {
       const { contentWindow: panel, contentDocument } = window.SidebarController.browser ?? {};
@@ -559,13 +565,18 @@
       const icon = current?.icon ?? "";
       const drawn = /^chrome:\/\/browser\/skin\/zen-icons\/[\w./-]+\.svg$/.test(icon);
       lead.hidden = !list.length;
-      mark.textContent = !current || drawn ? "" : icon && icon.length <= 8 ? icon : (Array.from(current.name.trim())[0] ?? "").toUpperCase();
+      mark.textContent = !current || drawn ? "" : icon && icon.length <= 8 ? icon : spaceLetters(current.name);
+      mark.toggleAttribute("vela-long", mark.textContent.length > 1);
       mark.style.setProperty("--icon", drawn ? `url("${icon}")` : "none");
       const text = current ? `Browsing space: ${current.name}` : NAMES.spaces;
       spacesButton.setAttribute("aria-label", text);
       spacesButton.setAttribute("tooltiptext", text);
     }
-    for (const name of ["ZenWorkspaceChanged", "ZenWorkspacesUIUpdate", "ZenWorkspaceDataChanged"]) window.addEventListener(name, markSpace, { signal });
+    for (const name of ["ZenWorkspacesUIUpdate", "ZenWorkspaceDataChanged"]) window.addEventListener(name, markSpace, { signal });
+    // Going to another space is told to Zen's listeners, not sent as an event.
+    const spaceChanged = () => { markSpace(); scheduleTabs(); };
+    window.gZenWorkspaces?.addChangeListeners(spaceChanged);
+    cleanups.push(() => window.gZenWorkspaces?.removeChangeListeners(spaceChanged));
     markSpace();
 
     /** Opens an address in ProairetOS when it can (`needs` is what its version has to know), else in a tab here. */

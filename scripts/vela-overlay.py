@@ -236,6 +236,20 @@ def prefs(out: Path, kind: str) -> None:
     out.write_text("\n".join(lines) + "\n")
 
 
+def settings_that_work(text: str) -> str:
+    """The settings page without what only changes Zen's own sidebar, which Vela's window never shows: its layouts, its New
+    tab button, its compact view and its container marks; and without the line about a mod store Vela has none of."""
+    gone = (r'<hbox id="zenVerticalTabsCategory"[\s\S]*?</hbox>', r'<groupbox id="zenVerticalTabsGroup"[\s\S]*?</groupbox>',
+            r'<label><html:h2 data-l10n-id="zen-look-and-feel-compact-view-header"/></label>[\s\S]*?</vbox>',
+            r'<checkbox id="zenWorkspacesHideDefaultContainer"[^>]*/>',
+            r'<description[^>]*data-l10n-id="zen-theme-marketplace-description"[^>]*?(?:/>|>\s*</description>)')
+    for part in gone:
+        text, found = re.subn(part, "", text)
+        if found != 1:
+            raise SystemExit(f"A setting to leave out was not found once in this Zen release ({found}): {part}")
+    return text
+
+
 def icons(release: Path) -> None:
     if not shutil.which("rsvg-convert"):
         raise SystemExit("rsvg-convert is needed for the icons (librsvg2-bin).")
@@ -307,7 +321,13 @@ def debrand(omni: Path) -> None:
     preferences = omni / "chrome/browser/content/browser/preferences/preferences.xhtml"
     if preferences.is_file():
         text = preferences.read_text()
-        preferences.write_text(re.sub(r'\s*<html:a id="zenThemeMarketplaceLink"[^>]*/>', "", text))
+        text = re.sub(r'\s*<html:a id="zenThemeMarketplaceLink"[^>]*/>', "", text)
+        preferences.write_text(settings_that_work(text))
+        script = preferences.with_name("zen-settings.js")
+        text, start = script.read_text(), "applySidebarLayout() {"
+        if text.count(start) != 1:
+            raise SystemExit("The settings page's layout choice was not found in this Zen release.")
+        script.write_text(text.replace(start, start + '\n    if (!document.getElementById("zenLayoutList")) return; // Vela has one layout'))
     library = omni / "moz-src/zen/library/ZenLibrary.mjs"
     if library.is_file():
         text = library.read_text()

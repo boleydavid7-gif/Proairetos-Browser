@@ -33,6 +33,12 @@ const listeners = new Set();
 let all = null, loading = null, saving = Promise.resolve();
 const path = () => PathUtils.join(PathUtils.profileDir, FILE);
 
+/** What stands for a space with no icon: its first letter, and its number when the name ends with one ("Space 2" is S2). */
+export function spaceLetters(name) {
+  const words = String(name ?? "").trim();
+  return (Array.from(words)[0] ?? "").toUpperCase() + (/\S.*?(\d{1,2})$/.exec(words)?.[1] ?? "");
+}
+
 export const VelaSpaces = {
   async ready() {
     if (all) return;

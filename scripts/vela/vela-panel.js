@@ -3,7 +3,7 @@
  */
 import { el, icon, button, iconButton, browserWindow, say, ask, followColors, size, number, listKeys } from "chrome://browser/content/vela/dom.js";
 
-const { VelaSpaces, webAddress } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaSpaces.sys.mjs");
+const { VelaSpaces, spaceLetters, webAddress } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaSpaces.sys.mjs");
 const { VelaHandoff } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaHandoff.sys.mjs");
 const owner = browserWindow();
 const flyout = owner.velaFlyout;
@@ -31,8 +31,8 @@ async function workspaces() {
   let renaming = null;
   const mark = space => {
     const drawn = /^chrome:\/\/browser\/skin\/zen-icons\/[\w./-]+\.svg$/.test(space.icon ?? "");
-    return drawn ? el("span", { class: "v-icon", style: `--icon: url("${space.icon}")`, "aria-hidden": "true" })
-      : el("span", { class: "v-letter", "aria-hidden": "true" }, space.icon || Array.from(space.name.trim())[0]?.toUpperCase() || "");
+    return el("span", { class: "v-tile", "aria-hidden": "true" },
+      drawn ? el("span", { class: "v-icon", style: `--icon: url("${space.icon}")` }) : space.icon || spaceLetters(space.name));
   };
   const name = field => {
     const text = field.value.trim().slice(0, 60);
@@ -54,16 +54,16 @@ async function workspaces() {
       el("button", { type: "button", class: "v-item__open", "aria-current": current && "true", onclick: () => { flyout.close(); if (!current) void manager.changeWorkspaceWithID(space.uuid); } },
         mark(space), el("span", { class: "v-item__text" }, el("span", {}, space.name), el("small", {}, tabs === 1 ? "1 tab" : `${number(tabs)} tabs`))),
       el("span", { class: "v-item__actions" },
-        iconButton("chevron-right", `Open ${space.name}’s details`, () => void details(space.uuid)),
-        iconButton("edit", `Rename ${space.name}`, () => { renaming = space.uuid; draw(); }),
+        iconButton("chevron-right", `Details of ${space.name}`, () => void details(space.uuid), { title: "Details" }),
+        iconButton("edit", `Rename ${space.name}`, () => { renaming = space.uuid; draw(); }, { title: "Rename" }),
         all.length > 1 && iconButton("trash", `Delete ${space.name}`, event => ask(event.currentTarget, `${tabs ? `Delete ${space.name} and close its ${tabs === 1 ? "tab" : `${number(tabs)} tabs`}?` : `Delete ${space.name}?`}${Object.values(VelaSpaces.of(space.uuid)).some(part => part.length) ? " Its note, websites and links to captures and files go too." : ""}`, "Delete", async () => {
           if (current) await manager.changeWorkspaceWithID(all.find(each => each.uuid !== space.uuid).uuid);
           await manager.removeWorkspace(space.uuid);
           await VelaSpaces.forget(space.uuid);
-        }))));
+        }), { title: "Delete" })));
   };
   const draw = () => { const all = manager.getWorkspaces(); redraw(list, ...all.map(space => row(space, all))); };
-  const add = button("New space", async () => {
+  const add = el("button", { type: "button", class: "v-item__open", onclick: async () => {
     const all = manager.getWorkspaces();
     let title = "Space", at = 1;
     while (all.some(space => space.name === title)) title = `Space ${(at += 1)}`;
@@ -74,8 +74,8 @@ async function workspaces() {
     const back = () => requestAnimationFrame(() => { if (renaming) { flyout.focus(); list.querySelector(".v-field")?.focus(); } });
     owner.addEventListener("TabSwitchDone", back, { once: true });
     setTimeout(() => owner.removeEventListener("TabSwitchDone", back), 2000);
-  });
-  const front = [list, el("div", { class: "v-foot" }, add)];
+  } }, el("span", { class: "v-tile v-tile--plain", "aria-hidden": "true" }, icon("plus")), "New space");
+  const front = [list, el("div", { class: "v-add" }, el("div", { class: "v-item" }, add))];
   panel.append(...front);
   listKeys(list);
   await VelaSpaces.ready();
@@ -183,7 +183,7 @@ async function workspaces() {
   onClose(() => leave?.());
   let waiting = 0;
   const soon = () => { if (!renaming) { cancelAnimationFrame(waiting); waiting = requestAnimationFrame(draw); } };
-  const names = ["ZenWorkspaceChanged", "ZenWorkspacesUIUpdate", "ZenWorkspaceDataChanged"], tabs = ["TabOpen", "TabClose", "TabAttrModified"];
+  const names = ["ZenWorkspacesUIUpdate", "ZenWorkspaceDataChanged"], tabs = ["TabOpen", "TabClose", "TabAttrModified"];
   for (const each of names) owner.addEventListener(each, soon);
   for (const each of tabs) owner.gBrowser.tabContainer.addEventListener(each, soon);
   onClose(() => {
@@ -362,5 +362,5 @@ window.addEventListener("keydown", event => { if (event.key === "Escape" && !eve
 flyout?.focus();
 Promise.resolve(start()).then(() => {
   document.body.setAttribute("data-ready", "true");
-  if (document.activeElement === document.body) panel.querySelector("input, .v-item[aria-current] button, button:not(:disabled)")?.focus();
+  if (document.activeElement === document.body) panel.querySelector("input, .v-item[aria-current] button, button:not(:disabled)")?.focus({ focusVisible: Boolean(flyout?.byKeyboard) });
 }).catch(error => { console.error("Vela: a flyout could not be drawn", error); panel.append(empty("Couldn’t read this.")); });

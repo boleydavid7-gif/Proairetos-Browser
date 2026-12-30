@@ -44,7 +44,7 @@ Every measure, color and motion comes from one system: [docs/VELA_DESIGN_SYSTEM.
 | `prefs/zen/vela.yaml` | Vela's settings and the new tab shortcuts |
 | `configs/branding/` | App icons and About-window art |
 
-Vela's layout depends on these Zen settings, which are set in place in `prefs/`: `zen.view.use-single-toolbar` and
+Vela's layout depends on these Zen settings, which are set in place in `prefs/`, kept by `vela-native.js` and left out of the settings page (`settings_that_work` in `vela-overlay.py`): `zen.view.use-single-toolbar` and
 `zen.view.sidebar-expanded` off (the two-row window; Zen's own sidebar stays out of sight), `zen.view.show-newtab-button-top` off
 (new tabs open at the end of the row), `zen.urlbar.replace-newtab` off (the new tab page, not a floating address
 bar), `zen.urlbar.behavior` normal, and `zen.welcome-screen.seen` on (Zen's own first-run welcome is skipped).

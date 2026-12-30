@@ -96,7 +96,8 @@ select option { background: var(--vela-layer); color: var(--vela-text); }
 body.v-panel { display: flex; flex-direction: column; background: var(--vela-layer); }
 body.v-flyout { display: block; overflow: hidden auto; scrollbar-width: thin; }
 #panel { display: flex; flex-direction: column; padding-block: var(--vela-space-2); }
-[data-panel="spaces"] #panel { min-height: 240px; }
+/* Room for its question about deleting one. */
+[data-panel="spaces"]:has(dialog[open]) #panel { min-height: 240px; }
 .v-list { flex: 1; padding: 0 var(--vela-space-2) var(--vela-space-2); }
 .v-plain { padding: 0 var(--vela-space-1); }
 .v-item { position: relative; display: flex; align-items: center; border-radius: var(--vela-radius); transition: background-color var(--vela-fast); }
@@ -105,8 +106,11 @@ body.v-flyout { display: block; overflow: hidden auto; scrollbar-width: thin; }
 .v-item:has(> .v-item__open:active) { background: var(--vela-press); }
 .v-item[aria-current] { background: var(--vela-selected); }
 .v-item[aria-current]:hover { background: var(--vela-selected-hover); }
-.v-item > :is(.v-icon, .v-letter):first-child { margin-inline: var(--vela-space-2) var(--vela-space-3); }
+.v-item > :is(.v-icon, .v-tile):first-child { margin-inline: var(--vela-space-2) var(--vela-space-3); }
 .v-item__open { flex: 1; display: flex; align-items: center; gap: var(--vela-space-3); min-width: 0; min-height: 44px; padding: var(--vela-space-1) var(--vela-space-2); border: 0; border-radius: var(--vela-radius); background: none; color: inherit; font: inherit; font-size: var(--vela-label); line-height: var(--vela-label-line); text-align: start; }
+/* The ring goes round the whole row, inside its edge, not round part of it. */
+.v-item__open:focus-visible { outline: none; }
+.v-item:has(> .v-item__open:focus-visible) { outline: var(--vela-focus-ring); outline-offset: -2px; }
 .v-item__open:disabled { color: var(--vela-muted); }
 .v-item__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .v-item__text > :is(span, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -116,7 +120,12 @@ body.v-flyout { display: block; overflow: hidden auto; scrollbar-width: thin; }
 /* What else can be done with a row, on pointing at it or reaching it with the keyboard */
 .v-item__actions { display: flex; padding-inline-end: var(--vela-space-1); }
 .v-item:not(:hover, :focus-within) .v-item__actions > * { width: 0; overflow: hidden; opacity: 0; }
-.v-letter { flex: none; display: grid; place-items: center; width: var(--vela-icon); height: var(--vela-icon); border-radius: var(--vela-radius-small); box-shadow: inset 0 0 0 1.5px currentColor; font: var(--vela-strong) 11px/1 var(--vela-font); }
+/* A space's icon or letters; the space in use wears the accent. */
+.v-tile { flex: none; display: grid; place-items: center; width: var(--vela-control); height: var(--vela-control); border-radius: var(--vela-radius); background: var(--vela-selected); font: var(--vela-strong) var(--vela-label)/1 var(--vela-font); }
+.v-tile > .v-icon { width: var(--vela-icon-small); height: var(--vela-icon-small); }
+.v-tile--plain { background: none; }
+.v-item[aria-current] .v-tile { background: var(--vela-accent); color: var(--vela-accent-ink); }
+.v-add { padding: var(--vela-space-1) var(--vela-space-2) 0; border-block-start: 1px solid var(--vela-hairline); }
 .v-head { display: flex; align-items: center; padding: var(--vela-space-2) var(--vela-space-1) var(--vela-space-1) var(--vela-space-2); }
 .v-head h2 { flex: 1; min-width: 0; overflow: hidden; font: var(--vela-strong) var(--vela-label)/var(--vela-label-line) var(--vela-font); text-overflow: ellipsis; white-space: nowrap; }
 .v-foot { flex: none; display: flex; flex-wrap: wrap; gap: var(--vela-space-2); padding: var(--vela-space-2) var(--vela-space-3) var(--vela-space-3); }
@@ -183,5 +192,5 @@ body.v-flyout { display: block; overflow: hidden auto; scrollbar-width: thin; }
 @media (forced-colors: active) {
   #places :is(a, .v-place):is(:hover, [aria-current]) { color: HighlightText; forced-color-adjust: none; }
   .v-item:is(:hover, [aria-current]), .v-segments :is(span:hover, input:checked + span) { color: HighlightText; forced-color-adjust: none; }
-  input[role="switch"], .v-icon { forced-color-adjust: none; }
+  input[role="switch"], .v-icon, .v-item[aria-current] .v-tile { forced-color-adjust: none; }
 }

@@ -25,6 +25,17 @@
 }
 :root[vela] panelview { color: var(--vela-text); }
 
+/* The line that names a button: the system's draws a square, bright-edged box. */
+:root[vela] tooltip {
+  appearance: none !important;
+  padding: var(--vela-space-1) var(--vela-space-2) !important;
+  border: 1px solid var(--vela-edge) !important;
+  border-radius: var(--vela-radius) !important;
+  background: var(--vela-layer) !important;
+  color: var(--vela-text) !important;
+  font: var(--vela-caption)/var(--vela-caption-line) var(--vela-font) !important;
+}
+
 /* Rows in Firefox's own panels: the app menu, extensions, downloads, permissions, site information. */
 :root[vela] .subviewbutton {
   min-height: var(--vela-control);

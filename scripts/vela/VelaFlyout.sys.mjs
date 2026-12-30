@@ -12,6 +12,8 @@ export class VelaFlyout {
   name = null;
   /** What the opener hands the page (the words to capture). */
   data = null;
+  /** Opened with the keyboard: only then does the first thing in it show the focus ring at once. */
+  byKeyboard = false;
 
   constructor(window, { xul, cleanup }) {
     this.#window = window;
@@ -35,6 +37,7 @@ export class VelaFlyout {
     this.name = name;
     this.data = data;
     this.#anchor = anchor;
+    this.byKeyboard = anchor.matches(":focus-visible");
     this.#panel.setAttribute("aria-label", label);
     this.#panel.setAttribute("vela-page", name);
     this.#browser = this.xul("browser", { disablehistory: "true", disablefullscreen: "true", autoscroll: "false", tooltip: "aHTMLTooltip", "aria-label": label });

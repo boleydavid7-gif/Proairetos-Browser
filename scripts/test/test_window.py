@@ -186,6 +186,16 @@ class Window(unittest.TestCase):
         self.js("[...velaFlyout.page.querySelectorAll('button')].find(e => e.textContent === 'Clear finished').click(); await sleep(400)")
         self.assertEqual(self.js("return [velaFlyout.page.querySelectorAll('.v-item').length, await IOUtils.exists(PathUtils.join(PathUtils.profileDir, 'menu.html'))]"), [0, True])
 
+    def test_vela_keeps_its_one_layout_and_its_button_shows_the_space_in_use(self):
+        self.js("Services.prefs.setBoolPref('zen.view.sidebar-expanded', true); Services.prefs.setBoolPref('zen.view.use-single-toolbar', true); await sleep(600)")
+        self.assertGreater(self.js("return document.getElementById('urlbar').getBoundingClientRect().width"), 300)
+        mark = "return document.querySelector('.vela-space-mark').textContent"
+        self.js("window.firstSpace = gZenWorkspaces.activeWorkspace; window.other = (await gZenWorkspaces.createAndSaveWorkspace('Trip 2')).uuid; await gZenWorkspaces.changeWorkspaceWithID(other); await sleep(500)")
+        self.assertEqual(self.js(mark), "T2")
+        self.js("await gZenWorkspaces.changeWorkspaceWithID(firstSpace); await sleep(500)")
+        self.assertNotEqual(self.js(mark), "T2")
+        self.js("await gZenWorkspaces.removeWorkspace(other); gBrowser.selectedTab = firstTab; await sleep(400)")
+
     def test_workspaces_can_be_made_renamed_entered_and_deleted(self):
         self.panel("spaces")
         self.js("window.firstSpace = gZenWorkspaces.activeWorkspace; velaFlyout.focus(); [...velaFlyout.page.querySelectorAll('button')].find(e => e.textContent === 'New space').click()")
@@ -199,7 +209,7 @@ class Window(unittest.TestCase):
         self.js("""const all = gZenWorkspaces.getWorkspaces(), travel = all.find(space => space.name === 'Travel'); await gZenWorkspaces.changeWorkspaceWithID(firstSpace); await gZenWorkspaces.removeWorkspace(travel.uuid);
           gBrowser.selectedTab = firstTab; await sleep(500)""")
         self.panel("spaces")
-        self.assertEqual(self.js("return velaFlyout.page.querySelectorAll('.v-item').length"), 1)
+        self.assertEqual(self.js("return velaFlyout.page.querySelectorAll('.v-list .v-item').length"), 1)
 
     def test_the_browsers_own_panels_take_the_colors_in_use(self):
         (self.vela.config / "gtk-3.0").mkdir(exist_ok=True)
