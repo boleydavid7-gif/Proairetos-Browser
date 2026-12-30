@@ -41,6 +41,7 @@ export class VelaHomeChild extends JSWindowActorChild {
 
   #show(what) {
     if (!what || !this.document) return;
+    if (what.layout && !this.#held) this.#layout = what.layout;
     this.#widgets(what.widgets ?? []);
     this.#choices(what.choices ?? []);
     this.#list("resume", "Continue browsing", what.resume, "VelaHome:Reopen");
@@ -56,7 +57,12 @@ export class VelaHomeChild extends JSWindowActorChild {
   }
   /** Cards with their identity, so what has not changed is not drawn again (a word being typed, a box in focus). */
   #cards = new Map();
+  #layout = { heights: {}, widths: [1, 1, 1], kept: "" };
+  #shown = [];
   #widgets(shown) {
+    // Nothing moves under a card that is being dragged; what arrived meanwhile is drawn once it is let go.
+    this.#shown = shown;
+    if (this.#held) return;
     let section = this.#sections.get("widgets");
     if (!shown.length) { section?.remove(); this.#sections.delete("widgets"); this.#cards.clear(); return; }
     if (!section) {
@@ -70,33 +76,283 @@ export class VelaHomeChild extends JSWindowActorChild {
       if (!held) {
         held = { card: this.#make("article", { class: `vela-widget vela-widget--${widget.id}`, "aria-labelledby": `vela-widget-${widget.id}` }), text: "" };
         this.#cards.set(widget.id, held);
+        this.#draggable(held.card, widget.id);
       }
       if (held.text !== text) {
         const focused = held.card.contains(this.document.activeElement) ? this.document.activeElement.dataset.id : null;
-        held.card.replaceChildren(...this.#card(widget));
+        const [heading, ...rest] = this.#card(widget);
+        held.card.replaceChildren(this.#make("header", {}, heading, this.#more(widget)), this.#make("div", { class: "vela-widget__body" }, ...rest), this.#edge(widget));
         held.text = text;
         if (focused) [...held.card.querySelectorAll("[data-id]")].find(each => each.dataset.id === focused)?.focus();
       }
     });
-    // Today's three columns; one with nothing in it is left out.
-    const used = [0, 1, 2].filter(column => shown.some(each => each.column === column));
+    this.#arrange(section);
+    this.#place();
+  }
+  /** Puts each card in its column at its height. A column with nothing in it is left out, but while a card is dragged it can go there. */
+  #arrange(section = this.#sections.get("widgets"), dragging = false) {
+    const shown = this.#shown;
+    const used = [0, 1, 2].filter(column => dragging || shown.some(each => each.column === column));
     for (const box of [...section.children]) if (!used.includes(Number(box.dataset.column))) box.remove();
     used.forEach((column, at) => {
       let box = section.children[at];
       if (box?.dataset.column !== String(column)) {
-        box = this.#make("div", { "data-column": column });
+        box = this.#make("div", { "data-column": column }, this.#divider(column));
         section.insertBefore(box, section.children[at] ?? null);
       }
-      // Within a column: your day before capture, the to-dos before practices, the weather before what needs attention.
-      const order = ["day", "todo", "weather", "capture", "practices", "attention"];
-      shown.filter(each => each.column === column).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)).forEach(({ id }, place) => {
+      shown.filter(each => each.column === column).forEach(({ id }, place) => {
         const { card } = this.#cards.get(id);
         if (box.children[place] !== card) box.insertBefore(card, box.children[place] ?? null);
       });
+      section.style.setProperty(`--column-${at + 1}`, `${this.#layout.widths[column]}fr`);
     });
     section.dataset.columns = used.length;
-    this.#place();
+    for (const { id } of shown) this.#cards.get(id).card.style.height = this.#layout.heights[id] ? `${this.#layout.heights[id]}px` : "";
   }
+
+  // ---------- Arranging: a card by its title, its height by the edge under it, the columns by the space between them ----------
+  /** What is being dragged: `{ end }`. */
+  #held = null;
+  #tell(change) { this.sendAsyncMessage("VelaHome:Arrange", change); }
+  /** Follows the pointer until it is let go, or Escape or leaving the window calls it off. */
+  #follow({ move, end }) {
+    const { contentWindow: window } = this;
+    const stop = done => {
+      for (const [name, run] of on) window.removeEventListener(name, run, true);
+      this.#held = null;
+      end(done);
+    };
+    const on = [["pointermove", event => (event.buttons & 1 ? move(event) : stop(false))], ["pointerup", () => stop(true)], ["pointercancel", () => stop(false)], ["blur", event => { if (event.target === window) stop(false); }],
+      ["keydown", event => { if (event.key === "Escape") { event.preventDefault(); stop(false); } }]];
+    for (const [name, run] of on) window.addEventListener(name, run, true);
+    this.#held = { stop };
+  }
+  #draggable(card, id) {
+    card.addEventListener("pointerdown", event => {
+      if (event.button || event.pointerType === "touch" || this.#held || !event.target.closest("header") || event.target.closest(".vela-more")) return;
+      const { contentWindow: window, document } = this;
+      const page = at => ({ x: at.clientX + window.scrollX, y: at.clientY + window.scrollY });
+      const start = page(event);
+      let last = event, lifted = false, frame = 0, target = null, home = null;
+      const section = this.#sections.get("widgets");
+      const line = this.#make("div", { class: "vela-drop", "aria-hidden": "true" });
+      const lift = () => {
+        lifted = true;
+        const { x, y } = card.getBoundingClientRect();
+        this.#arrange(section, true);
+        section.classList.add("is-arranging");
+        card.classList.add("is-lifted");
+        const now = card.getBoundingClientRect();
+        home = { x: now.x - x, y: now.y - y };
+        section.append(line);
+        scroll();
+      };
+      const draw = () => {
+        const at = page(last);
+        card.style.translate = `${at.x - start.x - home.x}px ${at.y - start.y - home.y}px`;
+        const boxes = [...section.querySelectorAll("[data-column]")];
+        const away = box => { const area = box.getBoundingClientRect(); return Math.max(area.left - last.clientX, last.clientX - area.right, 0) * 4 + Math.max(area.top - last.clientY, last.clientY - area.bottom, 0); };
+        const box = boxes.reduce((best, each) => (away(each) < away(best) ? each : best));
+        const others = [...box.querySelectorAll(".vela-widget")].filter(each => each !== card);
+        const across = window.getComputedStyle(box).flexDirection === "row";
+        const rtl = window.getComputedStyle(box).direction === "rtl";
+        const next = others.find(each => { const area = each.getBoundingClientRect(); return across ? (rtl ? last.clientX > area.x + area.width / 2 : last.clientX < area.x + area.width / 2) : last.clientY < area.y + area.height / 2; });
+        target = { box, next: next ?? null };
+        const frameBox = section.getBoundingClientRect(), area = box.getBoundingClientRect(), beside = (next ?? others.at(-1))?.getBoundingClientRect();
+        const put = (x, y, width, height) => { line.style.translate = `${x - frameBox.x}px ${y - frameBox.y}px`; line.style.width = `${width}px`; line.style.height = `${height}px`; };
+        if (across && beside) put(Boolean(next) !== rtl ? beside.left - 8 : beside.right + 5, area.y, 3, beside.height);
+        else put(area.x, beside ? (next ? beside.top - 8 : beside.bottom + 5) : area.top, area.width, 3);
+      };
+      const scroll = () => {
+        const edge = 56, speed = last.clientY < edge ? last.clientY - edge : last.clientY > window.innerHeight - edge ? last.clientY - window.innerHeight + edge : 0;
+        if (speed) { window.scrollBy({ top: speed / 4, behavior: "instant" }); draw(); }
+        frame = window.requestAnimationFrame(scroll);
+      };
+      this.#follow({
+        move: next => {
+          last = next;
+          if (!lifted && Math.hypot(next.clientX - event.clientX, next.clientY - event.clientY) < 5) return;
+          next.preventDefault();
+          if (!lifted) { document.getSelection()?.removeAllRanges(); lift(); }
+          draw();
+        },
+        end: done => {
+          if (!lifted) return;
+          window.cancelAnimationFrame(frame);
+          // The press that carried the card is not a click on its title.
+          const quiet = click => { click.preventDefault(); click.stopPropagation(); };
+          window.addEventListener("click", quiet, { capture: true, once: true });
+          window.setTimeout(() => window.removeEventListener("click", quiet, true), 0);
+          line.remove();
+          section.classList.remove("is-arranging");
+          this.#settle(() => {
+            card.style.translate = "";
+            card.classList.remove("is-lifted");
+            if (done && target) this.#move(id, Number(target.box.dataset.column), target.next);
+            else this.#widgets(this.#shown);
+          });
+        },
+      });
+    });
+  }
+  /** Moves a card before another (or last) in a column, here at once and in the kept layout. */
+  #move(id, column, next) {
+    const before = next ? [...this.#cards].find(([, each]) => each.card === next)[0] : null;
+    const moved = { ...this.#shown.find(each => each.id === id), column };
+    const rest = this.#shown.filter(each => each.id !== id);
+    const at = before ? rest.findIndex(each => each.id === before) : rest.length;
+    this.#widgets([...rest.slice(0, at), moved, ...rest.slice(at)]);
+    this.#tell({ id, column, before });
+  }
+  /** Runs a change and lets every card slide from where it was. */
+  #settle(change) {
+    const { contentWindow: window } = this;
+    const from = new Map([...this.#cards.values()].map(({ card }) => [card, card.getBoundingClientRect()]));
+    change();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    for (const [card, was] of from) {
+      if (!card.isConnected) continue;
+      const now = card.getBoundingClientRect();
+      if (Math.abs(was.x - now.x) < 1 && Math.abs(was.y - now.y) < 1) continue;
+      card.animate([{ translate: `${was.x - now.x}px ${was.y - now.y}px` }, { translate: "0 0" }], { duration: 200, easing: "cubic-bezier(.1, .9, .2, 1)" });
+    }
+  }
+  /** The edge under a card: pulled for its height, pressed twice for its own height again. */
+  #edge({ id, title }) {
+    const edge = this.#make("div", { class: "vela-edge", role: "separator", "aria-orientation": "horizontal", tabindex: 0, "aria-label": `Height of ${title}`, "data-id": "edge" });
+    const card = () => this.#cards.get(id).card;
+    const set = height => {
+      if (height === null) delete this.#layout.heights[id]; else this.#layout.heights[id] = Math.round(Math.min(1200, Math.max(96, height)));
+      card().style.height = height === null ? "" : `${this.#layout.heights[id]}px`;
+    };
+    edge.addEventListener("pointerdown", event => {
+      if (event.button || this.#held) return;
+      event.preventDefault();
+      const was = this.#layout.heights[id] ?? null, height = card().getBoundingClientRect().height, from = event.clientY + this.contentWindow.scrollY;
+      let changed = false;
+      this.#follow({
+        move: next => { const by = next.clientY + this.contentWindow.scrollY - from; if (changed || Math.abs(by) > 2) { changed = true; set(height + by); } },
+        end: done => { if (!changed) return; if (done) this.#tell({ id, height: this.#layout.heights[id] }); else set(was); this.#widgets(this.#shown); },
+      });
+    });
+    edge.addEventListener("dblclick", () => { set(null); this.#tell({ id, height: null }); });
+    edge.addEventListener("keydown", event => {
+      const by = { ArrowUp: -20, ArrowDown: 20 }[event.key];
+      if (!by) return;
+      event.preventDefault();
+      set(card().getBoundingClientRect().height + by);
+      this.#tell({ id, height: this.#layout.heights[id] });
+    });
+    return edge;
+  }
+  /** The space after a column: pulled to give one side more of the width, pressed twice to even the two. */
+  #divider(column) {
+    const divider = this.#make("div", { class: "vela-divider", role: "separator", "aria-orientation": "vertical", tabindex: 0, "aria-label": "Column width" });
+    const pair = () => { const box = divider.parentElement, next = box.nextElementSibling; return next?.dataset.column ? { box, next, a: column, b: Number(next.dataset.column) } : null; };
+    const apply = widths => {
+      this.#layout.widths = widths;
+      this.#sections.get("widgets").querySelectorAll("[data-column]").forEach((box, at) => this.#sections.get("widgets").style.setProperty(`--column-${at + 1}`, `${widths[box.dataset.column]}fr`));
+    };
+    const shift = ({ a, b, widths, first, second }, by) => {
+      const both = first + second, least = Math.min(220, both / 2);
+      const wide = Math.min(both - least, Math.max(least, first + by));
+      const next = [...widths], total = widths[a] + widths[b];
+      next[a] = total * wide / both;
+      next[b] = total - next[a];
+      apply(next);
+    };
+    const from = () => { const two = pair(); return two && { ...two, widths: this.#layout.widths, first: two.box.getBoundingClientRect().width, second: two.next.getBoundingClientRect().width }; };
+    const way = () => (this.contentWindow.getComputedStyle(divider).direction === "rtl" ? -1 : 1);
+    divider.addEventListener("pointerdown", event => {
+      const start = from();
+      if (event.button || this.#held || !start) return;
+      event.preventDefault();
+      this.#follow({
+        move: next => shift(start, (next.clientX - event.clientX) * way()),
+        end: done => { if (done && this.#layout.widths !== start.widths) this.#tell({ widths: this.#layout.widths }); else if (!done) apply(start.widths); this.#widgets(this.#shown); },
+      });
+    });
+    divider.addEventListener("dblclick", () => {
+      const start = from();
+      if (!start) return;
+      const next = [...start.widths];
+      next[start.a] = next[start.b] = (start.widths[start.a] + start.widths[start.b]) / 2;
+      apply(next);
+      this.#tell({ widths: next });
+    });
+    divider.addEventListener("keydown", event => {
+      const by = { ArrowLeft: -20, ArrowRight: 20 }[event.key], start = from();
+      if (!by || !start) return;
+      event.preventDefault();
+      shift(start, by * way());
+      this.#tell({ widths: this.#layout.widths });
+    });
+    return divider;
+  }
+  /** A card's own menu: the same moves without dragging, and taking it off. */
+  #more({ id, title }) {
+    const button = this.#make("button", { type: "button", class: "vela-more", "data-id": "menu", "aria-haspopup": "menu", "aria-expanded": "false", "aria-label": `${title} options`, title: "Options" }, this.#glyph("more"));
+    let menu = null;
+    const { document } = this;
+    const close = (focus = false) => {
+      menu?.remove();
+      menu = null;
+      button.setAttribute("aria-expanded", "false");
+      document.removeEventListener("pointerdown", outside, true);
+      if (focus) button.focus();
+    };
+    const outside = event => { if (!menu?.contains(event.target) && !button.contains(event.target)) close(); };
+    const items = () => {
+      const { column } = this.#shown.find(each => each.id === id);
+      const same = this.#shown.filter(each => each.column === column), at = same.findIndex(each => each.id === id);
+      const card = one => (one ? this.#cards.get(one.id).card : null);
+      const to = (where, next) => () => this.#settle(() => this.#move(id, where, next));
+      return [
+        at > 0 && ["Move up", to(column, card(same[at - 1]))],
+        at < same.length - 1 && ["Move down", to(column, card(same[at + 2]))],
+        column > 0 && ["Move left", to(column - 1, null)],
+        column < 2 && ["Move right", to(column + 1, null)],
+        this.#layout.heights[id] && ["Usual height", () => { delete this.#layout.heights[id]; this.#cards.get(id).card.style.height = ""; this.#tell({ id, height: null }); }],
+        ["Remove", () => {
+          this.sendAsyncMessage("VelaHome:Choose", { id, on: false });
+          this.#undo(`${title} removed`, () => this.sendAsyncMessage("VelaHome:Choose", { id, on: true }));
+        }],
+      ].filter(Boolean);
+    };
+    button.addEventListener("click", () => {
+      if (menu) { close(); return; }
+      menu = this.#make("div", { class: "vela-menu", role: "menu", "aria-label": `${title} options` }, ...items().map(([label, run]) => {
+        const item = this.#make("button", { type: "button", role: "menuitem", tabindex: -1 }, label);
+        item.addEventListener("click", () => { close(true); run(); if (button.isConnected) button.focus(); });
+        return item;
+      }));
+      menu.addEventListener("keydown", event => {
+        const all = [...menu.children], at = all.indexOf(document.activeElement);
+        const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[event.key];
+        if (next !== undefined) { event.preventDefault(); all[(next + all.length) % all.length].focus(); }
+        else if (event.key === "Escape") { event.preventDefault(); close(true); }
+        else if (event.key === "Tab") close();
+      });
+      button.after(menu);
+      button.setAttribute("aria-expanded", "true");
+      document.addEventListener("pointerdown", outside, true);
+      menu.firstElementChild.focus();
+    });
+    return button;
+  }
+  /** What was done, with a way back for a few seconds. */
+  #undoTimer = 0;
+  #undo(words, back) {
+    const { document, contentWindow: window } = this;
+    document.getElementById("vela-undo")?.remove();
+    window.clearTimeout(this.#undoTimer);
+    const button = this.#make("button", { type: "button" }, "Undo");
+    const bar = this.#make("div", { id: "vela-undo", role: "status" }, this.#make("span", {}, words), button);
+    button.addEventListener("click", () => { bar.remove(); back(); });
+    document.body.append(bar);
+    this.#undoTimer = window.setTimeout(() => bar.remove(), 7000);
+  }
+
   #card({ id, title, rows, weather, empty, kinds }) {
     const make = (...parts) => this.#make(...parts);
     const open = (at, add = false) => this.sendAsyncMessage("VelaHome:OpenWidget", { id, at, add });
@@ -212,7 +468,7 @@ export class VelaHomeChild extends JSWindowActorChild {
       box.checked = !wanted;
       const card = box.closest(".vela-widget");
       card?.querySelector("[role=alert]")?.remove();
-      card?.append(this.#make("p", { role: "alert" }, why === "missing" ? "That to-do isn’t on today’s list any more." : "ProairetOS couldn’t change that. Try again."));
+      card?.querySelector(".vela-widget__body").append(this.#make("p", { role: "alert" }, why === "missing" ? "That to-do isn’t on today’s list any more." : "ProairetOS couldn’t change that. Try again."));
     });
     return label;
   }
@@ -265,7 +521,8 @@ export class VelaHomeChild extends JSWindowActorChild {
       box = this.#make("div", { id: "vela-choices", role: "group", "aria-labelledby": "vela-choices-title" });
       after.before(box);
     }
-    const text = JSON.stringify(this.#offered);
+    const { kept } = this.#layout;
+    const text = JSON.stringify([this.#offered, Boolean(kept)]);
     if (box.dataset.shown === text) return;
     box.dataset.shown = text;
     const held = box.contains(document.activeElement) ? document.activeElement.dataset.id : null;
@@ -275,6 +532,15 @@ export class VelaHomeChild extends JSWindowActorChild {
       input.addEventListener("change", () => this.sendAsyncMessage("VelaHome:Choose", { id, on: input.checked }));
       return this.#make("label", {}, this.#make("span", {}, title), input);
     }));
+    if (kept) {
+      const usual = this.#make("button", { type: "button", "data-id": "usual" }, "Usual layout");
+      usual.addEventListener("click", () => {
+        const { kept: was } = this.#layout;
+        this.#tell({ kept: "" });
+        this.#undo("Usual layout restored", () => this.#tell({ kept: was }));
+      });
+      box.append(usual);
+    }
     if (held) [...box.querySelectorAll("[data-id]")].find(each => each.dataset.id === held)?.focus();
   }
 

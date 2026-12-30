@@ -76,6 +76,7 @@ export const SETTINGS = {
   "vela.home.attention": ["bool"],
   "browser.newtabpage.activity-stream.feeds.topsites": ["bool"],
   "browser.newtabpage.activity-stream.showSearch": ["bool"],
+  "vela.home.layout": ["string"],
   "vela.home.wallpaper": ["bool"],
 };
 

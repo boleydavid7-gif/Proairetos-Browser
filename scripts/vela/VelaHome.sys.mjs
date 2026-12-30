@@ -14,6 +14,9 @@ ChromeUtils.defineESModuleGetters(lazy, {
   VelaBridge: "chrome://browser/content/vela/VelaBridge.sys.mjs",
   VelaHub: "chrome://browser/content/vela/VelaHub.sys.mjs",
   VelaWidgets: "chrome://browser/content/vela/VelaWidgets.sys.mjs",
+  LAYOUT: "chrome://browser/content/vela/VelaWidgets.sys.mjs",
+  arranged: "chrome://browser/content/vela/VelaWidgets.sys.mjs",
+  readLayout: "chrome://browser/content/vela/VelaWidgets.sys.mjs",
   WIDGETS: "chrome://browser/content/vela/VelaWidgets.sys.mjs",
   VelaSync: "chrome://browser/content/vela/VelaSync.sys.mjs",
   whenWords: "chrome://browser/content/vela/VelaHub.sys.mjs",
@@ -168,7 +171,10 @@ export class VelaHomeParent extends JSWindowActorParent {
     const open = account => ["signed-in", "local"].includes(account);
     const { last } = lazy.VelaWidgets;
     const widgets = [];
-    for (const { id, title, pref, file, column } of possible) {
+    const kept = Services.prefs.getStringPref(lazy.LAYOUT, "");
+    const layout = lazy.readLayout(kept);
+    for (const { id, title, pref, file } of possible) {
+      const column = layout.columns.findIndex(each => each.includes(id));
       if (!on(pref)) continue;
       if (id === "capture") widgets.push({ id, title, column, kinds: can.includes("capture-all") });
       else if (id === "day" && open(coming?.account)) {
@@ -180,7 +186,9 @@ export class VelaHomeParent extends JSWindowActorParent {
         else widgets.push({ id, title, column, rows: value ?? [], empty: value ? { todo: "Nothing chosen for today.", practices: "No practices on Today.", attention: "Nothing right now." }[id] : "Couldn’t read this." });
       }
     }
-    return { widgets, choices: possible.map(({ id, title, pref }) => ({ id, title, on: on(pref) })) };
+    const place = ({ id }) => layout.columns.flat().indexOf(id);
+    widgets.sort((a, b) => place(a) - place(b));
+    return { widgets, layout: { heights: layout.heights, widths: layout.widths, kept }, choices: possible.map(({ id, title, pref }) => ({ id, title, on: on(pref) })) };
   }
   /** Opens what a widget's row or heading stands for. The page says which row; the address is ProairetOS's own. */
   #openWidget({ id, at, add }) {
@@ -217,6 +225,10 @@ export class VelaHomeParent extends JSWindowActorParent {
     if (!window || this.#private) return null;
     const widget = lazy.WIDGETS.find(each => each.id === data?.id);
     if (name === "VelaHome:Choose" && widget) Services.prefs.setBoolPref(widget.pref, data.on === true);
+    if (name === "VelaHome:Arrange" && data) {
+      const next = typeof data.kept === "string" ? data.kept && JSON.stringify(lazy.readLayout(data.kept)) : JSON.stringify(lazy.arranged(lazy.readLayout(Services.prefs.getStringPref(lazy.LAYOUT, "")), data));
+      if (next) Services.prefs.setStringPref(lazy.LAYOUT, next); else Services.prefs.clearUserPref(lazy.LAYOUT);
+    }
     if (name === "VelaHome:OpenWidget" && widget && on(widget.pref)) this.#openWidget(data);
     if (name === "VelaHome:Capture") return this.#capture(data ?? {});
     if (name === "VelaHome:CheckOff") return this.#checkOff(data ?? {});

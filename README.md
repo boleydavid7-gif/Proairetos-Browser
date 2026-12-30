@@ -104,6 +104,7 @@ The underlying preferences are also available in `about:config`:
 | `vela.hub.show`, `vela.hub.upcoming` | The ProairetOS Hub in the toolbar, and what is coming up in it | `true` |
 | `vela.capture.button` | Capture in the address bar | `true` |
 | `vela.home.continue`, `vela.home.devices`, `vela.home.wallpaper` | Continue browsing, another device's tabs, and the ProairetOS wallpaper, on the new tab page | `false` |
+| `vela.home.layout` | Where those widgets stand, their heights and the columns' widths, as arranged on the page | empty |
 | `vela.home.weather`, `.upcoming`, `.todo`, `.capture`, `.practices`, `.attention` | The widgets from ProairetOS on the new tab page: Weather, Your day, Today's to-do, Quick capture, Daily practices, Worth your attention (`scripts/vela/VelaWidgets.sys.mjs`) | `false` |
 | `vela.mods.findbar` | Find-in-page refinement | `true` |
 | `vela.mods.urlbar` | Address bar results refinement | `true` |

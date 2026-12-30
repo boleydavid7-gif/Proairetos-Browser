@@ -298,6 +298,47 @@ class Window(unittest.TestCase):
             today.unlink(missing_ok=True)
             self.vela.can("answer", "capture", "note-text", "long", "sync")
 
+    def test_the_new_tab_page_scrolls_and_its_widgets_are_arranged(self):
+        self.vela.can("answer", "sync", "today", "capture-kinds")
+        names = ["vela.home.upcoming", "vela.home.capture"]
+        order = lambda: self.vela.page("return [...document.querySelectorAll('.vela-widgets > [data-column]')].map(b => [...b.querySelectorAll('.vela-widget')].map(c => c.className.split('--')[1]).join())")
+        box = lambda q: self.vela.page("const r = document.querySelector(arguments[0]).getBoundingClientRect(); return [r.x, r.y, r.width, r.height]", q)
+        kept = lambda: json.loads(self.js("return Services.prefs.getStringPref('vela.home.layout') || 'null'"))
+        try:
+            self.size(1280)
+            self.home()
+            self.js("for (const name of args[0]) Services.prefs.setBoolPref(name, true); await sleep(500)", names)
+            (self.vela.shared / "today.json").write_text(json.dumps({"format": 1, "at": int(time.time() * 1000), "account": "signed-in", "whole": True, "next": []}))
+            time.sleep(1.5)
+            # Firefox pinned the search field once the page had scrolled a little, which made the page shorter and jump back.
+            self.vela.page("const long = document.createElement('div'); long.id = 'long'; long.style.cssText = 'order: 2; flex: none; height: 3000px'; document.querySelector('main').append(long); scrollTo(0, 0); return 1")
+            tall = self.vela.page("return document.scrollingElement.scrollHeight")
+            for top in (60, 400, 1500):
+                self.vela.page("scrollTo({ top: arguments[0], behavior: 'instant' }); return 1", top)
+                time.sleep(0.3)
+                self.assertEqual(self.vela.page("return [Math.round(scrollY), document.scrollingElement.scrollHeight]"), [top, tall])
+            self.vela.page("document.getElementById('long').remove(); scrollTo(0, 0); return 1")
+            self.assertEqual(order(), ["day,capture"])
+            left, top = self.js("const r = gBrowser.selectedBrowser.getBoundingClientRect(); return [mozInnerScreenX + r.x, mozInnerScreenY + r.y]")
+            title, first = box(".vela-widget--capture header"), box(".vela-widget--day")
+            self.vela.drag((left + title[0] + 40, top + title[1] + 10), (left + first[0] + 60, top + first[1] + 6))
+            time.sleep(0.8)
+            self.assertEqual(order(), ["capture,day"])
+            self.assertEqual(kept()["columns"][0], ["capture", "day"])
+            edge = box(".vela-widget--day .vela-edge")
+            tall = box(".vela-widget--day")[3]
+            self.vela.drag((left + edge[0] + 50, top + edge[1] + 6), (left + edge[0] + 50, top + edge[1] + 66))
+            time.sleep(0.6)
+            self.assertAlmostEqual(box(".vela-widget--day")[3], tall + 60, delta=3)
+            self.assertAlmostEqual(kept()["heights"]["day"], tall + 60, delta=3)
+            self.vela.page("document.querySelector('.vela-widget--day .vela-more').click(); [...document.querySelectorAll('.vela-menu button')].find(b => b.textContent === 'Move right').click(); return 1")
+            time.sleep(0.6)
+            self.assertEqual(order(), ["capture", "day"])
+        finally:
+            (self.vela.shared / "today.json").unlink(missing_ok=True)
+            self.js("for (const name of [...args[0], 'vela.home.layout']) Services.prefs.clearUserPref(name)", names)
+            self.vela.can("answer", "capture", "note-text", "long", "sync")
+
     # ---------- Private windows, and windows that close ----------
     def test_a_private_window_shows_and_keeps_nothing(self):
         self.js("Services.prefs.setBoolPref('vela.home.continue', true)")

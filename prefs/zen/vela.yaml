@@ -87,6 +87,10 @@
 - name: vela.home.attention
   value: false
 
+# Where the widgets stand, their heights and the columns' widths, as arranged on the page.
+- name: vela.home.layout
+  value: ''
+
 - name: vela.home.wallpaper
   value: false
 

@@ -23,6 +23,34 @@ export const WIDGETS = [
   { id: "attention", title: "Worth your attention", column: 2, pref: "vela.home.attention", needs: "widgets", file: true },
 ];
 
+/** Where the person put them: `{ columns: [[id…]×3], heights: { id: px }, widths: [share×3] }`. A card not named stands where it does by default. */
+export const LAYOUT = "vela.home.layout";
+const share = value => Number.isFinite(value) ? Math.round(Math.min(3, Math.max(0.3, value)) * 1000) / 1000 : 1;
+export function readLayout(text) {
+  let kept = null;
+  try { kept = JSON.parse(text || "null"); } catch { /* Not a layout: the usual one. */ }
+  const left = new Set(["day", "todo", "weather", "capture", "practices", "attention"]);
+  const columns = [0, 1, 2].map(at => (Array.isArray(kept?.columns?.[at]) ? kept.columns[at] : []).filter(id => left.delete(id)));
+  for (const id of left) columns[WIDGETS.find(each => each.id === id).column].push(id);
+  const heights = {};
+  for (const { id } of WIDGETS) if (Number.isFinite(kept?.heights?.[id])) heights[id] = Math.round(Math.min(1200, Math.max(96, kept.heights[id])));
+  return { columns, heights, widths: [0, 1, 2].map(at => share(kept?.widths?.[at] ?? 1)) };
+}
+/** The layout after one change of the person's: a card moved (`column`, before the card `before`), a height (null for its own), or widths. */
+export function arranged(layout, { id, column, before, height, widths }) {
+  const known = WIDGETS.some(each => each.id === id);
+  const next = { columns: layout.columns.map(each => [...each]), heights: { ...layout.heights }, widths: layout.widths };
+  if (known && [0, 1, 2].includes(column) && before !== id) {
+    next.columns = next.columns.map(each => each.filter(one => one !== id));
+    const at = next.columns[column].indexOf(before);
+    next.columns[column].splice(at < 0 ? next.columns[column].length : at, 0, id);
+  }
+  if (known && height === null) delete next.heights[id];
+  else if (known && Number.isFinite(height)) next.heights[id] = height;
+  if (Array.isArray(widths)) next.widths = widths;
+  return readLayout(JSON.stringify(next));
+}
+
 const words = (value, most) => typeof value === "string" ? value.slice(0, most) : "";
 const list = (value, one) => Array.isArray(value) ? value.slice(0, 30).map(one).filter(Boolean) : null;
 /** What ProairetOS wrote, checked. A widget that is null could not be read, which is not the same as empty. */
