@@ -89,6 +89,8 @@ def window(omni: Path, home: Path) -> None:
     shutil.copytree(ROOT / "scripts/vela", content / "vela")
     pages(content / "vela/pages.css")
     (content / "vela-styles.css").write_bytes(b"\n".join((ROOT / "scripts" / name).read_bytes() for name in STYLES))
+    preferences(content / "preferences/preferences.xhtml")
+    use_browser_settings(omni)
     places(omni / "chrome/browser/skin/classic/browser/places/sidebar.css")
     dialogs(content / "zen-styles/zen-theme.css")
     s = xhtml.read_text()
@@ -236,8 +238,40 @@ def prefs(out: Path, kind: str) -> None:
     out.write_text("\n".join(lines) + "\n")
 
 
+def preferences(path: Path) -> None:
+    text = path.read_text()
+    if "vela/vela-page.js" in text:
+        return
+    if text.count("</head>") != 1:
+        raise SystemExit("The Settings page head was not found.")
+    path.write_text(text.replace("</head>", """  <link rel="stylesheet" href="chrome://browser/content/vela/preferences.css"/>
+  <script type="module" src="chrome://browser/content/vela/vela-page.js"></script>
+</head>"""))
+
+
+def use_browser_settings(omni: Path) -> None:
+    """Use the same Settings page in previews and packaged releases."""
+    preferences = omni / "chrome/browser/content/browser/preferences/preferences.xhtml"
+    if preferences.is_file() and 'id="category-zen-settings"' in preferences.read_text():
+        text = preferences.read_text()
+        text = re.sub(r'\s*<html:a id="zenThemeMarketplaceLink"[^>]*/>', "", text)
+        preferences.write_text(settings_that_work(text))
+        script = preferences.with_name("zen-settings.js")
+        text, start = script.read_text(), "  zenSettingsButton.addEventListener("
+        if text.count(start) != 1:
+            raise SystemExit("The settings page's way to Zen's window was not found in this Zen release.")
+        script.write_text(text.replace(start, "  zenSettingsButton?.addEventListener("))
+    # Every way to the settings leads to the settings page, never to Zen's window.
+    service = omni / "modules/zen/settings/ZenSettings.sys.mjs"
+    if service.is_file() and "Vela's settings are pages" not in service.read_text():
+        text, start = service.read_text(), "handleOpenPreferences(paneID, extraArgs) {"
+        if text.count(start) != 1:
+            raise SystemExit("Zen's settings window was not found in this Zen release.")
+        service.write_text(text.replace(start, start + "\n    if (true) return false; // Vela's settings are pages"))
+
+
 def settings_that_work(text: str) -> str:
-    """The settings page without the way to Zen's own settings window (Vela's settings are about:vela, and what that window
+    """The settings page without the way to Zen's own settings window (what that window
     changes is Zen's sidebar and its integrations) and without the line about a mod store Vela has none of."""
     gone = (r'<html:moz-page-nav-button id="category-zen-settings"[\s\S]*?</html:moz-page-nav-button>',
             r'<description[^>]*data-l10n-id="zen-theme-marketplace-description"[^>]*?(?:/>|>\s*</description>)')
@@ -316,23 +350,6 @@ def debrand(omni: Path) -> None:
         text = re.sub(r'\s*<html:a id="zen-about-(?:release-notes|donate|issues)"[^>]*/>', "", text)
         text = re.sub(r'\s*<html:a href="https://www\.zen-browser\.app/privacy-policy/"[^>]*/>', "", text)
         about.write_text(text)
-    preferences = omni / "chrome/browser/content/browser/preferences/preferences.xhtml"
-    if preferences.is_file():
-        text = preferences.read_text()
-        text = re.sub(r'\s*<html:a id="zenThemeMarketplaceLink"[^>]*/>', "", text)
-        preferences.write_text(settings_that_work(text))
-        script = preferences.with_name("zen-settings.js")
-        text, start = script.read_text(), "  zenSettingsButton.addEventListener("
-        if text.count(start) != 1:
-            raise SystemExit("The settings page's way to Zen's window was not found in this Zen release.")
-        script.write_text(text.replace(start, "  zenSettingsButton?.addEventListener("))
-    # Every way to the settings leads to the settings page, never to Zen's window.
-    service = omni / "modules/zen/settings/ZenSettings.sys.mjs"
-    if service.is_file():
-        text, start = service.read_text(), "handleOpenPreferences(paneID, extraArgs) {"
-        if text.count(start) != 1:
-            raise SystemExit("Zen's settings window was not found in this Zen release.")
-        service.write_text(text.replace(start, start + "\n    if (true) return false; // Vela's settings are pages"))
     library = omni / "moz-src/zen/library/ZenLibrary.mjs"
     if library.is_file():
         text = library.read_text()
@@ -435,7 +452,9 @@ def check(release: Path) -> None:
 
 if __name__ == "__main__":
     command, *args = sys.argv[1:] or ["help"]
-    if command == "window":
+    if command == "preferences":
+        preferences(Path(args[0]))
+    elif command == "window":
         window(Path(args[0]), Path(args[1]))
     elif command == "dialogs":
         dialogs(Path(args[0]))

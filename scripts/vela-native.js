@@ -6,7 +6,7 @@
  *   - The toolbar's own buttons: browsing spaces, downloads, the ProairetOS Hub, Capture in the address bar and the Vela
  *     button. What they open is one flyout (VelaFlyout.sys.mjs); bookmarks and history are Firefox's own sidebar.
  *   - The page menu's Capture and Mneme.
- * Styles: vela-chrome.css on the design system, vela/tokens.css. Settings: about:vela and prefs/zen/vela.yaml.
+ * Styles: vela-chrome.css on the design system, vela/tokens.css. Settings: about:preferences and prefs/zen/vela.yaml.
  */
 (() => {
   "use strict";
@@ -624,10 +624,12 @@
     const { PrivateBrowsingUtils } = ChromeUtils.importESModule("resource://gre/modules/PrivateBrowsingUtils.sys.mjs");
     const privateWindow = PrivateBrowsingUtils.isWindowPrivate(window);
     const tabContainer = tab => Number(tab?.getAttribute("usercontextid") || 0);
-    /** Vela's settings at a section, in the tab that has them open or a new one. */
-    const openVela = (section = "") => window.switchToTabHavingURI("about:vela" + (section && "#" + section), true, {
-      triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(), ignoreFragment: "whenComparingAndReplace",
-    });
+    function openVela(section = "") {
+      if (section !== "welcome" && !section.startsWith("read/")) return window.openPreferences(VelaPages.preference(section));
+      return window.switchToTabHavingURI("about:vela#" + section, true, {
+        triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(), ignoreFragment: "whenComparingAndReplace",
+      });
+    }
     // The sidebar's places had settings of their own until Vela had none (December 2026).
     for (const name of [...Services.prefs.getChildList("vela.rail."), ...Services.prefs.getChildList("vela.apps.")]) Services.prefs.clearUserPref(name);
     // Zen's own layouts: "Only Sidebar" leaves Vela's window with no address field, and the settings page once offered it.
@@ -996,19 +998,9 @@
         say(`Saved in ${space.name}.`);
       }],
       ["vela-menu-send", "Send page to device", "send", null],
-      ["vela-menu-install", "Install this website", "install", async () => {
-        const browser = window.gBrowser.selectedBrowser, page = webPageURL(browser.currentURI?.spec);
-        if (page?.protocol !== "https:") return;
-        const name = (browser.contentTitle || page.host).trim().slice(0, 80);
-        say((await VelaHandoff.website(name, page.href)) ?? `${name} is in the dock and App Center.`);
-      }],
-      [],
-      ["vela-menu-settings", "Vela settings", "settings", () => openVela()],
-      ["vela-menu-security", "Security and privacy", "shield", () => openVela("security")],
-      ["vela-menu-browser", "Browser settings", "page", () => window.openPreferences()],
     ]) {
       if (!id) { menu.append(xul("menuseparator")); continue; }
-      if (["vela-menu-devices", "vela-menu-reading", "vela-menu-read", "vela-menu-space", "vela-menu-send", "vela-menu-install"].includes(id) && privateWindow) continue;
+      if (["vela-menu-devices", "vela-menu-reading", "vela-menu-read", "vela-menu-space", "vela-menu-send"].includes(id) && privateWindow) continue;
       const item = xul(run ? "menuitem" : "menu", { id, label, class: run ? "menuitem-iconic" : "menu-iconic", image: `chrome://browser/content/vela-icons/${icon}.svg`, ...(key && document.getElementById(key) ? { key } : {}) });
       if (run) item.addEventListener("command", run); else item.append(xul("menupopup"));
       menu.append(item);
@@ -1017,14 +1009,29 @@
       if (event.target !== menu) return;
       menu.querySelector("#vela-menu-translate").disabled = !translatable();
     }, { signal });
+    function installablePage() {
+      if (privateWindow || !Services.prefs.getBoolPref("vela.proairetos.websites", true)) return null;
+      const page = webPageURL(window.gBrowser.selectedBrowser.currentURI?.spec);
+      return page?.protocol === "https:" ? page : null;
+    }
+    async function installWebsite() {
+      const page = installablePage();
+      if (!page) return;
+      const name = window.gBrowser.selectedBrowser.contentTitle?.trim().slice(0, 80) || page.host;
+      say(`Installing ${name}…`);
+      try {
+        say((await VelaHandoff.website(name, page.href)) ?? `${name} is in the dock and App Center.`);
+      } catch (error) {
+        console.warn("Vela: website installation failed", error);
+        say("Couldn’t install this website. Try again.");
+      }
+    }
     function readMenu() {
       if (privateWindow) return;
-      void readAbilities();
       const page = webPageURL(window.gBrowser.selectedBrowser.currentURI?.spec);
       const part = id => document.getElementById(id) ?? menu.querySelector("#" + id);
       part("vela-menu-read").hidden = !VelaReading.pageIn(window);
       part("vela-menu-space").hidden = !page || !VelaSpaces.current(window);
-      part("vela-menu-install").hidden = page?.protocol !== "https:" || !abilities.includes("websites") || !Services.prefs.getBoolPref("vela.proairetos.websites", true);
       const send = part("vela-menu-send"), { on, devices } = VelaSync.status;
       send.hidden = !page || !on || !devices.length;
       send.firstChild.replaceChildren(...devices.map(device => {
@@ -1041,28 +1048,44 @@
     // The button is not shown: the browser's own menu has most of the same lines, and takes the ones only this one had.
     velaButton.hidden = true;
     const mainView = window.PanelUI?.mainView;
+    // Zen adds these to both the application menu and File menu.
+    for (const kind of ["unsynced", "little"]) {
+      mainView?.querySelector(`#appMenu-new-zen-${kind}-window-button`)?.remove();
+      document.getElementById(`menu_new_zen_${kind}_window`)?.remove();
+      document.getElementById(`zen-new-${kind}-window`)?.remove();
+    }
     const ownRows = [];
     function fillMainMenu() {
       for (const row of ownRows.splice(0)) row.remove();
       readMenu();
-      const row = (label, item) => {
+      const row = (label, run) => {
         const element = xul("toolbarbutton", { class: "subviewbutton", label });
-        // Once the browser's menu has closed, which would take a panel opened from it along.
-        element.addEventListener("command", () => window.setTimeout(() => item.doCommand(), 150));
+        element.addEventListener("command", run);
         ownRows.push(element);
         return element;
       };
-      const rows = ids => ids.flatMap(id => {
+      // Wait for the menu to close before opening another panel.
+      const later = item => () => window.setTimeout(() => item.doCommand(), 150);
+      const rows = ["home", "commands", "reading", "read", "devices", "space", "send"].flatMap(id => {
         const item = menu.querySelector("#vela-menu-" + id);
         if (!item || item.hidden) return [];
-        if (item.localName === "menu") return [...item.firstChild.children].map(device => row(`Send page to ${device.getAttribute("label")}`, device));
-        return [row(item.getAttribute("label"), item)];
+        if (item.localName === "menu") return [...item.firstChild.children].map(device => row(`Send page to ${device.getAttribute("label")}`, later(device)));
+        return [row(item.getAttribute("label"), later(item))];
       });
+      if (installablePage()) {
+        // Capture the page immediately on click. The desktop can start while Vela is running.
+        const install = row("Install this website", installWebsite);
+        install.hidden = !abilities.includes("websites");
+        rows.push(install);
+        void readAbilities().then(() => {
+          install.hidden = !installablePage() || !abilities.includes("websites");
+        });
+      }
       const settings = mainView.querySelector("#appMenu-settings-button");
       const put = elements => { if (settings) settings.before(...elements); else mainView.querySelector(".panel-subview-body")?.append(...elements); };
       const line = xul("toolbarseparator");
       ownRows.push(line);
-      put([...rows(["home", "commands", "reading", "read", "devices", "space", "send", "install"]), line, ...rows(["settings", "security"])]);
+      put([...rows, line]);
     }
     mainView?.addEventListener("ViewShowing", fillMainMenu, { signal });
     cleanups.push(() => { for (const row of ownRows) row.remove(); });
@@ -1154,9 +1177,9 @@
         { id: "capture", label: "Capture this page", icon: "capture", run: () => void capturePage(), keys: keyed("vela-key-capture"), hidden: privateWindow || !VelaBridge.app, disabled: !site },
         { id: "hub", label: "ProairetOS Hub", icon: "proairetos", run: () => show("hub"), keys: keyed("vela-key-hub"), hidden: privateWindow || !VelaBridge.app },
         { id: "import", label: "Import from another browser", icon: "install", words: "bookmarks passwords", run: () => void VelaFirst.bringIn(window), hidden: privateWindow },
-        ...[["appearance", "Appearance", "palette"], ["tabs", "Tabs and pages", "tabs"], ["newtab", "New tab page", "new-tab"], ["reading", "Reading list and notes", "read"], ["keyboard", "Keyboard shortcuts", "keyboard"], ["proairetos", "ProairetOS", "proairetos"], ["sync", "Sync", "sync"], ["security", "Security and privacy", "shield"]]
+        ...[["appearance", "Appearance", "palette"], ["tabs", "Tabs and pages", "tabs"], ["newtab", "New tab page", "new-tab"], ["reading", "Reading list and notes", "read"], ["keyboard", "Keyboard shortcuts", "keyboard"], ["proairetos", "ProairetOS", "proairetos"], ["sync", "Sync", "sync"]]
           .map(([section, label, mark]) => ({ id: `settings-${section}`, label: `Settings: ${label}`, icon: mark, words: "vela preferences", run: () => openVela(section) })),
-        { id: "browser-settings", label: "Browser settings", icon: "settings", words: "firefox preferences", run: () => window.openPreferences() },
+        { id: "browser-settings", label: "Settings", icon: "settings", words: "firefox preferences", run: () => window.openPreferences() },
       ];
     }
     function translatable() {

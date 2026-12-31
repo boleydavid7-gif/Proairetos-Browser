@@ -264,17 +264,27 @@ class Integration(unittest.TestCase):
         self.vela.wait("return gBrowser.selectedBrowser.currentURI.spec === args[0]", "Soma in Vela", SOMA)
         self.assertEqual(self.vela.asked(), [])
 
-    # ---------- Vela settings ----------
-    def test_the_settings_page_shows_only_what_it_read(self):
+    def test_settings_share_the_browser_categories(self):
         self.vela.js(OPEN, "about:vela#security")
-        text = self.vela.wait("const d = window.testTab.linkedBrowser.contentDocument; return d?.querySelector('#page h1') && !/Reading…/.test(d.body.innerText) && d.body.innerText", "the page")
-        for words in ("Security and privacy", f"Firefox {(APP / 'platform.ini').read_text().split('Milestone=')[1].split()[0]}", "0 trackers blocked in the last 7 days", "Not checked", "Website permissions", "Data kept by sites"):
-            self.assertIn(words, text)
-        self.assertNotRegex(text, r"undefined|NaN|\[object|null")
+        self.vela.wait("return window.testTab.linkedBrowser.currentURI.spec.startsWith('about:preferences#privacy')", "native privacy settings")
+        self.vela.js("velaSettings('tabs')")
+        self.vela.wait("""const d = gBrowser.selectedBrowser.contentDocument;
+          return d?.querySelector('[data-subcategory="vela-tabs"] input')?.getClientRects().length""", "sleeping tabs")
+        self.assertEqual(self.vela.js("""
+          const d = gBrowser.selectedBrowser.contentDocument;
+          const rows = [...d.querySelectorAll('.vela-preferences label.v-row')].map(row => row.textContent);
+          return [rows.filter(text => text.startsWith('Unload tabs not in use')).length,
+            rows.filter(text => ['Shortcuts', 'Search', 'Offer to translate'].includes(text)).length,
+            d.querySelectorAll('[data-subcategory="vela-security"]').length]"""), [1, 0, 0])
+        self.vela.js("velaSettings('updates')")
+        self.vela.wait("""const d = gBrowser.selectedBrowser.contentDocument;
+          return d?.body.innerText.includes('Not checked')""", "Vela update status")
         self.vela.can("answer", vela={"state": "available", "version": "9.9-vela1", "at": int(time.time() * 1000)})
-        self.vela.js("window.testTab.linkedBrowser.contentWindow.location.reload(); await sleep(1500)")
-        self.vela.wait("return window.testTab.linkedBrowser.contentDocument.body.innerText.includes('9.9-vela1 is available')", "the update")
-        self.vela.can("answer", "capture", "note-text", "long", "sync")
+        try:
+            self.vela.js("gBrowser.selectedBrowser.contentWindow.location.reload(); await sleep(1500)")
+            self.vela.wait("return gBrowser.selectedBrowser.contentDocument.body.innerText.includes('9.9-vela1 is available')", "the update")
+        finally:
+            self.vela.can("answer", "capture", "note-text", "long", "sync")
 
     def test_a_permission_is_removed_and_comes_back(self):
         state = self.vela.js("""

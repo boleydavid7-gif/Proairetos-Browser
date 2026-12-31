@@ -46,6 +46,33 @@ class Handoff(unittest.TestCase):
         self.answer({"done": False, "reason": "locked"}, seen)
         self.assertIn("locked", self.vela.js(HANDOFF + "return VelaHandoff.website('A', 'https://example.org/')"))
 
+    def test_install_from_the_first_menu_after_desktop_start(self):
+        seen = []
+        self.vela.can("answer")
+        self.vela.js("window.dispatchEvent(new Event('activate')); await sleep(300)")
+        self.vela.can("answer", "websites")
+        try:
+            # Use a secure address without contacting a site outside the test.
+            self.vela.js("""
+              window.installBrowser = gBrowser.selectedBrowser;
+              Object.defineProperty(installBrowser, 'currentURI', { configurable: true, value: Services.io.newURI('https://example.org/app') });
+              await PanelUI.show()""")
+            self.vela.wait("""return PanelUI.mainView.querySelector('[label="Install this website"]')?.getClientRects().length""", "Install this website")
+            self.assertEqual(self.vela.js("""return [...PanelUI.mainView.querySelectorAll('toolbarbutton')].map(b => b.label)
+              .filter(label => ['New Blank Window', 'New Little Window', 'Vela settings', 'Security and privacy', 'Settings'].includes(label))"""), ["Settings"])
+            self.answer({"done": True}, seen)
+            self.vela.js("""PanelUI.mainView.querySelector('[label="Install this website"]').doCommand()""")
+            self.vela.wait("""return gNotificationBox.getNotificationWithValue('vela-notice')?.messageText?.textContent.includes('App Center')""", "installation confirmation")
+            self.assertEqual([(item["what"], item["url"]) for item in seen], [("website", "https://example.org/app")])
+        finally:
+            self.vela.js("PanelUI.hide(); delete installBrowser.currentURI; delete window.installBrowser")
+            self.vela.can("answer", "capture", "note-text", "long", "sync", "capture-kinds", "today", "notepad", "files", "calendar", "websites", "sync-now", "history")
+
+    def test_invalid_install_addresses_never_reach_the_desktop(self):
+        for url in ("http://example.org", "https://name@example.org", "https://example.org/" + "x" * 2048):
+            self.assertTrue(self.vela.js(HANDOFF + "return VelaHandoff.website('A', args[0])", url))
+        self.assertFalse(list(self.vela.shared.glob("ask-*.json")))
+
     def test_groups_show_in_the_row_and_fold(self):
         self.vela.js("""const make = () => gBrowser.addTrustedTab('about:blank', { skipAnimation: true });
           window.pair = [make(), make()]; gBrowser.addTabGroup(pair, { label: 'Trip', color: 'blue', insertBefore: pair[0] }); await sleep(500)""")

@@ -14,14 +14,14 @@
 - **Browsing spaces**, at the row's start: Zen's workspaces, each with its own tabs, name and icon.
 - **Toolbar**: the address bar, split view, downloads while there are any, the ProairetOS Hub and the browser's own menu, which
   also holds Home, Tabs from other devices, Save page in this space, sending a page to a device, Install this website and
-  Vela's settings. What they open lies over the page.
+  Settings.
 - **Split view**: two to four pages beside each other, from the toolbar button or by dragging a tab onto the page
   (`VelaSplit.sys.mjs`; the view is Zen's).
-- **Sleeping tabs**: a tab not looked at for two hours (Vela settings, Tabs and pages) is unloaded until opened. Pinned tabs,
+- **Sleeping tabs**: a tab not looked at for two hours (Settings → Tabs and browsing) is unloaded until opened. Pinned tabs,
   tabs playing sound or in a call, sites that may send notifications and pages with something typed stay loaded
   (`VelaSleep.sys.mjs`).
 - **Address results** by kind: the best match, open tabs, bookmarks and history, search (`VelaResults.sys.mjs`).
-- **ProairetOS in the address bar**, off until turned on (Vela settings, ProairetOS): records and files there that match, by title, asked on this device only and never from a private window (`VelaFound.sys.mjs`; ProairetOS answers from `velaSearch.ts`, ability `search`).
+- **ProairetOS in the address bar**, off until turned on (Settings → Search): records and files there that match, by title, asked on this device only and never from a private window (`VelaFound.sys.mjs`; ProairetOS answers from `velaSearch.ts`, ability `search`).
 - **The new tab page's background**, chosen behind its pencil button: the palette's own color with the accent's light on it, ProairetOS's wallpaper, or a picture of the person's own kept in the profile.
 - **New tab page**: the logo, a search field and shortcuts. **Continue browsing** (tabs closed lately), another
   device's tabs, what is coming up and the **ProairetOS wallpaper** are off until chosen. No news, ads or sponsored shortcuts.
@@ -38,10 +38,10 @@
   Nothing typed there leaves the device.
 - **Reading list and notes**: pages to read and notes, kept in the profile and usable without an account. The words of a saved
   article stay on this device for reading without a connection. With `vela.reading.sync` on they are also notes in Mneme.
-- **Keyboard shortcuts** can be changed in Vela settings; Firefox keeps them (`customKeys.json`).
+- **Keyboard shortcuts** can be changed in Settings → Tabs and browsing. Firefox keeps them (`customKeys.json`).
 - **A new profile** is shown one page once: import, colors, default browser, new tab page and ProairetOS (`about:vela#welcome`).
-- **Vela settings** (`about:vela`): appearance, new tab page, reading list, keyboard shortcuts, ProairetOS, sync, and security
-  and privacy from Firefox's own records.
+- **Settings** (`about:preferences`) includes Vela controls in the existing categories. ProairetOS integration and sync
+  are under Account and sync. The browser manages privacy, site data and permissions directly.
 
 Light: [docs/vela/vela-light.png](docs/vela/vela-light.png). Match system colors: [docs/vela/vela-system-colors.png](docs/vela/vela-system-colors.png).
 
@@ -113,7 +113,7 @@ and font, and adds the new tab stylesheet. It then brands the build (`apply-vela
 
 ## Settings
 
-The Vela button's menu opens **Vela settings** (`about:vela`); **Browser settings** is Firefox's own page.
+Old `about:vela` settings links open the matching category in Settings. Welcome and saved articles still use `about:vela`.
 
 The underlying preferences are also available in `about:config`:
 

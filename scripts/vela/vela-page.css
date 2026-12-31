@@ -12,19 +12,6 @@ ol, ul { list-style: none; }
 :focus-visible { outline: var(--vela-focus-ring); outline-offset: 1px; }
 .v-icon { flex: none; width: var(--vela-icon); height: var(--vela-icon); background: var(--icon) center / contain no-repeat; -moz-context-properties: fill; fill: currentColor; }
 
-/* The list of places */
-#places { display: flex; flex-direction: column; gap: var(--vela-space-1); padding: var(--vela-space-6) var(--vela-space-3); overflow-y: auto; }
-#places h1 { padding: 0 var(--vela-space-3) var(--vela-space-4); font: var(--vela-strong) var(--vela-subtitle)/var(--vela-subtitle-line) var(--vela-font); }
-#places :is(a, .v-place) {
-  position: relative; display: flex; align-items: center; gap: var(--vela-space-3); min-height: var(--vela-control-large); padding: 0 var(--vela-space-3);
-  border: 0; border-radius: var(--vela-radius); background: none; color: inherit; font: inherit; text-decoration: none; text-align: start;
-  transition: background-color var(--vela-fast);
-}
-#places .v-place { margin-top: auto; }
-#places :is(a, .v-place):hover { background: var(--vela-hover); }
-#places :is(a, .v-place):active { background: var(--vela-press); }
-#places a[aria-current] { background: var(--vela-selected); }
-
 /* The page */
 #page { overflow-y: auto; padding: var(--vela-space-6) var(--vela-space-8) var(--vela-space-12); outline: none; background: var(--vela-layer); border-start-start-radius: var(--vela-radius-card); border: solid var(--vela-hairline); border-width: 1px 0 0 1px; }
 #page > * { max-width: 760px; margin-inline: auto; }
@@ -210,24 +197,17 @@ kbd { flex: none; padding: 0 var(--vela-space-1); border: 1px solid var(--vela-e
 }
 @keyframes v-rise { from { opacity: 0; translate: 0 8px; } }
 
-/* Narrow: the places run across the top */
 @media (max-width: 720px) {
-  body:not(.v-panel) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  #places { flex-direction: row; padding: var(--vela-space-2); overflow-x: auto; scrollbar-width: none; }
-  #places h1, #places .v-icon { display: none; }
-  #places :is(a, .v-place) { flex: none; margin: 0; }
-  #page { padding: var(--vela-space-4); border-inline-start: 0; border-start-start-radius: 0; }
+  #page { padding: var(--vela-space-4); }
 }
 @media (max-width: 480px) { .v-row { flex-wrap: wrap; } }
 @media (forced-colors: active) {
-  #places :is(a, .v-place):is(:hover, [aria-current]) { color: HighlightText; forced-color-adjust: none; }
   .v-item:is(:hover, [aria-current]), .v-segments :is(span:hover, input:checked + span) { color: HighlightText; forced-color-adjust: none; }
   input[role="switch"], .v-icon, .v-item[aria-current] .v-tile { forced-color-adjust: none; }
 }
 
 /* A saved page's words, and the page a new profile is shown: no list of places beside them. */
 body[data-alone] { grid-template-columns: minmax(0, 1fr); }
-[data-alone] #places { display: none; }
 [data-alone] #page { border-width: 0; border-radius: 0; }
 #page[data-section="read"] > * { max-width: 640px; }
 .v-reading { font-size: var(--vela-subtitle); line-height: 1.6; overflow-wrap: anywhere; }

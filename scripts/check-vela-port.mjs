@@ -166,8 +166,12 @@ for (const name of ['vela.theme.colors', 'vela.hub.show', 'vela.capture.button',
 }
 JSON.parse(velaPrefs.match(/- name: browser\.newtabpage\.pinned\n  value: '(.*)'/)[1]);
 
-// Vela's settings are a page of their own.
-for (const section of ['appearance', 'newtab', 'proairetos', 'sync', 'security']) assert.ok(modules['vela-page.js'].includes(section), `about:vela has no ${section} section`);
+// Both build paths add Vela controls to the browser's own Settings.
+assert.ok(installer.includes('preferences engine/browser/components/preferences/preferences.xhtml'));
+assert.ok(preview.includes('preferences(content / "preferences/preferences.xhtml")'));
+assert.ok(modules['vela-page.js'].includes('mainPrefPane'));
+assert.doesNotMatch(browser, /vela-menu-(settings|security|browser)/);
+assert.doesNotMatch(modules['vela-page.js'], /browser.translations.automaticallyPopup|topSitesRows|showSearch/);
 
 // Built-in mods and their notices.
 for (const [preference, attribute] of [['findbar', 'vela-mod-findbar'], ['urlbar', 'vela-mod-urlbar'], ['menus', 'vela-mod-menus']]) {

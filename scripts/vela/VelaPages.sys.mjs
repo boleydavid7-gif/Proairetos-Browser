@@ -1,4 +1,4 @@
-/* about:vela, registered once for the whole browser: the settings page, opened with the browser's own rights. */
+/* about:vela, registered once for the whole browser: welcome and saved text, opened with the browser's own rights. */
 const PAGE = "chrome://browser/content/vela/vela-page.html";
 const CONTRACT = "@mozilla.org/network/protocol/about;1?what=vela";
 
@@ -16,6 +16,26 @@ class AboutVela {
 }
 
 export const VelaPages = {
+  // Firefox folds several categories into General in the older Settings layout.
+  category(section) {
+    const redesigned = Services.prefs.getBoolPref("browser.settings-redesign.enabled", false);
+    const separate = name => redesigned || Services.prefs.getBoolPref(`browser.settings-redesign.${name}.enabled`, false);
+    switch (section) {
+      case "security": return "privacy";
+      case "appearance": return redesigned ? "appearance" : "general";
+      case "updates": return redesigned ? "about" : "general";
+      case "downloads": return redesigned ? "downloads" : "general";
+      case "translation": return separate("languages") ? "languages" : "general";
+      case "tabs": case "keyboard": case "reading": return separate("tabsBrowsing") ? "tabsBrowsing" : "general";
+      case "newtab": return "home";
+      case "search": return "search";
+      default: return "sync";
+    }
+  },
+  preference(section) {
+    return section && section !== "security" ? `${this.category(section)}-vela-${section}` : this.category(section);
+  },
+
   register() {
     const registrar = Components.manager.QueryInterface(Ci.nsIComponentRegistrar);
     if (registrar.isContractIDRegistered(CONTRACT)) return;

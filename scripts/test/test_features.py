@@ -124,12 +124,12 @@ class Features(unittest.TestCase):
         self.vela.js("velaSettings('keyboard'); await sleep(1200)")
         press = """const page = gBrowser.selectedBrowser.contentWindow, button = page.document.querySelector('[aria-label^="New note"]'); button.click();
           button.dispatchEvent(new page.KeyboardEvent('keydown', { key: args[0], code: args[1], ctrlKey: true, altKey: args[2], bubbles: true, cancelable: true })); await sleep(500);
-          return [ChromeUtils.importESModule('chrome://browser/content/vela/VelaKeys.sys.mjs').VelaKeys.text(window, 'vela-key-note'), page.document.querySelector('dialog')?.textContent ?? '']"""
+          return [ChromeUtils.importESModule('chrome://browser/content/vela/VelaKeys.sys.mjs').VelaKeys.text(window, 'vela-key-note'), page.document.querySelector('dialog.v-dialog')?.textContent ?? '']"""
         self.assertEqual(self.vela.js(press, "n", "KeyN", True), ["Ctrl+Alt+N", ""])
         text, question = self.vela.js(press, "t", "KeyT", False)
         self.assertEqual(text, "Ctrl+Alt+N")
         self.assertIn("New tab uses these keys", question)
-        self.assertEqual(self.vela.js(keys + "gBrowser.selectedBrowser.contentDocument.querySelector('dialog').close(); VelaKeys.reset('vela-key-note'); await sleep(200); return VelaKeys.text(window, 'vela-key-note')"), "")
+        self.assertEqual(self.vela.js(keys + "gBrowser.selectedBrowser.contentDocument.querySelector('dialog.v-dialog').close(); VelaKeys.reset('vela-key-note'); await sleep(200); return VelaKeys.text(window, 'vela-key-note')"), "")
 
     def test_7_a_private_window_keeps_and_shows_nothing_of_it(self):
         self.assertEqual(self.vela.js(READING + """const other = OpenBrowserWindow({ private: true }); await new Promise(r => other.addEventListener('load', r, { once: true })); await sleep(1800);

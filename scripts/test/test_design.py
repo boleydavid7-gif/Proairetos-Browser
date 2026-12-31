@@ -78,7 +78,7 @@ class Design(unittest.TestCase):
 
     def test_the_browsers_own_pages_and_dialogs_follow_and_websites_do_not(self):
         self.palette(PALETTES["Hearth, dark"])
-        for address in ("about:preferences", "about:addons", "about:config", "about:vela"):
+        for address in ("about:preferences", "about:addons", "about:config", "about:vela#welcome"):
             with self.subTest(page=address):
                 self.js("switchToTabHavingURI(args[0], true, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() }); await sleep(900)", address)
                 same = self.js("const d = gBrowser.selectedBrowser.contentDocument, w = d.defaultView, read = (win, root) => win.getComputedStyle(root).getPropertyValue('--vela-accent').trim(); return [d.documentURI.startsWith(args[0]), read(window, document.documentElement), read(w, d.documentElement), w.getComputedStyle(d.documentElement).backgroundColor]", address)

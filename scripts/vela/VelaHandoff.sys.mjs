@@ -65,5 +65,12 @@ export const VelaHandoff = {
   async note(name, text) { return REFUSED[await lazy.VelaHub.ask({ what: "note", name, text }, 10000)] ?? null; },
   async toFiles(path) { return REFUSED[await lazy.VelaHub.ask({ what: "file", path }, 180000)] ?? null; },
   async toCalendar(path) { return REFUSED[await lazy.VelaHub.ask({ what: "event", path }, 10000)] ?? null; },
-  async website(name, url) { return REFUSED[await lazy.VelaHub.ask({ what: "website", name, url }, 25000)] ?? null; },
+  async website(name, url) {
+    // Match velaBridge.cjs. It discards invalid requests without an answer.
+    const page = URL.parse(url);
+    if (page?.protocol !== "https:" || page.username || page.password) return "Only secure websites without embedded credentials can be installed.";
+    if (page.href.length > 2048) return "This address is too long to install. Try the site’s home page.";
+    const result = await lazy.VelaHub.ask({ what: "website", name, url: page.href }, 25000);
+    return result === null ? null : REFUSED[result] ?? REFUSED.unavailable;
+  },
 };

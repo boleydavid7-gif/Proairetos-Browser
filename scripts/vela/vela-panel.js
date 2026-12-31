@@ -293,7 +293,7 @@ function devices() {
   if (isPrivate) { panel.append(empty("Private windows aren’t part of sync.")); return; }
   const { VelaSync } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaSync.sys.mjs");
   const list = el("div", { class: "v-list" });
-  const settings = () => owner.switchToTabHavingURI("about:vela#sync", true, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal(), ignoreFragment: "whenComparingAndReplace" });
+  const settings = () => owner.velaSettings("sync");
   const open = tabs => {
     const opened = VelaSync.openTabs(owner, tabs);
     if (opened > 1) say(`${number(opened)} tabs opened.`);

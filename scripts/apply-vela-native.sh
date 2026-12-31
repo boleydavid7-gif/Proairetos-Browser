@@ -9,6 +9,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 scripts/build-vela-home.py engine/.vela-home.css
 python3 scripts/vela-overlay.py pages engine/.vela-pages.css
+python3 scripts/vela-overlay.py preferences engine/browser/components/preferences/preferences.xhtml
 python3 - <<'PY'
 import re
 import shutil

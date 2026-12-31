@@ -39,11 +39,8 @@ class nsZenSettings {
    * @returns {boolean} Whether the request was handled here.
    */
   handleOpenPreferences(paneID, extraArgs) {
-    if (paneID || extraArgs?.urlParams) {
-      return false;
-    }
-    this.open();
-    return true;
+    // Vela integrates its controls directly into the browser's preferences.
+    return false;
   }
 
   /**

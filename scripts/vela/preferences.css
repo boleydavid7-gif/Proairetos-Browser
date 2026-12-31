@@ -1,0 +1,19 @@
+/* Use the surrounding Settings page's colors and type. */
+.vela-preferences {
+  &:empty { display: none; }
+  .v-group { margin-block: 24px; }
+  .v-group > h2 { font-size: 1.1em; margin-block: 0 10px; }
+  .v-card { border: 1px solid var(--border-color, GrayText); border-radius: 8px; }
+  .v-row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; min-height: 36px; }
+  .v-row + .v-row { border-block-start: 1px solid var(--border-color, GrayText); }
+  .v-row__text { flex: 1; overflow-wrap: anywhere; }
+  small { display: block; color: var(--text-color-deemphasized, GrayText); }
+  .v-segments { display: flex; gap: 12px; }
+  .v-segments label { display: flex; align-items: center; }
+  .v-icon-button::before { content: "×"; }
+  .v-key { min-width: 100px; }
+}
+#notice:not([hidden]) {
+  position: fixed; inset-block-end: 24px; inset-inline-end: 24px; z-index: 5;
+  padding: 12px 16px; border-radius: 8px; color: Canvas; background: CanvasText;
+}
