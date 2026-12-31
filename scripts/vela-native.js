@@ -608,8 +608,9 @@
     cleanups.push(() => window.gBrowser.removeTabsProgressListener(progress));
     // A tab counts as home only once it stops loading, and Firefox takes "busy" off after the last progress event
     // and fires no tab event for it: without this, Home stayed dark after going back to the start page.
+    // Nor for "pending": a tab that goes to sleep, or wakes.
     const busyWatch = new MutationObserver(scheduleTabs);
-    busyWatch.observe(container, { subtree: true, attributes: true, attributeFilter: ["busy"] });
+    busyWatch.observe(container, { subtree: true, attributes: true, attributeFilter: ["busy", "pending"] });
     cleanups.push(() => busyWatch.disconnect());
     // Zen's spaces show and hide tabs as one moves between them.
     for (const name of ["ZenWorkspacesUIUpdate"]) window.addEventListener(name, scheduleTabs, { signal });

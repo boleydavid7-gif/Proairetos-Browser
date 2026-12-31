@@ -151,7 +151,7 @@ class Window(unittest.TestCase):
           await VelaSleep.look(Date.now() + args[0] * 60000); return gBrowser.tabs.filter(t => t.hasAttribute('pending')).length"""
         self.assertEqual(self.js(asleep, 60), 0)
         self.assertEqual(self.js(asleep, 130), 2)
-        self.assertEqual(self.js("return document.querySelectorAll('.vela-tab[vela-asleep]').length"), 2)
+        self.wait("return document.querySelectorAll('.vela-tab[vela-asleep]').length === 2", "both sleeping tabs' icons")
 
     def test_address_results_stand_by_kind(self):
         self.js(ADD + """add(args[0] + '/a'); await sleep(700);
