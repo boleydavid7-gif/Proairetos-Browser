@@ -45,7 +45,7 @@ export class VelaSplit {
     ];
     if (!split) {
       if (!this.can(now)) { this.menu.replaceChildren(item("This page can’t be split", () => {}, { disabled: "true" })); return; }
-      this.menu.replaceChildren(this.xul("label", { class: "vela-menu-heading", value: "Open beside this page" }), ...others());
+      this.menu.replaceChildren(this.xul("label", { class: "vela-menu-heading", value: "Split view with" }), ...others());
       return;
     }
     const layouts = [["vsep", "Side by side", "split"], ["hsep", "Stacked", "split-stacked"], ...(split.tabs.length > 2 ? [["grid", "Grid", "split-grid"]] : [])];

@@ -127,15 +127,24 @@ async function keepPicture(window, path) {
   await IOUtils.write(ownPath(), new Uint8Array(await blob.arrayBuffer()), { tmpPath: ownPath() + ".tmp" });
 }
 /** Whether a site's icon is all dark or all pale, so a card of the same shade would hide it. A picture with a ground of its own is neither. */
+const dataOf = (window, blob) => new Promise((done, stop) => {
+  const reader = new window.FileReader();
+  reader.onload = () => done(reader.result);
+  reader.onerror = () => stop(reader.error);
+  reader.readAsDataURL(blob);
+});
 async function shadeOf(window, { source, page }) {
   const address = URL.parse(String(source));
   const own = ["chrome:", "resource:", "data:", "page-icon:"].includes(address?.protocol) ? address.href : await iconOf(String(page));
   if (!own) return null;
-  const bitmap = await window.createImageBitmap(await (await fetch(own)).blob());
+  // An image element, since createImageBitmap cannot read an SVG, which many sites' icons are.
+  const kept = own.startsWith("data:") ? own : await dataOf(window, await (await fetch(own)).blob());
+  const image = new window.Image();
+  image.src = kept;
+  await image.decode();
   const canvas = new window.OffscreenCanvas(24, 24);
   const draw = canvas.getContext("2d", { willReadFrequently: true });
-  draw.drawImage(bitmap, 0, 0, 24, 24);
-  bitmap.close();
+  draw.drawImage(image, 0, 0, 24, 24);
   const { data } = draw.getImageData(0, 0, 24, 24);
   let seen = 0, dark = 0, pale = 0;
   for (let at = 0; at < data.length; at += 4) {

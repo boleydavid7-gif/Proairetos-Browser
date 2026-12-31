@@ -65,6 +65,56 @@
 }
 :root[vela] #zen-tabbox-wrapper { margin: 0 !important; border-block-start: 1px solid var(--vela-hairline); background: var(--vela-layer) !important; }
 
+/* Pages in a split view: each a card of its own on the window's ground, with one whole edge; the one in use has the
+ * accent's. The room round a page is its own padding, so the pages keep the places Zen gives them. */
+:root[vela]:not([inDOMFullscreen="true"]) #tabbrowser-tabpanels[zen-split-view="true"] {
+  background: var(--vela-window) !important;
+  & > [zen-split="true"] { overflow: visible !important; padding: var(--vela-space-2) var(--vela-space-1) var(--vela-space-1); background: transparent !important; }
+  & > [zen-split="true"] > .browserContainer {
+    position: relative;
+    overflow: clip !important;
+    border-radius: var(--vela-radius-panel) !important;
+    box-shadow: 0 0 0 1px var(--vela-edge) !important;
+  }
+  /* Zen's own ring, drawn at the page's cut-off outer edge. */
+  & > [zen-split="true"] { --zen-active-split-outline-color: transparent !important; }
+  & > .deck-selected[zen-split="true"] > .browserContainer { box-shadow: 0 0 0 2px color-mix(in srgb, var(--vela-accent) 70%, var(--vela-window)) !important; }
+}
+/* What is pulled to size the pages: the room between them, lit while it is pointed at. */
+:root[vela] .zen-split-view-splitter { margin: 0 !important; opacity: 0; transition: opacity var(--vela-fast); &::before { display: none; } &:hover { opacity: 1; } }
+:root[vela] .zen-split-view-splitter[orient="vertical"] { width: var(--vela-space-2) !important; translate: -50% 0; background: linear-gradient(var(--vela-accent), var(--vela-accent)) center / 2px 100% no-repeat !important; }
+:root[vela] .zen-split-view-splitter[orient="horizontal"] { height: var(--vela-space-2) !important; translate: 0 -75%; background: linear-gradient(var(--vela-accent), var(--vela-accent)) center / 100% 2px no-repeat !important; }
+/* The handle that moves a page or takes it out: a short bar in the room above it, which opens when pointed at. */
+:root[vela] .zen-view-splitter-header-container { inset-block-start: 0 !important; opacity: 1 !important; pointer-events: auto !important; transition: none !important; }
+:root[vela] .zen-view-splitter-header {
+  box-sizing: border-box;
+  position: relative !important;
+  justify-content: center;
+  width: var(--vela-space-10);
+  height: var(--vela-space-2);
+  padding: 0 !important;
+  overflow: hidden;
+  gap: var(--vela-space-half) !important;
+  border: 1px solid transparent;
+  border-radius: 0 0 var(--vela-radius) var(--vela-radius) !important;
+  background: linear-gradient(var(--vela-muted), var(--vela-muted)) center / var(--vela-space-6) 2px no-repeat !important;
+  box-shadow: none !important;
+  transform: translateX(0) !important;
+}
+:root[vela] .zen-view-splitter-header > toolbarbutton { opacity: 0; pointer-events: none; }
+:root[vela] .zen-view-splitter-header-container:hover > .zen-view-splitter-header { width: auto; height: auto; padding: var(--vela-space-half) !important; border-color: var(--vela-edge); background: var(--vela-raised) !important; box-shadow: var(--vela-float) !important; }
+:root[vela] .zen-view-splitter-header-container:hover > .zen-view-splitter-header > toolbarbutton {
+  opacity: 1;
+  pointer-events: auto;
+  align-items: center;
+  justify-content: center;
+  width: var(--vela-control-small);
+  height: var(--vela-control-small);
+  border-radius: var(--vela-radius) !important;
+  color: var(--vela-text) !important;
+  &:hover { background: var(--vela-hover); }
+}
+
 /* ---------- Buttons with only an icon ---------- */
 .vela-icon-button {
   appearance: none !important;

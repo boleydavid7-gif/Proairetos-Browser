@@ -141,6 +141,15 @@ class Window(unittest.TestCase):
         self.wait(f"return {names}.length", "the split view")
         self.assertEqual(self.js(f"return {names}"), [["vsep", "/a", "/b"]])
         self.assertEqual(self.js("return [document.getElementById('vela-split-button').hasAttribute('vela-on'), document.querySelectorAll('.vela-group--split').length, Boolean(document.getElementById('vela-split-zone'))]"), [True, 1, False])
+        # The room between the pages sizes them, and each page has a whole edge inside its own room.
+        middle = self.js("const box = document.querySelector('.zen-split-view-splitter').getBoundingClientRect(); return [mozInnerScreenX + box.x + box.width / 2, mozInnerScreenY + box.y + box.height / 2, box.width]")
+        self.assertEqual(middle[2], 8)
+        widths = "[...document.querySelectorAll('[zen-split=\"true\"]')].map(e => Math.round(e.getBoundingClientRect().width))"
+        before = self.js(f"return {widths}")
+        self.vela.drag(middle[:2], [middle[0] - 150, middle[1]])
+        self.wait(f"const now = {widths}; return Math.abs(now[0] - args[0]) > 100", "the pages' new sizes", before[0])
+        self.assertTrue(self.js("""return [...document.querySelectorAll('[zen-split="true"]')].every(each => { const out = each.getBoundingClientRect(), page = each.querySelector('.browserContainer').getBoundingClientRect();
+          return page.top - out.top === 8 && page.left - out.left === 4 && out.right - page.right === 4 && out.bottom - page.bottom === 4; })"""))
         self.js("""const menu = document.getElementById('vela-split-menu'); menu.openPopup(document.getElementById('vela-split-button'), 'after_end'); await sleep(300);
           menu.activateItem([...menu.children].find(each => each.label === 'End split view')); await sleep(500)""")
         self.assertEqual(self.js("return [gZenViewSplitter._data.length, document.querySelectorAll('.vela-group--split').length]"), [0, 0])
