@@ -1,29 +1,36 @@
 /* The address bar's results by kind: the best match, then open tabs, bookmarks and history, and search, each under its name.
- * Firefox's own search finds and ranks them; here each kind keeps that order and only stands together.
+ * Firefox's own search finds and ranks them; here each kind keeps that order and only stands together. What ProairetOS
+ * found (VelaFound.sys.mjs) is added to them and takes no other result's place.
  */
 const { UrlbarMuxerStandard } = ChromeUtils.importESModule("moz-src:///browser/components/urlbar/UrlbarMuxerStandard.sys.mjs");
 const { UrlbarShared } = ChromeUtils.importESModule("chrome://browser/content/urlbar/UrlbarShared.mjs");
+const { ProvidersManager } = ChromeUtils.importESModule("moz-src:///browser/components/urlbar/UrlbarProvidersManager.sys.mjs");
+const { VelaFoundProvider, FOUND } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaFound.sys.mjs");
 const ON = "vela.mods.urlbar";
 const { RESULT_TYPE: TYPE, RESULT_SOURCE: SOURCE } = UrlbarShared;
 
 /** The kind a result stands under, or "" for one that keeps no company (the best match, tips, actions). */
 export function kindOf(result) {
   if (!result || result.heuristic) return "";
+  if (result.providerName === FOUND) return "ProairetOS";
   if (result.type === TYPE.TAB_SWITCH) return "Open tabs";
   if (result.type === TYPE.REMOTE_TAB) return "Tabs from other devices";
   if (result.type === TYPE.SEARCH) return result.providerName === "UrlbarProviderTokenAliasEngines" ? "" : "Search";
   if (result.type === TYPE.URL && [SOURCE.HISTORY, SOURCE.BOOKMARKS].includes(result.source)) return "Bookmarks and history";
   return "";
 }
-const ORDER = ["", "Open tabs", "Bookmarks and history", "Tabs from other devices", "Search"];
+const ORDER = ["", "Open tabs", "ProairetOS", "Bookmarks and history", "Tabs from other devices", "Search"];
 
 export const VelaResults = {
   start() {
     if (this.started) return;
     this.started = true;
+    ChromeUtils.idleDispatch(() => ProvidersManager.getInstanceForSap("urlbar").registerProvider(new VelaFoundProvider()));
     const sort = UrlbarMuxerStandard.sort;
-    UrlbarMuxerStandard.sort = function (context, ...rest) {
-      const out = sort.call(this, context, ...rest);
+    UrlbarMuxerStandard.sort = function (context, unsorted, ...rest) {
+      const found = unsorted.filter(result => result.providerName === FOUND);
+      const out = sort.call(this, context, found.length ? unsorted.filter(result => result.providerName !== FOUND) : unsorted, ...rest);
+      if (found.length && context.results) context.results = [...context.results, ...found];
       if (Services.prefs.getBoolPref(ON, true) && context.searchString && !context.searchMode && context.results) {
         // A stable sort: inside a kind nothing changes places.
         context.results = [...context.results].sort((a, b) => ORDER.indexOf(kindOf(a)) - ORDER.indexOf(kindOf(b)));

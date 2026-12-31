@@ -21,6 +21,8 @@
   tabs playing sound or in a call, sites that may send notifications and pages with something typed stay loaded
   (`VelaSleep.sys.mjs`).
 - **Address results** by kind: the best match, open tabs, bookmarks and history, search (`VelaResults.sys.mjs`).
+- **ProairetOS in the address bar**, off until turned on (Vela settings, ProairetOS): records and files there that match, by title, asked on this device only and never from a private window (`VelaFound.sys.mjs`; ProairetOS answers from `velaSearch.ts`, ability `search`).
+- **The new tab page's background**, chosen behind its pencil button: the palette's own color with the accent's light on it, ProairetOS's wallpaper, or a picture of the person's own kept in the profile.
 - **New tab page**: the logo, a search field and shortcuts. **Continue browsing** (tabs closed lately), another
   device's tabs, what is coming up and the **ProairetOS wallpaper** are off until chosen. No news, ads or sponsored shortcuts.
 - **Colors**: the system's light or dark scheme and accent; in a ProairetOS session the palette chosen there. Vela's own
@@ -111,6 +113,8 @@ The underlying preferences are also available in `about:config`:
 | `vela.hub.show`, `vela.hub.upcoming` | The ProairetOS Hub in the toolbar, and what is coming up in it | `true` |
 | `vela.capture.button` | Capture in the address bar | `true` |
 | `vela.home.continue`, `vela.home.devices`, `vela.home.wallpaper` | Continue browsing, another device's tabs, and the ProairetOS wallpaper, on the new tab page | `false` |
+| `vela.home.picture` | The person's own picture on the new tab page (`vela-background.jpg` in the profile), never synced | `false` |
+| `vela.search.proairetos` | ProairetOS's records and files among the address bar's results | `false` |
 | `vela.home.layout` | Where those widgets stand, their heights and the columns' widths, as arranged on the page | empty |
 | `vela.home.weather`, `.upcoming`, `.todo`, `.capture`, `.practices`, `.attention` | The widgets from ProairetOS on the new tab page: Weather, Your day, Today's to-do, Quick capture, Daily practices, Worth your attention (`scripts/vela/VelaWidgets.sys.mjs`) | `false` |
 | `vela.mods.findbar` | Find-in-page refinement | `true` |

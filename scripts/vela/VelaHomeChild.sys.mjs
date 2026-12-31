@@ -6,13 +6,14 @@ const channel = value => { const part = value / 255; return part <= 0.03928 ? pa
 const luminance = ([r, g, b]) => 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
 const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
-/** The least share of the page's color over the picture that keeps `ink` readable (4.5:1) on every one of `spots`. */
+/** The least share of the page's color over the picture that keeps `ink` readable (4.5:1) on every one of `spots`, at most a
+ * third: more than that hides the picture, and the few words that stand on it have an edge of their own. */
 export function veilFor(spots, page, ink) {
   const words = luminance(ink);
-  for (let share = 0.24; share < 0.92; share += 0.04) {
+  for (let share = 0.08; share < 0.34; share += 0.02) {
     if (spots.every(spot => contrast(luminance(spot.map((value, at) => value * (1 - share) + page[at] * share)), words) >= 4.5)) return share;
   }
-  return 0.92;
+  return 0.34;
 }
 
 const { SKY, APPS } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaArt.sys.mjs", { global: "current" });
@@ -37,6 +38,7 @@ export class VelaHomeChild extends JSWindowActorChild {
   didDestroy() {
     this.#wait?.disconnect();
     this.#scheme?.disconnect();
+    this.#iconWatch?.disconnect();
   }
 
   #show(what) {
@@ -44,6 +46,9 @@ export class VelaHomeChild extends JSWindowActorChild {
     if (what.layout && !this.#held) this.#layout = what.layout;
     this.#widgets(what.widgets ?? []);
     this.#choices(what.choices ?? []);
+    this.#background = what.background ?? null;
+    this.#drawBackground();
+    this.#keepTime();
     this.#list("resume", "Continue browsing", what.resume, "VelaHome:Reopen");
     this.#list("device", what.device ? `From ${what.device.name}` : "", what.device, "VelaHome:OpenDevice");
     void this.#wallpaper(what.wallpaper);
@@ -111,6 +116,39 @@ export class VelaHomeChild extends JSWindowActorChild {
   }
 
   // ---------- Arranging: a card by its title, its height by the edge under it, the columns by the space between them ----------
+  /** The Now line and the entries that have ended follow the clock, each minute the page is in view. */
+  #clock = 0;
+  #keepTime() {
+    const { contentWindow: window, document } = this;
+    if (this.#clock || !window) return;
+    const tick = () => {
+      this.#clock = window.setTimeout(tick, 60_000 - (Date.now() % 60_000) + 50);
+      const day = this.#cards.get("day");
+      if (!day || document.hidden || this.#held) return;
+      day.text = "";
+      this.#widgets(this.#shown);
+    };
+    this.#clock = window.setTimeout(tick, 60_000 - (Date.now() % 60_000) + 50);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) { window.clearTimeout(this.#clock); tick(); } });
+  }
+  /** Asks which of the shortcuts' icons need a plate behind them, once for each picture. */
+  #icons = new Map();
+  /** The colors in use say light or dark for themselves (VelaPalette.sys.mjs); else the system does. */
+  get #dark() {
+    const said = this.contentWindow.getComputedStyle(this.document.documentElement).colorScheme;
+    return said === "dark" || (said !== "light" && this.contentWindow.matchMedia("(prefers-color-scheme: dark)").matches);
+  }
+  #lookAtIcons() {
+    const { document, contentWindow: window } = this;
+    for (const icon of document.querySelectorAll(".top-site-outer .top-site-icon")) {
+      const outer = icon.closest(".top-site-outer");
+      const source = window.getComputedStyle(icon).backgroundImage.match(/^url\("(.*)"\)$/)?.[1];
+      if (!source || outer.velaIcon === source) continue;
+      outer.velaIcon = source;
+      if (!this.#icons.has(source)) this.#icons.set(source, this.sendQuery("VelaHome:Icon", { source, page: outer.querySelector("a[href]")?.href ?? "" }).catch(() => null));
+      void this.#icons.get(source).then(plate => { if (this.document && outer.velaIcon === source) outer.toggleAttribute("vela-plate", plate === (this.#dark ? "dark" : "pale")); });
+    }
+  }
   /** What is being dragged: `{ end }`. */
   #held = null;
   #tell(change) { this.sendAsyncMessage("VelaHome:Arrange", change); }
@@ -416,6 +454,7 @@ export class VelaHomeChild extends JSWindowActorChild {
     const make = (...parts) => this.#make(...parts);
     const time = at => new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
     const now = Date.now(), date = new Date();
+    rows = rows.filter(row => row.end > now);
     const tomorrow = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime();
     const list = make("ol", { class: "vela-day" });
     let marked = false, later = false;
@@ -429,7 +468,7 @@ export class VelaHomeChild extends JSWindowActorChild {
       const line = make("button", { type: "button", "data-id": `row-${at}`, title: row.title }, make("span", { class: "vela-day__time" }, make("span", {}, time(row.start)), make("small", {}, time(row.end))),
         make("span", { class: "vela-widget__text" }, make("span", {}, row.title), ...(APPS[row.app] && row.app !== "proairetos" ? [make("small", {}, APPS[row.app].name)] : [])));
       line.addEventListener("click", () => open(at));
-      list.append(make("li", { class: "vela-day__entry" }, line));
+      list.append(make("li", { class: `vela-day__entry${row.start <= now ? " is-now" : ""}` }, line));
     });
     mark();
     return list;
@@ -506,6 +545,41 @@ export class VelaHomeChild extends JSWindowActorChild {
     return form;
   }
 
+  // ---------- The background, first in Firefox's Customize panel ----------
+  /** `{ chosen: "color" | "proairetos" | "picture", proairetos, picture }`, the last two whether each is there to choose. */
+  #background = null;
+  #drawBackground() {
+    const { document } = this;
+    const after = document.querySelector(".customize-menu .settings-toggles");
+    let box = document.getElementById("vela-background");
+    if (!after || !this.#background) { box?.remove(); return; }
+    const { chosen, proairetos, picture, waiting } = this.#background;
+    if (!box) {
+      box = this.#make("div", { id: "vela-background", role: "group", "aria-labelledby": "vela-background-title" });
+      (document.getElementById("vela-choices") ?? after).before(box);
+    }
+    const drawn = Boolean(this.#address);
+    const text = JSON.stringify([this.#background, drawn]);
+    if (box.dataset.shown === text) return;
+    box.dataset.shown = text;
+    const held = box.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    const tile = (id, name, glyph) => {
+      const button = this.#make("button", { type: "button", "data-id": id, "aria-pressed": String(chosen === id) }, this.#make("span", {}, ...(glyph && !(chosen === id && drawn) ? [this.#glyph(glyph)] : [])), this.#make("span", {}, name));
+      button.toggleAttribute("data-has-picture", chosen === id && id !== "color" && drawn);
+      button.addEventListener("click", () => this.sendAsyncMessage("VelaHome:Background", { id }));
+      return button;
+    };
+    const tiles = this.#make("div", {}, tile("color", "Color"), ...(proairetos ? [tile("proairetos", "ProairetOS", "desktop")] : []), tile("picture", "Your picture", "picture"));
+    box.replaceChildren(this.#make("h2", { id: "vela-background-title" }, "Background"), tiles);
+    if (chosen === "picture" && picture) {
+      const other = this.#make("button", { type: "button", "data-id": "other" }, "Choose another picture");
+      other.addEventListener("click", () => this.sendAsyncMessage("VelaHome:Background", { id: "picture", another: true }));
+      box.append(other);
+    }
+    if (chosen === "proairetos" && !drawn && waiting) box.append(this.#make("p", { role: "status" }, "Waiting for ProairetOS’s wallpaper."));
+    if (held) [...box.querySelectorAll("[data-id]")].find(each => each.dataset.id === held)?.focus();
+  }
+
   // ---------- Their switches, in Firefox's Customize panel, where its own widgets were ----------
   #offered = [];
   #choices(offered) {
@@ -580,6 +654,8 @@ export class VelaHomeChild extends JSWindowActorChild {
     const main = document.querySelector("main.newtab-main");
     if (main) {
       this.#drawChoices();
+      this.#drawBackground();
+      this.#watchIcons(main);
       wanted.forEach((section, at) => { if (!section.isConnected || (at && wanted[at - 1].nextElementSibling !== section)) (at ? wanted[at - 1].after(section) : main.append(section)); });
       return;
     }
@@ -593,6 +669,15 @@ export class VelaHomeChild extends JSWindowActorChild {
     this.#wait.observe(document.getElementById("root"), { childList: true, subtree: true });
   }
 
+  #iconWatch = null;
+  #watchIcons(main) {
+    if (this.#iconWatch) return;
+    let soon = 0;
+    this.#iconWatch = new this.contentWindow.MutationObserver(() => { soon ||= this.contentWindow.setTimeout(() => { soon = 0; if (this.document) this.#lookAtIcons(); }, 120); });
+    this.#iconWatch.observe(main, { childList: true, subtree: true, attributes: true, attributeFilter: ["style"] });
+    this.#lookAtIcons();
+  }
+
   async #wallpaper(picture) {
     const { document, contentWindow: window } = this;
     const root = document.documentElement;
@@ -603,6 +688,7 @@ export class VelaHomeChild extends JSWindowActorChild {
       this.#veil = null;
       root.removeAttribute("vela-wallpaper");
       root.style.removeProperty("--vela-wallpaper");
+      this.#drawBackground();
       return;
     }
     if (!picture.bytes || picture.at === this.#shownAt) { this.#veil?.(); return; }
@@ -636,6 +722,7 @@ export class VelaHomeChild extends JSWindowActorChild {
     root.setAttribute("vela-wallpaper", "true");
     if (old) window.URL.revokeObjectURL(old);
     veil();
+    this.#drawBackground();
     // Light, dark and the palette change with the browser.
     if (!this.#scheme) {
       const query = window.matchMedia("(prefers-color-scheme: dark)");

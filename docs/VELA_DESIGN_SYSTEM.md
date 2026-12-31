@@ -44,7 +44,9 @@ ground), `--vela-surface` (cards, fields, buttons), `--vela-raised`. A card is s
 `--vela-edge`. Only what floats has `--vela-float`.
 
 **Colors** are roles, never values. System colors use the desktop's scheme and accent; in a ProairetOS session the palette
-chosen there arrives as `--lamplight-*` and replaces them. Vela's own palette is the fallback when that is chosen.
+chosen there arrives as `--lamplight-*` and replaces them, given more depth in the same hues (a deeper ground, fuller
+steps; a gray palette stays gray). `--vela-container` is the accent as a ground (what is on now), `--vela-beside` a tone next
+to it, and `--vela-glow` the light the two cast on the new tab page. Vela's own palette is the fallback when that is chosen.
 
 **States** are shares of the ink, so they look alike in every palette: pointed at 6%, pressed 4%, selected 9%, selected and
 pointed at 12%, disabled ink 40%. Keyboard focus is `--vela-focus-ring`, 2 px in the ink, on every control.

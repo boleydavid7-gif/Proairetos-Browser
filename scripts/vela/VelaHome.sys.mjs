@@ -3,6 +3,7 @@
  *   vela.home.devices     tabs open on another of the person's devices, from browser sync
  *   the widgets           what ProairetOS's Today shows (VelaWidgets.sys.mjs), chosen behind the page's pencil button
  *   vela.home.wallpaper   the wallpaper ProairetOS shows now
+ *   vela.home.picture     a picture of the person's own, kept in the profile (vela-background.jpg), never sent anywhere
  * The page runs in a process of its own and can read neither, so this side hands it only what it draws
  * (VelaHomeChild.sys.mjs). A private window's page gets nothing about tabs, and its tabs are never listed.
  */
@@ -20,11 +21,12 @@ ChromeUtils.defineESModuleGetters(lazy, {
   WIDGETS: "chrome://browser/content/vela/VelaWidgets.sys.mjs",
   VelaSync: "chrome://browser/content/vela/VelaSync.sys.mjs",
   whenWords: "chrome://browser/content/vela/VelaHub.sys.mjs",
-  clearInterval: "resource://gre/modules/Timer.sys.mjs",
-  setInterval: "resource://gre/modules/Timer.sys.mjs",
+  clearTimeout: "resource://gre/modules/Timer.sys.mjs",
+  setTimeout: "resource://gre/modules/Timer.sys.mjs",
 });
 const CONTINUE = "vela.home.continue";
 const WALLPAPER = "vela.home.wallpaper";
+const OWN = "vela.home.picture";
 const DEVICES = "vela.home.devices";
 const UPCOMING = "vela.home.upcoming";
 const HOME = "https://proairetos.com";
@@ -33,6 +35,8 @@ const CLOSED = "sessionstore-closed-objects-changed";
 const WATCHED = ["vela.home.", "vela.theme."];
 const MOST = 6;
 const LOOK = 10000;
+/** While the picture has not arrived yet. */
+const SOON = 700;
 const on = name => Services.prefs.getBoolPref(name, false);
 
 const pages = new Set();
@@ -40,8 +44,24 @@ let timer = 0;
 /** The picture as it was last read: `{ at, bytes }`. */
 let picture = null;
 
+const ownPath = () => PathUtils.join(PathUtils.profileDir, "vela-background.jpg");
+async function ownPicture(since) {
+  try {
+    const { lastModified } = await IOUtils.stat(ownPath());
+    return lastModified === since ? { at: since } : { at: lastModified, bytes: await IOUtils.read(ownPath()) };
+  } catch {
+    return null;
+  }
+}
+let hasOwn = false;
+/** The kind of picture `picture` is, so a change of kind never leaves the other one standing. */
+let kind = "";
 async function lookAtWallpaper() {
-  const next = on(WALLPAPER) ? await lazy.VelaBridge.wallpaper(picture?.at) : null;
+  const wanted = on(OWN) ? "picture" : on(WALLPAPER) ? "proairetos" : "";
+  const since = wanted === kind ? picture?.at : undefined;
+  const next = wanted === "picture" ? await ownPicture(since) : wanted ? await lazy.VelaBridge.wallpaper(since) : null;
+  hasOwn = await IOUtils.exists(ownPath());
+  kind = wanted;
   if (next && !next.bytes) return;
   if (!next && !picture) return;
   picture = next;
@@ -49,10 +69,9 @@ async function lookAtWallpaper() {
 }
 const watcher = {
   observe(_subject, topic, name) {
-    if (topic === "nsPref:changed" && name === WALLPAPER) {
-      void lazy.VelaBridge.wantWallpaper(on(WALLPAPER));
+    if (topic === "nsPref:changed" && (name === WALLPAPER || name === OWN)) {
       watch();
-      void lookAtWallpaper();
+      void lookAtWallpaper().then(everyPage);
       return;
     }
     if (topic === "nsPref:changed") followOthers();
@@ -82,10 +101,52 @@ function followOthers() {
 /** Looks for a new wallpaper only while a new tab page is open and shows it. */
 function watch() {
   followOthers();
-  const wanted = pages.size > 0 && on(WALLPAPER) && Boolean(lazy.VelaBridge.folder);
+  const theirs = on(WALLPAPER) && !on(OWN) && Boolean(lazy.VelaBridge.folder);
+  // Said each time a page opens: the choice may have been made with none open, or before ProairetOS had made its folder.
+  void lazy.VelaBridge.wantWallpaper(theirs);
+  const wanted = pages.size > 0 && theirs;
+  if (pages.size && on(OWN)) void lookAtWallpaper();
   if (wanted === Boolean(timer)) return;
-  if (wanted) { timer = lazy.setInterval(lookAtWallpaper, LOOK); void lookAtWallpaper(); }
-  else { lazy.clearInterval(timer); timer = 0; }
+  if (!wanted) { lazy.clearTimeout(timer); timer = 0; return; }
+  const next = async () => {
+    await lookAtWallpaper();
+    if (timer) timer = lazy.setTimeout(next, picture ? LOOK : SOON);
+  };
+  timer = lazy.setTimeout(next, 0);
+}
+/** The picture the person chose, at most 2560 px wide, written into the profile. False when it can't be read. */
+async function keepPicture(window, path) {
+  const bitmap = await window.createImageBitmap(new window.Blob([await IOUtils.read(path)]));
+  const scale = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height));
+  const canvas = new window.OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)));
+  const draw = canvas.getContext("2d", { alpha: false });
+  draw.imageSmoothingQuality = "high";
+  draw.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.88 });
+  await IOUtils.write(ownPath(), new Uint8Array(await blob.arrayBuffer()), { tmpPath: ownPath() + ".tmp" });
+}
+/** Whether a site's icon is all dark or all pale, so a card of the same shade would hide it. A picture with a ground of its own is neither. */
+async function shadeOf(window, { source, page }) {
+  const address = URL.parse(String(source));
+  const own = ["chrome:", "resource:", "data:", "page-icon:"].includes(address?.protocol) ? address.href : await iconOf(String(page));
+  if (!own) return null;
+  const bitmap = await window.createImageBitmap(await (await fetch(own)).blob());
+  const canvas = new window.OffscreenCanvas(24, 24);
+  const draw = canvas.getContext("2d", { willReadFrequently: true });
+  draw.drawImage(bitmap, 0, 0, 24, 24);
+  bitmap.close();
+  const { data } = draw.getImageData(0, 0, 24, 24);
+  let seen = 0, dark = 0, pale = 0;
+  for (let at = 0; at < data.length; at += 4) {
+    if (data[at + 3] < 128) continue;
+    const light = (0.2126 * data[at] + 0.7152 * data[at + 1] + 0.0722 * data[at + 2]) / 255;
+    seen++;
+    if (light < 0.32) dark++; else if (light > 0.86) pale++;
+  }
+  // Nine tenths filled is a picture with a ground: a dark square is seen by its shape in light and its mark in dark.
+  if (!seen || seen > 520) return null;
+  return dark / seen > 0.8 ? "dark" : pale / seen > 0.8 ? "pale" : null;
 }
 
 /** The last address of a closed tab, when it is a site's. */
@@ -159,10 +220,11 @@ export class VelaHomeParent extends JSWindowActorParent {
   async #what() {
     const tabs = on(CONTINUE) && !this.#private;
     const resume = tabs ? { tabs: await closedTabs(), session: lazy.SessionStore.canRestoreLastSession } : null;
-    const wallpaper = !on(WALLPAPER) || !picture ? null : picture.at === this.#given ? { at: picture.at } : picture;
+    const wallpaper = !(on(WALLPAPER) || on(OWN)) || !picture ? null : picture.at === this.#given ? { at: picture.at } : picture;
     this.#given = wallpaper?.at ?? 0;
     const device = on(DEVICES) && !this.#private ? await deviceTabs() : null;
-    return { resume, device, wallpaper, ...this.#widgets() };
+    const background = { chosen: on(OWN) ? "picture" : on(WALLPAPER) ? "proairetos" : "color", proairetos: Boolean(lazy.VelaBridge.app) && can.includes("wallpaper"), picture: hasOwn, waiting: !picture };
+    return { resume, device, wallpaper, background, ...this.#widgets() };
   }
   /** The widgets shown, and the ones that can be chosen. An account that is locked or signed out shows none. */
   #widgets() {
@@ -216,13 +278,37 @@ export class VelaHomeParent extends JSWindowActorParent {
     void lazy.VelaWidgets.look();
     return why;
   }
+  /** Chooses the page's background. A picture of one's own is asked for when there is none yet, or for another. */
+  async #setBackground({ id, another }) {
+    const window = this.#window;
+    if (id === "picture" && (another || !(await IOUtils.exists(ownPath())))) {
+      const picker = Cc["@mozilla.org/filepicker;1"].createInstance(Ci.nsIFilePicker);
+      picker.init(window.browsingContext, "Your picture", Ci.nsIFilePicker.modeOpen);
+      picker.appendFilters(Ci.nsIFilePicker.filterImages);
+      const done = await new Promise(resolve => picker.open(resolve));
+      if (done !== Ci.nsIFilePicker.returnOK) return;
+      try { await keepPicture(window, picker.file.path); } catch (error) {
+        console.warn("Vela: that picture could not be opened", error);
+        window.velaSay?.("Couldn’t open that picture.");
+        return;
+      }
+    }
+    if (!["color", "proairetos", "picture"].includes(id)) return;
+    Services.prefs.setBoolPref(WALLPAPER, id === "proairetos");
+    Services.prefs.setBoolPref(OWN, id === "picture");
+    await lookAtWallpaper();
+    everyPage();
+  }
   async send() {
     try { this.sendAsyncMessage("VelaHome:Show", await this.#what()); } catch { /* The page closed meanwhile. */ }
   }
   receiveMessage({ name, data }) {
     if (name === "VelaHome:Read") return this.#what();
     const window = this.#window;
-    if (!window || this.#private) return null;
+    if (!window) return null;
+    if (name === "VelaHome:Icon") return shadeOf(window, data ?? {}).catch(() => null);
+    if (this.#private) return null;
+    if (name === "VelaHome:Background") { void this.#setBackground(data ?? {}); return null; }
     const widget = lazy.WIDGETS.find(each => each.id === data?.id);
     if (name === "VelaHome:Choose" && widget) Services.prefs.setBoolPref(widget.pref, data.on === true);
     if (name === "VelaHome:Arrange" && data) {

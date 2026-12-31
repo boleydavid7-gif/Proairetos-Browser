@@ -71,6 +71,9 @@ const NEW_TAB = "browser.newtabpage.activity-stream.";
 async function newTab() {
   const { can } = await VelaBridge.about();
   const picture = can.includes("wallpaper");
+  // A picture is chosen on the page itself, behind its pencil button.
+  const own = await IOUtils.exists(PathUtils.join(PathUtils.profileDir, "vela-background.jpg"));
+  const background = Services.prefs.getBoolPref("vela.home.picture", false) ? "picture" : Services.prefs.getBoolPref("vela.home.wallpaper", false) ? "proairetos" : "color";
   return [
     group("Sections",
       prefToggle("Search", NEW_TAB + "showSearch", true),
@@ -81,8 +84,12 @@ async function newTab() {
     group("Shortcuts", el("label", { class: "v-row" }, el("span", { class: "v-row__text" }, "Rows"),
       el("select", { class: "v-select", onchange: event => Services.prefs.setIntPref(NEW_TAB + "topSitesRows", Number(event.target.value)) },
         ...[1, 2, 3, 4].map(rows => el("option", { value: String(rows), selected: rows === Services.prefs.getIntPref(NEW_TAB + "topSitesRows", 1) }, String(rows)))))),
-    group("Background", prefToggle("ProairetOS wallpaper", "vela.home.wallpaper", false, { disabled: !picture,
-      detail: picture ? null : VelaBridge.app ? "Not in this version of ProairetOS." : "Vela isn’t running in a ProairetOS session on this device." })),
+    group("Background", el("label", { class: "v-row" }, el("span", { class: "v-row__text" }, "Background"),
+      el("select", { class: "v-select", onchange: event => {
+        Services.prefs.setBoolPref("vela.home.wallpaper", event.target.value === "proairetos");
+        Services.prefs.setBoolPref("vela.home.picture", event.target.value === "picture");
+      } }, ...[["color", "Color"], picture && ["proairetos", "ProairetOS wallpaper"], own && ["picture", "Your picture"]].filter(Boolean)
+        .map(([value, label]) => el("option", { value, selected: value === background }, label))))),
   ];
 }
 
@@ -100,6 +107,7 @@ async function proairetos() {
       prefToggle("ProairetOS Hub", "vela.hub.show", true),
       can.includes("today") && prefToggle("Coming up in the Hub", "vela.hub.upcoming", true),
       prefToggle("Capture in the address bar", "vela.capture.button", true)),
+    can.includes("search") && group("Address bar", prefToggle("Search ProairetOS", "vela.search.proairetos", false, { detail: "Your records and files, by title. What you type stays on this device, and private windows never ask." })),
     group("Page menu and downloads",
       prefToggle("Capture", "vela.proairetos.capture", true),
       prefToggle("Save to Mneme", "vela.proairetos.mneme", true),

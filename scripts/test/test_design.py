@@ -84,7 +84,9 @@ class Design(unittest.TestCase):
                 same = self.js("const d = gBrowser.selectedBrowser.contentDocument, w = d.defaultView, read = (win, root) => win.getComputedStyle(root).getPropertyValue('--vela-accent').trim(); return [d.documentURI.startsWith(args[0]), read(window, document.documentElement), read(w, d.documentElement), w.getComputedStyle(d.documentElement).backgroundColor]", address)
                 self.assertTrue(same[0])
                 self.assertIn("lamplight" if "var(" in same[2] else same[1], same[2])
-                self.assertIn(same[3], ("rgb(33, 28, 22)", "rgb(23, 19, 15)", "rgba(0, 0, 0, 0)"))
+                # The window's own ground or the layer over it, whatever the palette makes of them.
+                grounds = self.js("const probe = document.documentElement.appendChild(document.createElement('div')); const out = ['--vela-window', '--vela-layer'].map(name => { probe.style.backgroundColor = `var(${name})`; return getComputedStyle(probe).backgroundColor; }); probe.remove(); return out")
+                self.assertIn(same[3], (*grounds, "rgba(0, 0, 0, 0)"))
         self.js("gBrowser.selectedTab = gBrowser.addTab(args[0], { triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}) }); await sleep(900)", self.site.url)
         self.assertEqual(self.vela.page("const c = getComputedStyle(document.documentElement); return ['--vela-accent', '--vela-space-1', '--lamplight-base', '--button-min-height'].map(n => c.getPropertyValue(n)).join('')", match=self.site.url), "")
 

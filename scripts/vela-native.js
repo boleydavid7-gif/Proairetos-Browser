@@ -686,6 +686,7 @@
       say("ProairetOS didn’t open this page.", { label: "Open in Vela", run: () => openInVela(address) });
     }
     window.velaNotOpened = notOpened;
+    window.velaSay = say;
 
     /* ---------- The page menu: Capture, Mneme and ProairetOS ----------
      * What was right-clicked goes along: the selected words, else the link, else the page. Capture shows it to look over

@@ -88,6 +88,12 @@
   font: var(--vela-caption)/var(--vela-caption-line) var(--vela-font);
   pointer-events: none;
 }
+/* What ProairetOS found: the Hub's flame, or a folder for a file, its title and what it is. */
+:root[vela] .urlbarView-row[dynamicType="velaFound"] .urlbarView-no-wrap { display: flex; align-items: center; gap: var(--vela-space-2); min-width: 0; max-width: 100%; }
+:root[vela] .vela-found__icon { flex: none; width: var(--vela-icon-small); height: var(--vela-icon-small); margin-inline: var(--vela-space-1) var(--vela-space-2); background: url("vela-icons/proairetos.svg") center / contain no-repeat; -moz-context-properties: fill, stroke; fill: var(--vela-accent); stroke: var(--vela-accent); }
+:root[vela] .vela-found__icon[data-files] { background-image: url("vela-icons/file.svg"); }
+:root[vela] .urlbarView-row[dynamicType="velaFound"] .urlbarView-title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[vela] .vela-found__label { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--vela-muted); font: var(--vela-caption)/var(--vela-caption-line) var(--vela-font); text-overflow: ellipsis; white-space: nowrap; }
 /* The best match, what Enter opens: a step taller, its name in the strong weight. */
 :root[vela][vela-mod-urlbar="true"] .urlbarView-row[vela-best] > .urlbarView-row-inner { min-height: var(--vela-space-12) !important; }
 :root[vela][vela-mod-urlbar="true"] .urlbarView-row[vela-best] .urlbarView-title { font-size: var(--vela-body); font-weight: var(--vela-strong); }

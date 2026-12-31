@@ -94,6 +94,14 @@
 - name: vela.home.wallpaper
   value: false
 
+# A picture of the person's own, kept in the profile on this device.
+- name: vela.home.picture
+  value: false
+
+# ProairetOS's records and files among the address bar's results.
+- name: vela.search.proairetos
+  value: false
+
 - name: vela.mods.findbar
   value: true
 

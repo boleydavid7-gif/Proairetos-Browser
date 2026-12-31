@@ -75,19 +75,27 @@
   --vela-danger-ink: light-dark(#ffffff, #2b0906);
   --vela-scrim: rgb(0 0 0 / .32);
   --vela-good: light-dark(#1f6b3a, #7fd39b);
+  /* Behind a site's icon that would not be seen on a card: light behind a dark one, dark behind a pale one. */
+  --vela-plate: light-dark(#2a2f36, #f4f5f6);
   --vela-warn: light-dark(#7a5200, #f3c969);
 }
 
 /* System colors: the desktop's light or dark scheme and its accent; in a ProairetOS session the colors chosen there, which
  * VelaPalette.sys.mjs hands over as --lamplight-*. In dark, what lies higher is lighter; in light the window is the
- * darkest and the page's own surfaces are the canvas. build-vela-home.py turns this selector into the page's own. */
+ * darkest and the page's own surfaces are the canvas. The same hues with more depth: the ground a little deeper and every
+ * step a little fuller, so a card stands off the page and nothing looks gray; a palette with no color of its own stays
+ * gray. build-vela-home.py turns this selector into the page's own. */
 :root[vela-colors="system"] {
-  --vela-window: var(--lamplight-base, light-dark(color-mix(in srgb, Canvas 93%, CanvasText 7%), color-mix(in srgb, Canvas 96%, black 4%)));
-  --vela-layer: var(--lamplight-surface, light-dark(color-mix(in srgb, Canvas 98%, CanvasText 2%), color-mix(in srgb, Canvas 95%, CanvasText 5%)));
-  --vela-surface: var(--lamplight-raised, light-dark(Canvas, color-mix(in srgb, Canvas 91%, CanvasText 9%)));
+  --vela-from-base: var(--lamplight-base, light-dark(color-mix(in srgb, Canvas 93%, CanvasText 7%), color-mix(in srgb, Canvas 96%, black 4%)));
+  --vela-from-surface: var(--lamplight-surface, light-dark(color-mix(in srgb, Canvas 98%, CanvasText 2%), color-mix(in srgb, Canvas 95%, CanvasText 5%)));
+  --vela-from-raised: var(--lamplight-raised, light-dark(Canvas, color-mix(in srgb, Canvas 91%, CanvasText 9%)));
+  --vela-from-accent: var(--lamplight-accent, AccentColor);
+  --vela-window: light-dark(oklch(from var(--vela-from-base) calc(l - .012) calc(c * 1.5) h), oklch(from var(--vela-from-base) calc(l * .9) calc(c * 1.45) h));
+  --vela-layer: light-dark(oklch(from var(--vela-from-surface) l calc(c * 1.3) h), oklch(from var(--vela-from-surface) l calc(c * 1.5) h));
+  --vela-surface: light-dark(var(--vela-from-raised), oklch(from var(--vela-from-raised) calc(l + .008) calc(c * 1.5) h));
   --vela-raised: var(--vela-surface);
   --vela-text: var(--lamplight-text, CanvasText);
-  --vela-accent: var(--lamplight-accent, AccentColor);
+  --vela-accent: light-dark(oklch(from var(--vela-from-accent) l calc(c * 1.15) h), oklch(from var(--vela-from-accent) l calc(c * 1.25) h));
   --vela-accent-ink: var(--lamplight-ink, AccentColorText);
 }
 
@@ -105,6 +113,11 @@
   --vela-focus: var(--vela-text);
   --vela-focus-ring: 2px solid var(--vela-focus);
   --vela-tint: color-mix(in srgb, var(--vela-accent) 16%, transparent);
+  /* The accent as a ground of its own (an icon's chip, the entry that is on now), a tone beside it, and the light they cast on a page. */
+  --vela-container: color-mix(in oklab, var(--vela-accent) 24%, var(--vela-surface));
+  --vela-beside: oklch(from var(--vela-accent) l c calc(h + 48));
+  --vela-glow: light-dark(color-mix(in oklab, var(--vela-accent) 11%, transparent), color-mix(in oklab, var(--vela-accent) 20%, transparent));
+  --vela-glow-beside: color-mix(in oklab, var(--vela-beside) 13%, transparent);
   /* Elevation: a card is an edge, only what floats casts a shadow. */
   --vela-float: 0 8px 16px rgb(0 0 0 / .14), 0 0 1px rgb(0 0 0 / .2);
 }
@@ -122,7 +135,7 @@
     --vela-window: Canvas; --vela-layer: Canvas; --vela-surface: Field; --vela-raised: Canvas;
     --vela-text: CanvasText; --vela-muted: CanvasText; --vela-disabled: GrayText; --vela-accent: Highlight; --vela-accent-ink: HighlightText;
     --vela-hairline: CanvasText; --vela-edge: CanvasText; --vela-focus: Highlight;
-    --vela-hover: Highlight; --vela-press: Highlight; --vela-selected: Highlight; --vela-selected-hover: Highlight; --vela-tint: Canvas;
+    --vela-hover: Highlight; --vela-press: Highlight; --vela-selected: Highlight; --vela-selected-hover: Highlight; --vela-tint: Canvas; --vela-container: Canvas; --vela-beside: Highlight; --vela-glow: transparent; --vela-glow-beside: transparent; --vela-plate: Canvas;
     --vela-danger: CanvasText; --vela-good: CanvasText; --vela-warn: CanvasText; --vela-float: none;
   }
 }

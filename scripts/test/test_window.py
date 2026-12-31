@@ -331,6 +331,44 @@ class Window(unittest.TestCase):
             today.unlink(missing_ok=True)
             self.vela.can("answer", "capture", "note-text", "long", "sync")
 
+    def test_the_background_is_chosen_on_the_page(self):
+        self.vela.can("answer", "wallpaper")
+        path = json.dumps(str(Path(__file__).with_name("wallpaper.jpg")))
+        try:
+            self.js(f"await IOUtils.copy({path}, PathUtils.join(PathUtils.profileDir, 'vela-background.jpg')); gBrowser.selectedTab = gBrowser.addTrustedTab('about:newtab'); await sleep(1500)")
+            self.vela.page("document.querySelector('.personalize-button').click(); return 1")
+            self.js("await sleep(700)")
+            self.vela.page("document.querySelector('#vela-background [data-id=picture]').click(); return 1")
+            self.js("await sleep(900)")
+            self.assertTrue(self.vela.page("return document.documentElement.hasAttribute('vela-wallpaper')"))
+            self.assertLessEqual(int(self.vela.page("return getComputedStyle(document.documentElement).getPropertyValue('--vela-veil')").strip().rstrip("%")), 34)
+            self.vela.page("document.querySelector('#vela-background [data-id=color]').click(); return 1")
+            self.js("await sleep(700)")
+            self.assertFalse(self.vela.page("return document.documentElement.hasAttribute('vela-wallpaper')"))
+        finally:
+            self.js("Services.prefs.clearUserPref('vela.home.picture'); await IOUtils.remove(PathUtils.join(PathUtils.profileDir, 'vela-background.jpg'), { ignoreAbsent: true })")
+            self.vela.can("answer", "capture", "note-text", "long", "sync")
+
+    def test_the_address_bar_asks_proairetos_only_once_turned_on_and_never_in_private(self):
+        self.vela.can("answer", "search")
+        asked = self.vela.shared / "search.json"
+        look = "window.gURLBar.focus(); window.gURLBar.search('garden'); await sleep(700)"
+        try:
+            self.js(look)
+            self.assertFalse(asked.exists())
+            self.js("Services.prefs.setBoolPref('vela.search.proairetos', true); " + look)
+            value = json.loads(asked.read_text())
+            self.assertEqual(value["words"], "garden")
+            (self.vela.shared / "found.json").write_text(json.dumps({"format": 1, "id": value["id"], "rows": [{"id": "1", "title": "Garden fence", "label": "To do", "app": "proairetos"}]}))
+            self.assertIn("Garden fence", self.js("await sleep(700); return [...gURLBar.view.panel.querySelectorAll('[vela-kind=ProairetOS]')].map(row => row.innerText).join()"))
+            asked.unlink()
+            self.js("const other = OpenBrowserWindow({ private: true }); await sleep(2000); other.gURLBar.focus(); other.gURLBar.search('garden'); await sleep(700); other.close()")
+            self.assertFalse(asked.exists())
+        finally:
+            self.js("Services.prefs.clearUserPref('vela.search.proairetos'); gURLBar.view.close(); gURLBar.handleRevert()")
+            asked.unlink(missing_ok=True)
+            self.vela.can("answer", "capture", "note-text", "long", "sync")
+
     def test_the_new_tab_page_scrolls_and_its_widgets_are_arranged(self):
         self.vela.can("answer", "sync", "today", "capture-kinds")
         names = ["vela.home.upcoming", "vela.home.capture"]
