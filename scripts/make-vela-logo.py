@@ -1,73 +1,39 @@
 #!/usr/bin/env python3
-"""Every picture of Vela's logo, from the owner's artwork (December 30, 2026). The logo is that picture: never redrawn,
-recolored or traced.
+"""Every picture of Vela's logo (the owner's choice, December 31, 2026): the owner's V ribbon in a ring, in ProairetOS's gold,
+brown and cream, on a dark disc. The pictures here are the source: never redrawn, recolored or traced.
 
-    make-vela-logo.py --cut ARTWORK   cuts the round mark out of the artwork's soft halo into scripts/vela-logo.png
-    make-vela-logo.py                 writes the rest from scripts/vela-logo.png (needs Pillow)
+    make-vela-logo.py    writes the rest from scripts/vela-logo.png and, for 32 px and under, scripts/vela-logo-small.png,
+                         where the ribbon fills more of the disc (needs Pillow)
 
 vela.svg (icons), vela-icon.svg (the system's scalable icon), vela-page.svg (new tab page, pages) and vela-small.svg (the window) hold the picture itself, so everything that takes
 an SVG keeps working.
 """
 import base64
 import io
-import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image
 
 here = Path(__file__).resolve().parent
 master = here / "vela-logo.png"
+smaller = here / "vela-logo-small.png"
 
 
-def cut(artwork: str) -> None:
-    import numpy as np
-
-    art = Image.open(artwork).convert("RGBA")
-    solid = art.getchannel("A").point(lambda a: 255 if a > 250 else 0)
-    # The mark is the solid part around the middle; the halo and specks outside it are not.
-    ImageDraw.floodfill(solid, (art.width // 2, art.height // 2), 128)
-    mark = np.asarray(solid) == 128
-    rows, columns = np.nonzero(mark)
-    cx, cy = (columns.min() + columns.max()) / 2, (rows.min() + rows.max()) / 2
-    # The artwork's edge breaks up into its halo. Its distance from the middle, all the way round, is evened out and taken a
-    # few pixels in, so the outline is one smooth curve that holds only the mark.
-    angles = np.linspace(0, 2 * np.pi, 1440, endpoint=False)
-    steps = np.arange(200, max(art.size) // 2)
-    x = np.clip((cx + np.outer(np.cos(angles), steps)).round().astype(int), 0, art.width - 1)
-    y = np.clip((cy + np.outer(np.sin(angles), steps)).round().astype(int), 0, art.height - 1)
-    inside = mark[y, x]
-    reach = steps[inside.shape[1] - 1 - np.argmax(inside[:, ::-1], axis=1)].astype(float)
-    waves = np.fft.rfft(reach)
-    waves[5:] = 0
-    even = np.fft.irfft(waves, len(reach))
-    even -= max(3.0, float(np.percentile(even - reach, 97)))
-    scale = 4
-    edge = Image.new("L", (art.width * scale, art.height * scale))
-    ImageDraw.Draw(edge).polygon([((cx + r * np.cos(a) + 0.5) * scale, (cy + r * np.sin(a) + 0.5) * scale) for a, r in zip(angles, even)], fill=255)
-    alpha = edge.resize(art.size, Image.LANCZOS)
-    art.putalpha(alpha)
-    art = art.crop(alpha.getbbox())
-    side = round(max(art.size) * 1.04)
-    out = Image.new("RGBA", (side, side))
-    out.paste(art, ((side - art.width) // 2, (side - art.height) // 2))
-    out.save(master, optimize=True)
-
-
-def scaled(size: int, fill: float = 1) -> Image.Image:
-    logo = Image.open(master).convert("RGBA")
+def scaled(size: int, fill: float = 1, small: bool = False) -> Image.Image:
+    logo = Image.open(smaller if small or size <= 32 else master).convert("RGBA")
     inner = max(1, round(size * fill))
     # Premultiplied while it shrinks, so the edge takes no color from what is transparent.
-    small = logo.convert("RGBa").resize((inner, inner), Image.LANCZOS).convert("RGBA")
+    mark = logo.convert("RGBa").resize((inner, inner), Image.LANCZOS).convert("RGBA")
     if inner == size:
-        return small
+        return mark
     out = Image.new("RGBA", (size, size))
-    out.paste(small, ((size - inner) // 2,) * 2)
+    out.paste(mark, ((size - inner) // 2,) * 2)
     return out
 
 
-def svg(size: int) -> str:
+def svg(size: int, small: bool = False) -> str:
     data = io.BytesIO()
-    scaled(size).save(data, "PNG", optimize=True)
+    scaled(size, small=small).save(data, "PNG", optimize=True)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 128 128">'
             f'<image width="128" height="128" xlink:href="data:image/png;base64,{base64.b64encode(data.getvalue()).decode()}"/></svg>\n')
 
@@ -77,7 +43,7 @@ def write() -> None:
     # The system's icon: ProairetOS shows no program icon over 192 KB, and other docks draw a small one sooner.
     (here / "vela-icon.svg").write_text(svg(256))
     (here / "vela-page.svg").write_text(svg(240))
-    (here / "vela-small.svg").write_text(svg(80))
+    (here / "vela-small.svg").write_text(svg(80, small=True))
     for folder in (here.parent / "configs/branding/release", here.parent / "configs/branding/twilight"):
         for size in (16, 22, 24, 32, 48, 64, 128, 256, 512, 1024):
             scaled(size).save(folder / f"logo{size}.png", optimize=True)
@@ -107,6 +73,4 @@ def write() -> None:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] == ["--cut"]:
-        cut(sys.argv[2])
     write()

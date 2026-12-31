@@ -75,8 +75,8 @@ to a 712 px column and its shortcuts fill the rows that fit.
 
 ## The logo
 
-Vela's logo is the owner's picture (`scripts/vela-logo.png`, December 30, 2026): never redrawn, recolored or tinted, in any palette.
-`scripts/make-vela-logo.py` writes every size of it; `--cut ARTWORK` cuts a new picture out of its halo.
+Vela's logo is the owner's picture (`scripts/vela-logo.png`, and `vela-logo-small.png` for 32 px and under, December 31, 2026): never redrawn, recolored or tinted, in any palette.
+`scripts/make-vela-logo.py` writes every size of it.
 
 ## Handing things over
 
