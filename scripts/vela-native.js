@@ -26,12 +26,17 @@
   const { VelaSplit } = ChromeUtils.importESModule(VELA + "VelaSplit.sys.mjs");
   const { VelaSleep } = ChromeUtils.importESModule(VELA + "VelaSleep.sys.mjs");
   const { VelaResults } = ChromeUtils.importESModule(VELA + "VelaResults.sys.mjs");
+  const { VelaReading } = ChromeUtils.importESModule(VELA + "VelaReading.sys.mjs");
+  const { VelaSite, siteOf } = ChromeUtils.importESModule(VELA + "VelaSite.sys.mjs");
+  const { VelaKeys, OWN: OWN_KEYS } = ChromeUtils.importESModule(VELA + "VelaKeys.sys.mjs");
+  const { VelaFirst } = ChromeUtils.importESModule(VELA + "VelaFirst.sys.mjs");
   const { PageThumbs } = ChromeUtils.importESModule("resource://gre/modules/PageThumbs.sys.mjs");
   const { VelaPalette, mirrorColors } = ChromeUtils.importESModule(VELA + "VelaPalette.sys.mjs");
   // Before any tab loads, so an about:vela tab left open last time comes back.
   VelaPages.register();
   VelaHome.register();
   VelaSleep.start();
+  VelaReading.start();
   VelaResults.start();
 
   function webPageURL(spec) {
@@ -639,14 +644,14 @@
 
     /* ---------- The flyout (VelaFlyout.sys.mjs) ---------- */
     const flyout = new VelaFlyout(window, { xul, cleanup: run => cleanups.push(run) });
-    const NAMES = { spaces: "Browsing spaces", hub: "ProairetOS", capture: "Capture", downloads: "Downloads", devices: "Tabs from other devices" };
-    const anchorOf = { spaces: () => spacesButton, hub: () => hubButton, capture: () => captureButton, downloads: () => downloadsButton };
+    const NAMES = { spaces: "Browsing spaces", hub: "ProairetOS", capture: "Capture", downloads: "Downloads", devices: "Tabs from other devices", site: "This page", reading: "Reading list and notes", commands: "Commands and tabs" };
+    const anchorOf = { spaces: () => spacesButton, hub: () => hubButton, capture: () => captureButton, downloads: () => downloadsButton, site: () => siteButton, reading: () => readingButton, commands: () => navBar };
     function show(name, data = null) {
       const wanted = anchorOf[name]?.();
       flyout.toggle(name, wanted?.getBoundingClientRect().width ? wanted : document.getElementById("PanelUI-menu-button"), NAMES[name], data);
     }
     // What its pages use.
-    Object.assign(window, { velaFlyout: flyout, velaShow: show, velaSettings: openVela, velaOpen: (address, needs) => void send(address, needs) });
+    Object.assign(window, { velaFlyout: flyout, velaShow: show, velaSettings: openVela, velaOpen: (address, needs) => void send(address, needs), velaCommands: commands, velaRead: readLater, velaSearch: words => { window.gURLBar.focus(); window.gURLBar.value = words; window.gURLBar.startQuery({ searchString: words }); } });
 
     /** The space in use, by its icon and name. */
     function markSpace() {
@@ -815,7 +820,12 @@
       const box = window.gNotificationBox;
       if (!box || window.closed) return;
       box.getNotificationWithValue("vela-notice")?.close();
-      void box.appendNotification("vela-notice", { label: text, priority: box.PRIORITY_INFO_MEDIUM }, action ? [{ label: action.label, callback: () => { action.run(); } }] : undefined);
+      const shown = box.appendNotification("vela-notice", { label: text, priority: box.PRIORITY_INFO_MEDIUM }, action ? [{ label: action.label, callback: () => { action.run(); } }] : undefined);
+      // It goes by itself, unless the pointer or the keyboard is on it.
+      void Promise.resolve(shown).then(line => {
+        const leave = () => { if (!line?.isConnected) return; if (line.matches(":hover, :focus-within")) window.setTimeout(leave, 2000); else line.close(); };
+        window.setTimeout(leave, action ? 10000 : 6000);
+      });
     }
 
     /* ---------- All tabs, and the Vela button ---------- */
@@ -971,11 +981,14 @@
       ["vela-menu-history", "History", "history", sidebar("viewHistorySidebar"), "key_gotoHistory"],
       ["vela-menu-downloads", "Downloads", "downloads", () => show("downloads")],
       ["vela-menu-devices", "Tabs from other devices", "devices", () => show("devices")],
+      ["vela-menu-reading", "Reading list and notes", "read", () => show("reading"), "vela-key-reading"],
+      ["vela-menu-commands", "Commands and tabs", "command", () => show("commands"), "vela-key-commands"],
       ["vela-menu-extensions", "Extensions", "extensions", () => window.BrowserAddonUI.openAddonsMgr(), "key_openAddons"],
       [],
       ["vela-menu-find", "Find in page", "search", command("cmd_find"), "key_find"],
       ["vela-menu-translate", "Translate page", "translate", translate],
       ["vela-menu-print", "Print", "print", command("cmd_print"), "printKb"],
+      ["vela-menu-read", "Save page to reading list", "read", () => void readLater(), "vela-key-save"],
       ["vela-menu-space", "Save page in this space", "workspaces", async () => {
         const browser = window.gBrowser.selectedBrowser, space = VelaSpaces.current(window), page = webPageURL(browser.currentURI?.spec);
         if (!space || !page) return;
@@ -995,22 +1008,21 @@
       ["vela-menu-browser", "Browser settings", "page", () => window.openPreferences()],
     ]) {
       if (!id) { menu.append(xul("menuseparator")); continue; }
-      if (["vela-menu-devices", "vela-menu-space", "vela-menu-send", "vela-menu-install"].includes(id) && privateWindow) continue;
+      if (["vela-menu-devices", "vela-menu-reading", "vela-menu-read", "vela-menu-space", "vela-menu-send", "vela-menu-install"].includes(id) && privateWindow) continue;
       const item = xul(run ? "menuitem" : "menu", { id, label, class: run ? "menuitem-iconic" : "menu-iconic", image: `chrome://browser/content/vela-icons/${icon}.svg`, ...(key && document.getElementById(key) ? { key } : {}) });
       if (run) item.addEventListener("command", run); else item.append(xul("menupopup"));
       menu.append(item);
     }
     menu.addEventListener("popupshowing", event => {
       if (event.target !== menu) return;
-      const { TranslationsParent } = ChromeUtils.importESModule("resource://gre/actors/TranslationsParent.sys.mjs");
-      const at = webPageURL(window.gBrowser.selectedBrowser.currentURI?.spec);
-      menu.querySelector("#vela-menu-translate").disabled = !at || !Services.prefs.getBoolPref("browser.translations.enable", true) || TranslationsParent.isFullPageTranslationsRestrictedForPage(window.gBrowser);
+      menu.querySelector("#vela-menu-translate").disabled = !translatable();
     }, { signal });
     function readMenu() {
       if (privateWindow) return;
       void readAbilities();
       const page = webPageURL(window.gBrowser.selectedBrowser.currentURI?.spec);
       const part = id => document.getElementById(id) ?? menu.querySelector("#" + id);
+      part("vela-menu-read").hidden = !VelaReading.pageIn(window);
       part("vela-menu-space").hidden = !page || !VelaSpaces.current(window);
       part("vela-menu-install").hidden = page?.protocol !== "https:" || !abilities.includes("websites") || !Services.prefs.getBoolPref("vela.proairetos.websites", true);
       const send = part("vela-menu-send"), { on, devices } = VelaSync.status;
@@ -1050,7 +1062,7 @@
       const put = elements => { if (settings) settings.before(...elements); else mainView.querySelector(".panel-subview-body")?.append(...elements); };
       const line = xul("toolbarseparator");
       ownRows.push(line);
-      put([...rows(["home", "devices", "space", "send", "install"]), line, ...rows(["settings", "security"])]);
+      put([...rows(["home", "commands", "reading", "read", "devices", "space", "send", "install"]), line, ...rows(["settings", "security"])]);
     }
     mainView?.addEventListener("ViewShowing", fillMainMenu, { signal });
     cleanups.push(() => { for (const row of ownRows) row.remove(); });
@@ -1088,6 +1100,83 @@
       }, { signal });
     }
 
+    /* ---------- What the browser can do: one list for the page tools, the command bar and Vela's keys ---------- */
+    async function readLater() {
+      const saved = await VelaReading.savePage(window);
+      if (!saved) { say("Couldn’t save this page to the reading list."); return; }
+      say(saved.known ? `${saved.title} is already in the reading list.` : `${saved.title} saved to the reading list.`, saved.known ? null : { label: "Undo", run: () => VelaReading.remove(saved.id) });
+    }
+    /** Reader view with its own voice controls started; it says so when the device has no voices. */
+    async function readAloud() {
+      const browser = window.gBrowser.selectedBrowser;
+      if (!browser.currentURI.spec.startsWith("about:reader?")) command("View:ReaderView")();
+      for (let tries = 0; tries < 40 && !browser.currentURI.spec.startsWith("about:reader?"); tries++) await new Promise(resolve => window.setTimeout(resolve, 150));
+      const answer = await browser.browsingContext?.currentWindowGlobal?.getActor("VelaArticle").sendQuery("aloud").catch(() => null);
+      // Firefox says so itself when the system's voices are missing altogether.
+      if (answer !== "started" && !window.gBrowser.getNotificationBox(browser).allNotifications.some(each => each.getAttribute("value")?.startsWith("speech-dispatcher"))) say(answer === "no-voices" ? "No voices are installed on this device, so Vela can’t read aloud." : "Couldn’t read this page aloud.");
+    }
+    /** Read each time: `{ id, label, icon, run, keys, hidden, disabled }`; `tool` is shown for the page in view. */
+    function commands() {
+      const { selectedBrowser: browser, selectedTab } = window.gBrowser;
+      const enabled = id => { const element = document.getElementById(id); return Boolean(element) && element.getAttribute("disabled") !== "true"; };
+      const keyed = id => VelaKeys.text(window, id);
+      const reader = browser.currentURI?.spec.startsWith("about:reader?"), site = siteOf(browser), page = VelaReading.pageIn(window);
+      const saved = page && VelaReading.at(page.url);
+      return [
+        { id: "reader", tool: true, label: reader ? "Close reader view" : "Reader view", short: "Reader", icon: "read", run: command("View:ReaderView"), keys: keyed("key_toggleReaderMode"), disabled: !reader && !browser.isArticle },
+        { id: "aloud", tool: true, label: "Read aloud", icon: "speaker", run: () => void readAloud(), disabled: !reader && !browser.isArticle },
+        { id: "save", tool: true, label: "Save page to reading list", short: saved && !saved.readAt ? "Saved" : "Read later", icon: saved && !saved.readAt ? "check" : "plus", run: () => void readLater(), keys: keyed("vela-key-save"), hidden: privateWindow, disabled: !page || Boolean(saved && !saved.readAt) },
+        { id: "note", tool: true, label: "New note", short: "Note", icon: "note", run: () => show("reading", { note: true }), keys: keyed("vela-key-note"), hidden: privateWindow },
+        { id: "screenshot", tool: true, label: "Screenshot", icon: "camera", run: command("Browser:Screenshot"), keys: keyed("key_screenshot"), disabled: !site || !enabled("Browser:Screenshot") },
+        { id: "pip", tool: true, label: "Picture-in-picture", short: "Pop out video", icon: "pip", words: "video", run: command("View:PictureInPicture"), keys: keyed("key_togglePictureInPicture"), disabled: !site || !enabled("View:PictureInPicture") },
+        { id: "translate", tool: true, label: "Translate page", short: "Translate", icon: "translate", run: translate, disabled: !translatable() },
+        { id: "find", tool: true, label: "Find in page", short: "Find", icon: "search", run: command("cmd_find"), keys: keyed("key_find") },
+        { id: "print", tool: true, label: "Print", icon: "print", run: command("cmd_print"), keys: keyed("printKb"), disabled: !enabled("cmd_print") },
+        { id: "address", label: "Copy address", icon: "page", words: "link url", run: command("cmd_zenCopyCurrentURL"), keys: keyed("zen-copy-url"), disabled: !site },
+        { id: "site", label: "This page", icon: "sliders", words: "site permissions zoom sound autoplay dark", run: () => show("site"), keys: keyed("vela-key-site") },
+        { id: "new-tab", label: "New tab", icon: "new-tab", run: () => window.BrowserCommands.openTab(), keys: keyed("key_newNavigatorTab") },
+        { id: "close", label: "Close tab", icon: "close", run: command("cmd_close"), keys: keyed("key_close") },
+        { id: "reopen", label: "Reopen closed tab", icon: "undo", run: command("History:RestoreLastClosedTabOrWindowOrSession"), keys: keyed("key_restoreLastClosedTabOrWindowOrSession"), disabled: !enabled("History:RestoreLastClosedTabOrWindowOrSession") },
+        { id: "duplicate", label: "Duplicate tab", icon: "tabs", run: () => { window.gBrowser.selectedTab = window.gBrowser.duplicateTab(selectedTab); }, keys: keyed("zen-duplicate-tab") },
+        { id: "pin", label: selectedTab.pinned ? "Unpin tab" : "Pin tab", icon: "star", run: () => (selectedTab.pinned ? window.gBrowser.unpinTab(selectedTab) : window.gBrowser.pinTab(selectedTab)) },
+        { id: "mute", label: browser.audioMuted ? "Unmute tab" : "Mute tab", icon: browser.audioMuted ? "speaker" : "speaker-muted", run: () => selectedTab.toggleMuteAudio(), keys: keyed("key_toggleMute") },
+        { id: "split", label: "Split view", icon: "split", words: "beside two pages", run: () => split.menu.openPopup(splitButton.hidden ? document.getElementById("PanelUI-menu-button") : splitButton, "after_end"), keys: keyed("vela-key-split") },
+        { id: "window", label: "New window", icon: "window", run: command("cmd_newNavigator"), keys: keyed("key_newNavigator") },
+        { id: "private", label: "New private window", icon: "private", run: command("Tools:PrivateBrowsing"), keys: keyed("key_privatebrowsing") },
+        { id: "reading", label: "Reading list and notes", icon: "read", run: () => show("reading"), keys: keyed("vela-key-reading"), hidden: privateWindow },
+        { id: "notes", label: "Notes", icon: "note", run: () => show("reading", { tab: "notes" }), hidden: privateWindow },
+        { id: "bookmark", label: "Bookmark page", icon: "star", run: command("Browser:AddBookmarkAs"), keys: keyed("addBookmarkAsKb"), disabled: !site },
+        { id: "bookmarks", label: "Bookmarks", icon: "bookmarks", run: sidebar("viewBookmarksSidebar"), keys: keyed("viewBookmarksSidebarKb") },
+        { id: "history", label: "History", icon: "history", run: sidebar("viewHistorySidebar"), keys: keyed("key_gotoHistory") },
+        { id: "downloads", label: "Downloads", icon: "downloads", run: () => show("downloads") },
+        { id: "devices", label: "Tabs from other devices", icon: "devices", run: () => show("devices"), hidden: privateWindow },
+        { id: "extensions", label: "Extensions", icon: "extensions", words: "add-ons", run: () => window.BrowserAddonUI.openAddonsMgr("addons://list/extension"), keys: keyed("key_openAddons") },
+        { id: "capture", label: "Capture this page", icon: "capture", run: () => void capturePage(), keys: keyed("vela-key-capture"), hidden: privateWindow || !VelaBridge.app, disabled: !site },
+        { id: "hub", label: "ProairetOS Hub", icon: "proairetos", run: () => show("hub"), keys: keyed("vela-key-hub"), hidden: privateWindow || !VelaBridge.app },
+        { id: "import", label: "Import from another browser", icon: "install", words: "bookmarks passwords", run: () => void VelaFirst.bringIn(window), hidden: privateWindow },
+        ...[["appearance", "Appearance", "palette"], ["tabs", "Tabs and pages", "tabs"], ["newtab", "New tab page", "new-tab"], ["reading", "Reading list and notes", "read"], ["keyboard", "Keyboard shortcuts", "keyboard"], ["proairetos", "ProairetOS", "proairetos"], ["sync", "Sync", "sync"], ["security", "Security and privacy", "shield"]]
+          .map(([section, label, mark]) => ({ id: `settings-${section}`, label: `Settings: ${label}`, icon: mark, words: "vela preferences", run: () => openVela(section) })),
+        { id: "browser-settings", label: "Browser settings", icon: "settings", words: "firefox preferences", run: () => window.openPreferences() },
+      ];
+    }
+    function translatable() {
+      const { TranslationsParent } = ChromeUtils.importESModule("resource://gre/actors/TranslationsParent.sys.mjs");
+      return Boolean(webPageURL(window.gBrowser.selectedBrowser.currentURI?.spec)) && Services.prefs.getBoolPref("browser.translations.enable", true) && !TranslationsParent.isFullPageTranslationsRestrictedForPage(window.gBrowser);
+    }
+    cleanups.push(VelaKeys.add(window, name => {
+      if (name === "commands") { show("commands"); return; }
+      const wanted = commands().find(each => each.id === name);
+      if (wanted && !wanted.hidden && !wanted.disabled) void wanted.run();
+    }));
+    cleanups.push(VelaSite.follow(window));
+
+    // This page's tools and its site's settings, first in the address bar. Zen's own panel there keeps the extensions.
+    const siteButton = xul("hbox", { id: "vela-site-button", role: "button", class: "identity-box-button", tooltiptext: NAMES.site, "aria-label": NAMES.site, "aria-haspopup": "dialog", "aria-expanded": "false" });
+    siteButton.append(xul("image", { class: "urlbar-icon" }));
+    siteButton.addEventListener("click", event => { if (event.button === 0) { event.stopPropagation(); show("site"); } });
+    siteButton.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); show("site"); } });
+    const readingButton = toolbarButton("vela-reading-button", NAMES.reading, () => show("reading"));
+
     // Capture in the address bar, before the bookmark star, while a page that can be captured is in view.
     const captureButton = xul("hbox", { id: "vela-capture-button", role: "button", class: "urlbar-page-action", tooltiptext: "Capture this page", "aria-label": "Capture this page", "aria-haspopup": "dialog", hidden: "true" });
     captureButton.append(xul("image", { class: "urlbar-icon" }));
@@ -1104,6 +1193,7 @@
     /** The Hub and the address bar's Capture belong to a ProairetOS session, never to a private window. */
     function showOwnButtons() {
       const here = !privateWindow && Boolean(VelaBridge.app);
+      readingButton.hidden = privateWindow || !Services.prefs.getBoolPref("vela.reading.button", false);
       hubButton.hidden = !here || !Services.prefs.getBoolPref("vela.hub.show", true);
       captureButton.hidden = !here || !Services.prefs.getBoolPref("vela.capture.button", true) || !webPageURL(window.gBrowser.selectedBrowser.currentURI?.spec);
     }
@@ -1113,13 +1203,16 @@
     cleanups.push(() => window.gBrowser.removeTabsProgressListener(located));
     watchPref("vela.hub.show", showOwnButtons);
     watchPref("vela.capture.button", showOwnButtons);
+    watchPref("vela.reading.button", showOwnButtons);
 
     function placeToolbarButtons() {
       const panelButton = document.getElementById("PanelUI-button");
-      const own = [splitButton, downloadsButton, hubButton, velaButton];
+      const own = [splitButton, downloadsButton, readingButton, hubButton, velaButton];
       if (panelButton && own.some((each, at) => each.nextSibling !== (own[at + 1] ?? panelButton))) panelButton.before(...own);
       const star = document.getElementById("star-button-box");
       if (star && captureButton.nextSibling !== star) star.before(captureButton);
+      const about = document.getElementById("zen-site-data-icon-button")?.parentElement ?? document.getElementById("identity-icon-box");
+      if (about && siteButton.nextSibling !== about) about.before(siteButton);
     }
     showOwnButtons();
     placeToolbarButtons();
@@ -1129,7 +1222,7 @@
       toolbarWatch.observe(navBar, { childList: true });
       cleanups.push(() => toolbarWatch.disconnect());
     }
-    cleanups.push(() => { for (const each of [velaButton, hubButton, downloadsButton, captureButton]) each.remove(); });
+    cleanups.push(() => { for (const each of [velaButton, hubButton, downloadsButton, readingButton, captureButton, siteButton]) each.remove(); });
 
     /* ---------- Address bar ---------- */
     // The open address bar is a top-layer popover; keep it on the field's own line, below Vela's tab row.
@@ -1173,6 +1266,7 @@
 
     renderTabs();
     root.setAttribute("vela-ready", "true");
+    if (!privateWindow) void VelaFirst.offer(window, openVela);
   }
 
   if (document.readyState === "complete") initialize();

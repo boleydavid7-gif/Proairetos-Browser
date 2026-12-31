@@ -6,13 +6,13 @@
 #
 #   scripts/vela-preview.sh                      start it on this screen
 #   scripts/vela-preview.sh --shot out.png       start it on a virtual screen (Xvfb) and save a picture after 15 s
-#   ZEN_VERSION=1.24.3b scripts/vela-preview.sh  another Zen release (Linux x86-64)
+#   ZEN_VERSION=1.28b scripts/vela-preview.sh  another Zen release (Linux x86-64)
 #
 # Needs curl, unzip, zip and python3; --shot also needs Xvfb and ImageMagick's import.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root="$PWD"
-version="${ZEN_VERSION:-1.24.3b}"
+version="${ZEN_VERSION:-1.28b}"
 work="$root/.vela-preview"
 shot=""
 if [ "${1:-}" = "--shot" ]; then shot="${2:?--shot needs a file name}"; fi

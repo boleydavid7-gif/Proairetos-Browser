@@ -49,7 +49,7 @@ class Vela:
             "network.captive-portal-service.enabled": False, "browser.sessionstore.resume_from_crash": False,
             # Automation turns the new tab page's own parts off; here it is what is looked at.
             "browser.newtabpage.activity-stream.testing.shouldInitializeFeeds": True,
-            "browser.tabs.inTitlebar": 1, "browser.aboutConfig.showWarning": False, **(prefs or {}),
+            "browser.tabs.inTitlebar": 1, "browser.aboutConfig.showWarning": False, "vela.first.done": True, **(prefs or {}),
         }
         (self.profile / "user.js").write_text("".join(f"user_pref({json.dumps(k)}, {json.dumps(v)});\n" for k, v in settings.items()))
         if session:

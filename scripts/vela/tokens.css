@@ -49,6 +49,9 @@
   --vela-window-button: 28px;
   --vela-window-button-inset: 10px;
 
+  /* The command bar. */
+  --vela-command-width: 640px;
+
   /* Corners: controls, cards and panels. A field that takes typing at the top of the window is a pill. */
   --vela-radius-small: 4px;
   --vela-radius: 6px;

@@ -386,6 +386,12 @@
 #vela-hub-button > .toolbarbutton-icon { fill: var(--vela-accent) !important; }
 #vela-downloads-button { list-style-image: url("vela-icons/downloads.svg"); }
 #vela-downloads-button[vela-busy] > .toolbarbutton-icon { fill: var(--vela-accent) !important; }
+#vela-reading-button { list-style-image: url("vela-icons/read.svg"); }
+#vela-site-button { list-style-image: url("vela-icons/sliders.svg"); }
+:root[vela] #vela-site-button:focus-visible { outline: var(--vela-focus-ring); outline-offset: -2px; }
+/* Zen's panel beside it keeps the extensions; what it has of the page and the site is in Vela's. */
+:root[vela] #zen-site-data-icon-button > image { list-style-image: url("vela-icons/extensions.svg") !important; }
+:root[vela] :is(#zen-site-data-header-screenshot, #zen-site-data-header-bookmark, #zen-site-data-reader-mode, .zen-site-data-section:has(> #zen-site-data-settings-list)) { display: none !important; }
 #vela-capture-button { list-style-image: url("vela-icons/capture.svg"); }
 :root[vela] #vela-capture-button:focus-visible { outline: var(--vela-focus-ring); outline-offset: -2px; }
 /* The space in use, by its own icon or first letter. */

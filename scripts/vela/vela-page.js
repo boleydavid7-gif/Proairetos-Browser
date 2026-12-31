@@ -8,6 +8,9 @@ const { VelaHome } = ChromeUtils.importESModule("chrome://browser/content/vela/V
 const { VelaSync } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaSync.sys.mjs");
 
 const { VelaHandoff } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaHandoff.sys.mjs");
+const { VelaReading } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaReading.sys.mjs");
+const { VelaKeys } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaKeys.sys.mjs");
+const { VelaFirst } = ChromeUtils.importESModule("chrome://browser/content/vela/VelaFirst.sys.mjs");
 const page = document.getElementById("page");
 const day = time => new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(time);
 const moment = time => new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(time);
@@ -120,22 +123,27 @@ async function proairetos() {
       row("Settings and Updates", null, button("Open settings", () => openPlace("/settings")))),
   ];
 }
-/** The system's default apps, which decide what opens a file or a link; Vela only asks for them. */
-function appsGroups(here) {
+/** Whether the system opens links in Vela, or null where it is not installed as one of its programs. */
+function defaultRow() {
   const gio = Cc["@mozilla.org/gio-service;1"]?.getService(Ci.nsIGIOService);
   let vela = null, now = null;
   try { vela = gio.createHandlerAppFromAppId("vela.desktop"); } catch { /* Not installed as a program of this device. */ }
   try { now = gio.getAppForURIScheme("https"); } catch { /* None chosen. */ }
+  if (!vela) return null;
+  const mine = Boolean(now && (now.id ?? now.name) === (vela.id ?? vela.name));
+  return row("Default browser", null, el("span", { class: "v-value" }, mine ? "Vela" : now?.name || "None"), !mine && button("Use Vela", () => {
+    try {
+      for (const scheme of ["http", "https"]) vela.setAsDefaultForURIScheme(scheme);
+      vela.setAsDefaultForMimeType("text/html");
+    } catch { say("Couldn’t change the default browser."); }
+    void draw();
+  }));
+}
+/** The system's default apps, which decide what opens a file or a link; Vela only asks for them. */
+function appsGroups(here) {
   const reader = VelaHandoff.defaultApp({ type: "application/pdf", name: "a.pdf" }), photos = VelaHandoff.defaultApp({ type: "image/png", name: "a.png" });
-  const mine = Boolean(vela && now && (now.id ?? now.name) === (vela.id ?? vela.name));
   return [group("Default apps",
-    vela && row("Default browser", null, el("span", { class: "v-value" }, mine ? "Vela" : now?.name || "None"), !mine && button("Use Vela", () => {
-      try {
-        for (const scheme of ["http", "https"]) vela.setAsDefaultForURIScheme(scheme);
-        vela.setAsDefaultForMimeType("text/html");
-      } catch { say("Couldn’t change the default browser."); }
-      void draw();
-    })),
+    defaultRow(),
     prefToggle("Open pictures and PDFs in the default app", "vela.open.defaultApps", true, { detail: [reader && `PDFs in ${reader.name}`, photos && `pictures in ${photos.name}`].filter(Boolean).join(", ") || "No other app is set for them.", disabled: !reader && !photos }),
     here && row("All default apps", null, button("Open settings", () => openPlace("/settings?system-settings=view:file-associations"))))];
 }
@@ -298,24 +306,118 @@ function siteDataGroup() {
   return el("section", { class: "v-group" }, el("h2", {}, "Data kept by sites"), card);
 }
 
+// ---------- Reading list and notes ----------
+const READING = { ready: "On", locked: "Your account is locked in ProairetOS.", "signed-out": "Sign in to ProairetOS to sync.", "no-mneme": "Add Mneme in ProairetOS to sync.", older: "This version of ProairetOS can’t sync these yet.", elsewhere: "Syncs in a ProairetOS session.", waiting: "Waiting for ProairetOS.", full: "There isn’t enough room on this device." };
+const readingToggle = () => prefToggle("Keep them in Mneme", "vela.reading.sync", false, { disabled: !VelaBridge.app && !VelaReading.status.on,
+  detail: VelaReading.status.on ? READING[VelaReading.status.state] ?? null : "They sync encrypted through your ProairetOS account. The saved text of pages stays on this device." });
+async function readingList() {
+  await VelaReading.ready();
+  const browser = browserWindow();
+  return [
+    group(null,
+      row("Pages to read", null, el("span", { class: "v-value" }, number(VelaReading.list("page").filter(each => !each.readAt).length)), button("Open", () => browser.velaShow("reading"))),
+      row("Notes", null, el("span", { class: "v-value" }, number(VelaReading.list("note").length)), button("Open", () => browser.velaShow("reading", { tab: "notes" }))),
+      prefToggle("Button in the toolbar", "vela.reading.button", false)),
+    group("Sync", readingToggle()),
+  ];
+}
+/** A saved page's own words, kept on this device. */
+async function savedText(id) {
+  await VelaReading.ready();
+  const entry = VelaReading.of(id), words = entry && await VelaReading.words(id);
+  if (!words) return [el("p", { class: "v-empty" }, "No saved text for this page.")];
+  document.title = words.title || entry.title;
+  const drawn = { h: text => el("h2", {}, text), p: text => el("p", {}, text), li: text => el("p", { class: "v-reading__item" }, text), pre: text => el("pre", {}, text) };
+  return [
+    el("div", { class: "v-bar" }, el("span", {}, [URL.parse(entry.url)?.host.replace(/^www\./, ""), words.by].filter(Boolean).join(", ")),
+      button(entry.readAt ? "Move to To read" : "Mark read", async () => { await VelaReading.change(id, { readAt: entry.readAt ? 0 : Date.now() }); void draw(); }),
+      button("Open page", () => browserWindow().openLinkIn(entry.url, "tab", { triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}) }))),
+    el("article", { class: "v-reading" }, ...words.parts.map(part => drawn[part.kind](part.text))),
+  ];
+}
+
+// ---------- Keyboard ----------
+function keyboard() {
+  const owner = browserWindow();
+  const keyButton = ({ id, name, text }) => {
+    const press = button(text || "None", () => {
+      press.toggleAttribute("data-listening", true);
+      press.textContent = "Press keys";
+    }, { class: "v-button v-key", "aria-label": `${name}: ${text || "none"}` });
+    const stop = () => { if (press.hasAttribute("data-listening")) { press.removeAttribute("data-listening"); press.textContent = text || "None"; } };
+    press.addEventListener("blur", stop);
+    press.addEventListener("keydown", event => {
+      if (!press.hasAttribute("data-listening")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.key === "Escape" && !event.ctrlKey && !event.altKey) { stop(); return; }
+      const value = VelaKeys.fromEvent(event);
+      if (!value) return;
+      const other = VelaKeys.taken(owner, id, value);
+      stop();
+      if (other?.reserved) { say("Vela can’t use those keys."); return; }
+      const take = () => { if (other) VelaKeys.clear(other.id); VelaKeys.set(id, value); void draw(); };
+      if (other) ask(press, `${other.name[0].toUpperCase()}${other.name.slice(1)} uses these keys. Use them for ${name} instead?`, "Replace", take); else take();
+    });
+    return press;
+  };
+  return [
+    ...VelaKeys.list(owner).map(([title, keys]) => group(title, ...keys.map(each => row(each.name, null,
+      each.changed && button("Reset", () => { VelaKeys.reset(each.id); void draw(); }, { class: "v-button v-button--quiet" }),
+      each.text && iconButton("close", `Remove the shortcut of ${each.name}`, () => { VelaKeys.clear(each.id); void draw(); }, { title: "Remove shortcut" }),
+      keyButton(each))))),
+    group(null, row("All shortcuts", null, button("Open", () => owner.switchToTabHavingURI("about:keyboard", true, { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() })))),
+  ];
+}
+
+// ---------- Shown once, in a new profile ----------
+async function welcome() {
+  const { can } = await VelaBridge.about();
+  const owner = browserWindow();
+  return [
+    group("Bring in", row("Bookmarks, passwords and history", "From another browser on this device, or a file.", button("Import", () => void VelaFirst.bringIn(owner)))),
+    group("Appearance", choice("Colors", "vela.theme.colors", "system", [["system", VelaBridge.app ? "ProairetOS" : "System"], ["vela", "Vela"]]), defaultRow()),
+    group("New tab page",
+      prefToggle("Shortcuts", NEW_TAB + "feeds.topsites", true),
+      prefToggle("Continue browsing", "vela.home.continue", false, { detail: "Tabs you closed lately and your last session, on this device." })),
+    VelaBridge.app && group("ProairetOS",
+      prefToggle("ProairetOS Hub in the toolbar", "vela.hub.show", true),
+      prefToggle("Capture in the address bar", "vela.capture.button", true),
+      can.includes("reading") && readingToggle(),
+      row("Sync", "Bookmarks, preferences and what you choose, through your ProairetOS account.", button("Choose", () => { location.hash = "sync"; }))),
+    group("Keyboard", ...[["vela-key-commands", "Commands and tabs"], ["focusURLBar", "Address bar"], ["key_restoreLastClosedTabOrWindowOrSession", "Reopen closed tab"]].filter(([id]) => VelaKeys.text(owner, id)).map(([id, name]) => row(name, null, el("kbd", {}, VelaKeys.text(owner, id))))),
+    el("div", { class: "v-bar" }, el("span"), button("All settings", () => { location.hash = "appearance"; }, { class: "v-button v-button--quiet" }),
+      button("Start browsing", () => { const tab = owner.gBrowser.selectedTab; owner.BrowserCommands.openTab(); owner.gBrowser.removeTab(tab); }, { class: "v-button v-button--main" })),
+  ];
+}
+
 // ---------- The page ----------
 const SECTIONS = {
   appearance: { name: "Appearance", icon: "palette", draw: appearance },
   tabs: { name: "Tabs and pages", icon: "split", draw: tabs },
   newtab: { name: "New tab page", icon: "new-tab", draw: newTab },
+  reading: { name: "Reading list and notes", icon: "read", draw: readingList },
+  keyboard: { name: "Keyboard shortcuts", icon: "keyboard", draw: keyboard },
   proairetos: { name: "ProairetOS", icon: "proairetos", draw: proairetos },
   sync: { name: "Sync", icon: "sync", draw: sync },
   security: { name: "Security and privacy", icon: "shield", draw: security },
+};
+/** Shown by address alone, without the list of places. */
+const ALONE = {
+  welcome: { name: "Welcome to Vela", draw: welcome },
+  read: { draw: () => savedText(location.hash.slice("#read/".length)) },
 };
 const places = document.getElementById("places");
 let shown = "";
 let drawing = 0;
 async function draw() {
   const wanted = location.hash.slice(1);
-  const id = Object.hasOwn(SECTIONS, wanted) ? wanted : Object.keys(SECTIONS)[0];
+  const lone = wanted.split("/")[0], alone = Object.hasOwn(ALONE, lone) ? ALONE[lone] : null;
+  const id = alone ? lone : Object.hasOwn(SECTIONS, wanted) ? wanted : Object.keys(SECTIONS)[0];
+  const section = alone ?? SECTIONS[id];
   const mine = (drawing += 1);
   for (const link of places.querySelectorAll("a")) link.toggleAttribute("aria-current", link.dataset.id === id);
-  const parts = await SECTIONS[id].draw();
+  const parts = await section.draw();
   if (mine !== drawing) return;
   const same = shown === id;
   const top = same ? page.scrollTop : 0;
@@ -323,7 +425,9 @@ async function draw() {
   const controls = () => [...page.querySelectorAll("button, input, select")];
   const held = same ? controls().indexOf(document.activeElement) : -1;
   page.toggleAttribute("data-same", same);
-  page.replaceChildren(el("h1", {}, SECTIONS[id].name), ...parts.filter(Boolean));
+  document.body.toggleAttribute("data-alone", Boolean(alone));
+  if (id !== "read") document.title = alone ? section.name : "Vela settings";
+  page.replaceChildren(el("h1", {}, section.name ?? document.title), ...parts.filter(Boolean));
   page.scrollTop = top;
   page.dataset.section = id;
   shown = id;
@@ -339,4 +443,5 @@ let soon = 0;
 const again = () => { if (shown && shown !== "security") { cancelAnimationFrame(soon); soon = requestAnimationFrame(() => void draw()); } };
 watchPref("vela.", again);
 watchPref(NEW_TAB, again);
+window.addEventListener("unload", VelaReading.onChange(() => { if (["reading", "welcome"].includes(shown)) again(); }), { once: true });
 void draw();

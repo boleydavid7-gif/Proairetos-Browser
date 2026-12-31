@@ -31,8 +31,17 @@
   account and sync, what is coming up, Quick Capture, recent downloads and another device's tabs. **Capture**, in the address
   bar and the page menu, saves a page or its selected words as Do, Remember, Make time or Thinking. The page menu also has
   Save to Mneme. Sync goes through the ProairetOS account, sealed, off until turned on, never from a private window.
-- **Vela settings** (`about:vela`): appearance, new tab page, ProairetOS, sync, and security and privacy from
-  Firefox's own records.
+- **This page**, first in the address bar: reader view, read aloud, read later, a note, screenshot, picture-in-picture,
+  translate, find and print, then the site's own zoom, light or dark, sound, autoplay, tracking protection and permissions
+  (`VelaSite.sys.mjs`). The button at the other end of the address bar holds the extensions.
+- **Commands and tabs** (Ctrl+K): open tabs in every space, spaces, the reading list, settings and what the browser can do.
+  Nothing typed there leaves the device.
+- **Reading list and notes**: pages to read and notes, kept in the profile and usable without an account. The words of a saved
+  article stay on this device for reading without a connection. With `vela.reading.sync` on they are also notes in Mneme.
+- **Keyboard shortcuts** can be changed in Vela settings; Firefox keeps them (`customKeys.json`).
+- **A new profile** is shown one page once: import, colors, default browser, new tab page and ProairetOS (`about:vela#welcome`).
+- **Vela settings** (`about:vela`): appearance, new tab page, reading list, keyboard shortcuts, ProairetOS, sync, and security
+  and privacy from Firefox's own records.
 
 Light: [docs/vela/vela-light.png](docs/vela/vela-light.png). Match system colors: [docs/vela/vela-system-colors.png](docs/vela/vela-system-colors.png).
 
@@ -115,6 +124,8 @@ The underlying preferences are also available in `about:config`:
 | `vela.home.continue`, `vela.home.devices`, `vela.home.wallpaper` | Continue browsing, another device's tabs, and the ProairetOS wallpaper, on the new tab page | `false` |
 | `vela.home.picture` | The person's own picture on the new tab page (`vela-background.jpg` in the profile), never synced | `false` |
 | `vela.search.proairetos` | ProairetOS's records and files among the address bar's results | `false` |
+| `vela.reading.sync`, `vela.reading.button` | Reading list and notes kept in Mneme too; their button in the toolbar | `false` |
+| `vela.first.done` | Set once the first page has been offered | `false` |
 | `vela.home.layout` | Where those widgets stand, their heights and the columns' widths, as arranged on the page | empty |
 | `vela.home.weather`, `.upcoming`, `.todo`, `.capture`, `.practices`, `.attention` | The widgets from ProairetOS on the new tab page: Weather, Your day, Today's to-do, Quick capture, Daily practices, Worth your attention (`scripts/vela/VelaWidgets.sys.mjs`) | `false` |
 | `vela.mods.findbar` | Find-in-page refinement | `true` |

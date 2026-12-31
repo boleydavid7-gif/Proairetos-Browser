@@ -248,3 +248,14 @@
 
 - name: zen.little-window.link-activation-method
   value: accel+alt+shift
+
+# The reading list and notes (scripts/vela/VelaReading.sys.mjs): kept in Mneme too, off until turned on; and a button for them.
+- name: vela.reading.sync
+  value: false
+
+- name: vela.reading.button
+  value: false
+
+# The page a new profile is shown once (scripts/vela/VelaFirst.sys.mjs).
+- name: vela.first.done
+  value: false

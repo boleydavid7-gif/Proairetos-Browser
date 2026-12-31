@@ -100,6 +100,17 @@ Vela keeps its own saved passwords: ProairetOS has no Passwords app to hand them
 Tabs, tab groups, names and icons are Zen's and Firefox's own and come back with the session. `VelaSpaces.sys.mjs` keeps the
 rest as references: a note, website addresses, capture ids and file paths. Files stay on the device; the others sync with the space.
 
+## Reading list and notes
+
+`VelaReading.sys.mjs`, profile file `vela-reading.json`; a saved article's words are plain text in `vela-reading/<id>.json` on this
+device, never markup and never sent. Sync is off until turned on. Then `want-reading` stands in the shared folder, ProairetOS writes
+`reading.json` (the notes made in Vela as Mneme has them, and no other), and each change here goes over as an ask
+(`what: "reading"`, `put` or `remove`). The later change wins. Entries put in one account are neither shown nor given to another.
+Mneme's records are sealed with the account's key before they leave a device. Nothing is kept from a private window.
+
+A flyout's page ends with the flyout: what should still run after it closes is a function of the window, given to
+`owner.setTimeout` as it is, never wrapped in one of the page's.
+
 ## Sync
 
 History is a kind of its own, off until turned on: the last 30 days, at most once every five minutes. Status comes from what the account

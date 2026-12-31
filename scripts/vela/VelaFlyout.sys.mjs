@@ -46,7 +46,13 @@ export class VelaFlyout {
     this.#browser.setAttribute("src", PAGE + name);
     anchor.setAttribute("open", "true");
     anchor.setAttribute("aria-expanded", "true");
-    const start = anchor.closest("#vela-tabstrip-lead");
+    const start = anchor.closest("#vela-tabstrip-lead, #vela-site-button");
+    // The command bar stands in the middle of the window, under the toolbar.
+    if (name === "commands") {
+      const { left, right } = anchor.getBoundingClientRect(), width = parseFloat(this.#window.getComputedStyle(this.#panel).getPropertyValue("--vela-command-width")) || 640;
+      this.#panel.openPopup(anchor, { position: "bottomleft topleft", x: Math.round(Math.max(0, (right - left - width) / 2)), y: 0 });
+      return;
+    }
     this.#panel.openPopup(anchor, { position: start ? "bottomleft topleft" : "bottomright topright" });
   }
   /** The page says how tall it is; it scrolls by itself past most of the window. */

@@ -346,6 +346,9 @@ async function latestDownloads(most, draw) {
 const PANELS = {
   spaces: ["Browsing spaces", workspaces], downloads: ["Downloads", downloads], devices: ["Tabs from other devices", devices],
   hub: ["ProairetOS", async () => (await import("chrome://browser/content/vela/vela-hub.js")).hub(panel, { onClose, latestDownloads })],
+  site: ["This page", async () => (await import("chrome://browser/content/vela/vela-site.js")).site(panel)],
+  reading: ["Reading list and notes", async () => (await import("chrome://browser/content/vela/vela-reading.js")).reading(panel, { onClose })],
+  commands: ["Commands and tabs", async () => (await import("chrome://browser/content/vela/vela-commands.js")).commands(panel, { privateWindow: isPrivate })],
   capture: ["Capture", async () => (await import("chrome://browser/content/vela/vela-capture.js")).capture(panel)],
 };
 followColors();
@@ -354,7 +357,7 @@ const [title, start] = PANELS[name] ?? PANELS.spaces;
 document.title = title;
 document.body.dataset.panel = name;
 panel.setAttribute("aria-label", title);
-if (!["hub", "capture"].includes(name)) panel.append(el("div", { class: "v-head v-head--page" }, el("h1", {}, title)));
+if (!["hub", "capture", "site", "commands"].includes(name)) panel.append(el("div", { class: "v-head v-head--page" }, el("h1", {}, title)));
 // The flyout is as tall as what it holds; past that the page scrolls.
 new ResizeObserver(() => flyout?.fit(panel.scrollHeight)).observe(panel);
 new MutationObserver(() => flyout?.fit(panel.scrollHeight)).observe(panel, { childList: true, subtree: true, attributes: true, characterData: true });
