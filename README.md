@@ -12,9 +12,9 @@
   move with the arrow keys; a right-click opens Firefox's own tab menu. **All tabs** at the end finds open and recently
   closed tabs. These are Firefox's real tabs: session restore, shortcuts and extensions work as before.
 - **Browsing spaces**, at the row's start: Zen's workspaces, each with its own tabs, name and icon.
-- **Toolbar**: the address bar, downloads while there are any, the ProairetOS Hub and the Vela button, whose menu has Home,
-  windows, Bookmarks, History, Downloads, Tabs from other devices, Extensions, what the page can do (Find, Translate, Print,
-  Save in this space) and the settings, each with its icon and key. What they open lies over the page.
+- **Toolbar**: the address bar, split view, downloads while there are any, the ProairetOS Hub and the browser's own menu, which
+  also holds Home, Tabs from other devices, Save page in this space, sending a page to a device, Install this website and
+  Vela's settings. What they open lies over the page.
 - **Split view**: two to four pages beside each other, from the toolbar button or by dragging a tab onto the page
   (`VelaSplit.sys.mjs`; the view is Zen's).
 - **Sleeping tabs**: a tab not looked at for two hours (Vela settings, Tabs and pages) is unloaded until opened. Pinned tabs,

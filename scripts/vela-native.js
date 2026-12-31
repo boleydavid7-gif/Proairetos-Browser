@@ -643,7 +643,7 @@
     const anchorOf = { spaces: () => spacesButton, hub: () => hubButton, capture: () => captureButton, downloads: () => downloadsButton };
     function show(name, data = null) {
       const wanted = anchorOf[name]?.();
-      flyout.toggle(name, wanted?.getBoundingClientRect().width ? wanted : velaButton, NAMES[name], data);
+      flyout.toggle(name, wanted?.getBoundingClientRect().width ? wanted : document.getElementById("PanelUI-menu-button"), NAMES[name], data);
     }
     // What its pages use.
     Object.assign(window, { velaFlyout: flyout, velaShow: show, velaSettings: openVela, velaOpen: (address, needs) => void send(address, needs) });
@@ -1005,8 +1005,8 @@
       const at = webPageURL(window.gBrowser.selectedBrowser.currentURI?.spec);
       menu.querySelector("#vela-menu-translate").disabled = !at || !Services.prefs.getBoolPref("browser.translations.enable", true) || TranslationsParent.isFullPageTranslationsRestrictedForPage(window.gBrowser);
     }, { signal });
-    menu.addEventListener("popupshowing", event => {
-      if (event.target !== menu || privateWindow) return;
+    function readMenu() {
+      if (privateWindow) return;
       void readAbilities();
       const page = webPageURL(window.gBrowser.selectedBrowser.currentURI?.spec);
       const part = id => document.getElementById(id) ?? menu.querySelector("#" + id);
@@ -1022,8 +1022,37 @@
         });
         return item;
       }));
-    }, { signal });
+    }
+    menu.addEventListener("popupshowing", event => { if (event.target === menu) readMenu(); }, { signal });
     velaButton.append(menu);
+    // The button is not shown: the browser's own menu has most of the same lines, and takes the ones only this one had.
+    velaButton.hidden = true;
+    const mainView = window.PanelUI?.mainView;
+    const ownRows = [];
+    function fillMainMenu() {
+      for (const row of ownRows.splice(0)) row.remove();
+      readMenu();
+      const row = (label, item) => {
+        const element = xul("toolbarbutton", { class: "subviewbutton", label });
+        // Once the browser's menu has closed, which would take a panel opened from it along.
+        element.addEventListener("command", () => window.setTimeout(() => item.doCommand(), 150));
+        ownRows.push(element);
+        return element;
+      };
+      const rows = ids => ids.flatMap(id => {
+        const item = menu.querySelector("#vela-menu-" + id);
+        if (!item || item.hidden) return [];
+        if (item.localName === "menu") return [...item.firstChild.children].map(device => row(`Send page to ${device.getAttribute("label")}`, device));
+        return [row(item.getAttribute("label"), item)];
+      });
+      const settings = mainView.querySelector("#appMenu-settings-button");
+      const put = elements => { if (settings) settings.before(...elements); else mainView.querySelector(".panel-subview-body")?.append(...elements); };
+      const line = xul("toolbarseparator");
+      ownRows.push(line);
+      put([...rows(["home", "devices", "space", "send", "install"]), line, ...rows(["settings", "security"])]);
+    }
+    mainView?.addEventListener("ViewShowing", fillMainMenu, { signal });
+    cleanups.push(() => { for (const row of ownRows) row.remove(); });
 
     const toolbarButton = (id, label, run) => {
       const element = xul("toolbarbutton", { id, class: "toolbarbutton-1 chromeclass-toolbar-additional", label, tooltiptext: label, "aria-haspopup": "dialog", "aria-expanded": "false", removable: "false" });

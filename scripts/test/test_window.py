@@ -64,7 +64,7 @@ class Window(unittest.TestCase):
                 with self.subTest(downloads=busy, width=width):
                     self.size(width)
                     out = self.js("""const box = s => document.querySelector(s).getBoundingClientRect(); const wide = innerWidth;
-                      const outside = ['#vela-spaces-button', '#vela-new-tab', '#vela-all-tabs-button', '#vela-minimize', '#vela-maximize', '#vela-close', '#back-button', '#urlbar', '#vela-hub-button', '#vela-menu-button', '#PanelUI-menu-button']
+                      const outside = ['#vela-spaces-button', '#vela-new-tab', '#vela-all-tabs-button', '#vela-minimize', '#vela-maximize', '#vela-close', '#back-button', '#urlbar', '#vela-hub-button', '#PanelUI-menu-button']
                         .filter(s => { const r = box(s); return !r.width || r.left < -0.5 || r.right > wide + 0.5 || r.bottom > innerHeight + 0.5; });
                       const tab = box('.vela-tab[selected]'), row = box('#vela-tabs'), page = gBrowser.selectedBrowser.getBoundingClientRect(), bar = box('#nav-bar');
                       const controls = ['#vela-new-tab', '#vela-all-tabs-button', '#vela-minimize', '#vela-maximize', '#vela-close'].map(box);
