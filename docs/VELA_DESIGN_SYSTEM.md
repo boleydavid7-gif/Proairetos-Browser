@@ -77,7 +77,7 @@ to a 712 px column and its shortcuts fill the rows that fit.
 
 ## The logo
 
-Vela's logo is the owner's picture (`scripts/vela-logo.png`, and `vela-logo-small.png` for 32 px and under, December 31, 2026): never redrawn, recolored or tinted, in any palette.
+Vela's logo is the owner's picture (`scripts/vela-logo.png`, and `vela-logo-small.png` for 32 px and under, December 31, 2026), drawn by `scripts/draw-vela-logo.py` with soft light in the manner of Firefox and Edge (no streaks, bright edges or rim): never recolored or tinted, in any palette, and redrawn only at the owner's word.
 `scripts/make-vela-logo.py` writes every size of it.
 
 ## Handing things over

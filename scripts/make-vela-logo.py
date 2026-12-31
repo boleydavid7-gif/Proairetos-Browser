@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Every picture of Vela's logo (the owner's choice, December 31, 2026): the owner's V ribbon in a ring, in ProairetOS's gold,
-brown and cream, on a dark disc. The pictures here are the source: never redrawn, recolored or traced.
+brown and cream, on a dark disc, as draw-vela-logo.py draws it. The pictures here are the source: never recolored.
 
     make-vela-logo.py    writes the rest from scripts/vela-logo.png and, for 32 px and under, scripts/vela-logo-small.png,
                          where the ribbon fills more of the disc (needs Pillow)
