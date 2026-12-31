@@ -14,6 +14,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       candidate: ${{ steps.compare.outputs.candidate }}
+      status: ${{ steps.compare.outputs.status }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,3 +63,32 @@ jobs:
           path: dist/*.deb
           if-no-files-found: ignore
           retention-days: 14
+  # One open issue says what is waiting, so neither a newer engine nor a failed try goes unseen. It is written to once a version.
+  tell:
+    needs: [check, candidate]
+    if: always() && (needs.check.result != 'success' || needs.check.outputs.status == '3')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CANDIDATE: ${{ needs.check.outputs.candidate }}
+          CHECK: ${{ needs.check.result }}
+          TRIED: ${{ needs.candidate.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="Vela needs an engine update"
+          zen=$(printf '%s' "${CANDIDATE:-null}" | jq -r '.zen // "none"')
+          if [ "$CHECK" != success ]; then what="The check for newer Zen and Firefox releases could not finish."
+          elif [ "$zen" = none ]; then what="Mozilla has released a newer Firefox. No Zen release is built on it yet."
+          elif [ "$TRIED" = success ]; then what="Zen $zen is out. Vela builds on it and passes its tests."
+          else what="Zen $zen is out. Vela does not build or pass its tests on it yet."; fi
+          body="$what"$'\n\n'"$RUN"
+          number=$(gh issue list --state open --search "in:title \"$title\"" --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")
+          if [ -z "$number" ]; then gh issue create --title "$title" --body "$body"
+          elif ! gh issue view "$number" --json body,comments --jq '.body, .comments[].body' | grep -qF "$what"; then gh issue comment "$number" --body "$body"; fi

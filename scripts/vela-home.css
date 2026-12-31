@@ -58,7 +58,7 @@ html, body, body.activity-stream {
 :root[vela-wallpaper] .vela-resume__head { width: fit-content; min-width: 0; margin-block-end: var(--vela-space-1); padding-block: 0; border-radius: var(--vela-radius); background: var(--vela-surface); }
 
 /* ---------- The page: one column, a third of the way down ---------- */
-main.newtab-main {
+.content-main > .content {
   box-sizing: border-box;
   display: flex !important;
   flex-direction: column;
@@ -70,18 +70,17 @@ main.newtab-main {
   margin: 0 !important;
   padding: max(var(--vela-space-10), 18vh) var(--vela-space-6) var(--vela-space-12) !important;
 }
-/* Firefox groups the shortcuts and its stories in a box of their own; without it they stand in the one column, with
- * what Vela adds between them and the stories last, as they go on for long. */
-main.newtab-main > .body-wrapper { display: contents !important; }
-main.newtab-main > *, main.newtab-main > .body-wrapper > * { box-sizing: border-box; width: min(100%, var(--page-width)) !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; }
-main.newtab-main > .body-wrapper > .layout-content-column { display: contents !important; }
-main.newtab-main > .body-wrapper > .layout-content-column > * { box-sizing: border-box; order: 1; width: fit-content !important; max-width: 100%; margin: 0 !important; padding-block-start: var(--vela-space-8) !important; }
+.content-main > .content > * { box-sizing: border-box; width: min(100%, var(--page-width)) !important; min-width: 0 !important; margin: 0 !important; padding: 0 !important; }
 /* The logo and the search field scroll with the page. Firefox pins them once it has scrolled a little (and puts the logo in
  * the corner beside stories), which took them out of the page and made it jump. */
-.activity-stream .outer-wrapper .search-wrapper { position: static !important; display: block !important; min-height: 0 !important; border: 0 !important; background: none !important; }
-.activity-stream .outer-wrapper .search-wrapper .search-inner-wrapper { min-height: 0 !important; }
-.activity-stream .outer-wrapper .logo-and-wordmark { position: relative !important; inset: auto !important; display: flex !important; }
-.outer-wrapper { padding: 0 !important; }
+.activity-stream .nova-outer-wrapper .search-wrapper { position: static !important; display: block !important; min-height: 0 !important; border: 0 !important; background: none !important; }
+.activity-stream .nova-outer-wrapper .search-wrapper .search-inner-wrapper { min-height: 0 !important; }
+.activity-stream .nova-outer-wrapper .logo-and-wordmark { position: relative !important; inset: auto !important; display: flex !important; }
+.nova-outer-wrapper, .nova-enabled.container { display: block !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+.sticky-search-sentinel, .nova-enabled.container > aside { display: none !important; }
+/* Stories, for whoever turns them on, go last: they go on for long. */
+.nova-enabled .content-full-width { display: block !important; width: min(100% - 2 * var(--vela-space-6), 1240px) !important; max-width: none !important; margin: 0 auto !important; }
+.nova-enabled .content-full-width:not(:has(.has-feed)) { height: 0; overflow: hidden; }
 
 /* ---------- The logo and the name ----------
  * One lockup over the search field: the mark, then "Vela" in the serif over "by ProairetOS". The mark is Vela's
@@ -131,8 +130,7 @@ content-search-handoff-ui {
 }
 
 /* ---------- Shortcuts ---------- */
-.body-wrapper { opacity: 1 !important; }
-.body-wrapper :is(.ds-layout, .ds-column, .ds-column-grid, .ds-column-grid > div, .ds-top-sites, .top-sites, .top-sites-list-wrapper) { display: block !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+.nova-enabled :is(.top-sites, .top-sites-list-wrapper) { display: block !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
 .top-sites-list {
   display: grid !important;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 88px), var(--tile))) !important;
@@ -181,18 +179,18 @@ content-search-handoff-ui {
 
 /* ---------- The widgets: what ProairetOS's Today shows ---------- */
 /* Three columns, wider than the shortcuts above, as Today's are. */
-main.newtab-main > .vela-widgets { display: grid; grid-template-columns: 1fr; position: relative; gap: var(--vela-space-3); padding-block-start: var(--vela-space-8) !important; }
-main.newtab-main > .vela-widgets > [data-column] { position: relative; display: flex; flex-direction: column; gap: var(--vela-space-3); min-width: 0; }
+.content-main > .content > .vela-widgets { display: grid; grid-template-columns: 1fr; position: relative; gap: var(--vela-space-3); padding-block-start: var(--vela-space-8) !important; }
+.content-main > .content > .vela-widgets > [data-column] { position: relative; display: flex; flex-direction: column; gap: var(--vela-space-3); min-width: 0; }
 @media (min-width: 760px) {
-  main.newtab-main > .vela-widgets[data-columns="2"], main.newtab-main > .vela-widgets[data-columns="3"] { grid-template-columns: minmax(0, var(--column-1, 1fr)) minmax(0, var(--column-2, 1fr)); }
-  main.newtab-main > .vela-widgets[data-columns="3"] > [data-column="2"] { grid-column: 1 / -1; flex-direction: row; align-items: flex-start; }
-  main.newtab-main > .vela-widgets[data-columns="3"] > [data-column="2"] > .vela-widget { flex: 1; min-width: 0; }
+  .content-main > .content > .vela-widgets[data-columns="2"], .content-main > .content > .vela-widgets[data-columns="3"] { grid-template-columns: minmax(0, var(--column-1, 1fr)) minmax(0, var(--column-2, 1fr)); }
+  .content-main > .content > .vela-widgets[data-columns="3"] > [data-column="2"] { grid-column: 1 / -1; flex-direction: row; align-items: flex-start; }
+  .content-main > .content > .vela-widgets[data-columns="3"] > [data-column="2"] > .vela-widget { flex: 1; min-width: 0; }
 }
 @media (min-width: 1100px) {
-  main.newtab-main > .vela-widgets[data-columns="2"] { width: 880px !important; max-width: none !important; align-self: center !important; justify-self: center !important; margin-inline: 0 !important; }
-  main.newtab-main > .vela-widgets[data-columns="3"] { width: min(1240px, 100vw - 80px) !important; max-width: none !important; align-self: center !important; justify-self: center !important; margin-inline: 0 !important; grid-template-columns: minmax(0, var(--column-1, 1fr)) minmax(0, var(--column-2, 1fr)) minmax(0, var(--column-3, 1fr)); }
-  main.newtab-main > .vela-widgets[data-columns="3"] > [data-column="2"] { grid-column: auto; flex-direction: column; align-items: stretch; }
-  main.newtab-main > .vela-widgets[data-columns="3"] > [data-column="2"] > .vela-widget { flex: none; }
+  .content-main > .content > .vela-widgets[data-columns="2"] { width: 880px !important; max-width: none !important; align-self: center !important; justify-self: center !important; margin-inline: 0 !important; }
+  .content-main > .content > .vela-widgets[data-columns="3"] { width: min(1240px, 100vw - 80px) !important; max-width: none !important; align-self: center !important; justify-self: center !important; margin-inline: 0 !important; grid-template-columns: minmax(0, var(--column-1, 1fr)) minmax(0, var(--column-2, 1fr)) minmax(0, var(--column-3, 1fr)); }
+  .content-main > .content > .vela-widgets[data-columns="3"] > [data-column="2"] { grid-column: auto; flex-direction: column; align-items: stretch; }
+  .content-main > .content > .vela-widgets[data-columns="3"] > [data-column="2"] > .vela-widget { flex: none; }
 }
 /* Arranging. A card is carried by its title; the line shows where it would go. */
 .vela-widget { position: relative; box-sizing: border-box; display: flex; flex-direction: column; }
@@ -202,7 +200,7 @@ main.newtab-main > .vela-widgets > [data-column] { position: relative; display: 
 .vela-widget__body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: thin; }
 .vela-widget.is-lifted { z-index: 3; box-shadow: var(--vela-float); pointer-events: none; }
 .is-arranging, .is-arranging * { cursor: grabbing !important; }
-main.newtab-main > .vela-widgets.is-arranging > [data-column] { min-height: var(--vela-space-12); border-radius: var(--vela-radius-card); outline: 1px dashed var(--vela-edge); outline-offset: var(--vela-space-half); }
+.content-main > .content > .vela-widgets.is-arranging > [data-column] { min-height: var(--vela-space-12); border-radius: var(--vela-radius-card); outline: 1px dashed var(--vela-edge); outline-offset: var(--vela-space-half); }
 .vela-drop { position: absolute; z-index: 2; inset: 0 auto auto 0; border-radius: var(--vela-radius-pill); background: var(--vela-accent); pointer-events: none; }
 .vela-edge { position: absolute; z-index: 1; inset: auto var(--vela-space-3) calc(-1 * var(--vela-space-2)); height: var(--vela-space-3); cursor: ns-resize; }
 .vela-divider { display: none; position: absolute; z-index: 1; inset-block: 0; inset-inline-end: calc(-1 * var(--vela-space-3)); width: var(--vela-space-3); cursor: ew-resize; }
@@ -285,18 +283,29 @@ main.newtab-main > .vela-widgets.is-arranging > [data-column] { min-height: var(
 .vela-widget .vela-day__later { display: flex; justify-content: space-between; margin-block-start: var(--vela-space-2); padding: var(--vela-space-2) var(--vela-space-2) 0; border-block-start: 1px solid var(--vela-hairline); }
 /* With widgets the page starts higher and its head is one line (the logo beside the search field, the shortcuts lower),
  * so more of them are in view. */
-main.newtab-main:has(> .vela-widgets) { padding-block-start: var(--vela-space-6) !important; }
-main.newtab-main > .vela-widgets { padding-block-start: var(--vela-space-4) !important; }
-main.newtab-main:has(> .vela-widgets) .top-site-outer :is(.top-site-button, .top-site-inner), main.newtab-main:has(> .vela-widgets) .top-site-outer.add-button-tile { min-height: 0 !important; }
-main.newtab-main:has(> .vela-widgets) .top-site-outer .top-site-button, main.newtab-main:has(> .vela-widgets) .top-site-outer.add-button-tile { gap: var(--vela-space-2); min-height: 76px !important; padding: var(--vela-space-3) var(--vela-space-2) var(--vela-space-2) !important; }
+.content-main > .content:has(> .vela-widgets) { padding-block-start: var(--vela-space-6) !important; }
+.content-main > .content > .vela-widgets { padding-block-start: var(--vela-space-4) !important; }
+.content-main > .content:has(> .vela-widgets) .top-site-outer :is(.top-site-button, .top-site-inner), .content-main > .content:has(> .vela-widgets) .top-site-outer.add-button-tile { min-height: 0 !important; }
+.content-main > .content:has(> .vela-widgets) .top-site-outer .top-site-button, .content-main > .content:has(> .vela-widgets) .top-site-outer.add-button-tile { gap: var(--vela-space-2); min-height: 76px !important; padding: var(--vela-space-3) var(--vela-space-2) var(--vela-space-2) !important; }
 @media (min-width: 760px) {
-  :root:has(main.newtab-main > .vela-widgets) { --mark: 44px; --name-h: 32px; --byline-h: 9px; }
-  main.newtab-main:has(> .vela-widgets) .search-wrapper { display: flex !important; align-items: center; gap: var(--vela-space-5); padding-block-end: var(--vela-space-4) !important; }
-  main.newtab-main:has(> .vela-widgets) .logo-and-wordmark-wrapper { flex: none; width: auto !important; }
-  main.newtab-main:has(> .vela-widgets) .logo-and-wordmark { margin: 0 !important; }
-  main.newtab-main:has(> .vela-widgets) .logo-and-wordmark .wordmark { gap: var(--vela-space-1); }
-  main.newtab-main:has(> .vela-widgets) .logo-and-wordmark::after { inset-block-start: calc(50% + (var(--name-h) + 4px - var(--byline-h)) / 2); }
-  main.newtab-main:has(> .vela-widgets) .search-inner-wrapper { flex: 1; min-width: 0; max-width: none !important; }
+  :root:has(.content-main > .content > .vela-widgets) { --mark: 44px; --name-h: 32px; --byline-h: 9px; }
+  .content-main > .content:has(> .vela-widgets) {
+    --lockup: calc(var(--mark) + var(--lockup-gap) + var(--name-h) * 1664 / 736);
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) var(--lockup) minmax(0, calc(var(--page-width) - var(--lockup) - var(--vela-space-5))) minmax(0, 1fr);
+    align-content: start;
+    align-items: center;
+    justify-items: center;
+    column-gap: var(--vela-space-5);
+  }
+  .content-main > .content:has(> .vela-widgets) > * { grid-column: 1 / -1; }
+  .content-main > .content:has(> .vela-widgets) > .logo-and-wordmark-wrapper { grid-column: 2; width: auto !important; }
+  .content-main > .content:has(> .vela-widgets) > .search-wrapper { grid-column: 3; width: 100% !important; padding: 0 !important; }
+  .content-main > .content:has(> .vela-widgets) > .top-sites { margin-block-start: var(--vela-space-4) !important; }
+  .content-main > .content:has(> .vela-widgets) .logo-and-wordmark { margin: 0 !important; }
+  .content-main > .content:has(> .vela-widgets) .logo-and-wordmark .wordmark { gap: var(--vela-space-1); }
+  .content-main > .content:has(> .vela-widgets) .logo-and-wordmark::after { inset-block-start: calc(50% + (var(--name-h) + 4px - var(--byline-h)) / 2); }
+  .content-main > .content:has(> .vela-widgets) .search-inner-wrapper { max-width: none !important; }
 }
 /* An app's mark, the small glyphs, the practices and what each app holds. */
 .vela-mark, .vela-glyph { flex: none; width: var(--vela-icon); height: var(--vela-icon); background: currentColor; mask: center / contain no-repeat; }
@@ -350,8 +359,10 @@ main.newtab-main:has(> .vela-widgets) .top-site-outer .top-site-button, main.new
 .vela-glyph[data-glyph="picture"] { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.500 4.500h13a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1zM5 17l4.500-4.500 3.500 3.500 2.500-2.500L19 17M14.500 9h.01'/%3E%3C/svg%3E"); }
 .vela-glyph[data-glyph="desktop"] { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.500 5h15a1 1 0 0 1 1 1v9.500a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM12 16.500V20M8 20h8'/%3E%3C/svg%3E"); }
 
+/* Opaque, as everything that lies over the page. */
+.customize-menu.nova-enabled { background: linear-gradient(var(--vela-surface), var(--vela-surface)), var(--vela-window) !important; }
 /* Their switches, in Customize. Firefox's own widgets are off, so its section would be a heading alone. */
-.customize-menu .widgets-section { display: none !important; }
+.customize-menu :is(.widgets-section, #widgets-section, .divider) { display: none !important; }
 .customize-menu moz-toggle { --toggle-background-color-pressed: var(--vela-accent) !important; --toggle-background-color-pressed-hover: var(--color-accent-primary-hover) !important; --toggle-background-color-pressed-active: var(--color-accent-primary-active) !important; --toggle-border-color-pressed: transparent !important; --toggle-dot-background-color-on-pressed: var(--vela-accent-ink) !important; }
 #vela-choices { padding: var(--vela-space-4) 0; }
 #vela-choices h2 { margin: 0 0 var(--vela-space-2); color: var(--vela-text); font: var(--vela-strong) var(--vela-body)/var(--vela-body-line) var(--vela-font); }
@@ -364,7 +375,7 @@ main.newtab-main:has(> .vela-widgets) .top-site-outer .top-site-button, main.new
 #vela-choices input:focus-visible { outline: var(--vela-focus-ring); outline-offset: 2px; }
 
 /* ---------- Continue browsing ---------- */
-main.newtab-main > .vela-resume { padding-block-start: var(--vela-space-8) !important; }
+.content-main > .content > .vela-resume { padding-block-start: var(--vela-space-8) !important; }
 .vela-resume__head { display: flex; align-items: center; min-height: var(--vela-control); padding: 0 var(--vela-space-3) var(--vela-space-1); }
 .vela-resume h2 { flex: 1; margin: 0; font: var(--vela-strong) var(--vela-body)/var(--vela-body-line) var(--vela-font); }
 .vela-resume ul { margin: 0; padding: var(--vela-space-1); border: 1px solid var(--vela-hairline); border-radius: var(--vela-radius-card); background: var(--vela-surface); list-style: none; }
@@ -383,10 +394,10 @@ main.newtab-main > .vela-resume { padding-block-start: var(--vela-space-8) !impo
 .vela-resume__host { flex: 0 1 auto; max-width: 40%; overflow: hidden; color: var(--vela-muted); font-size: var(--vela-caption); text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- Customize ---------- */
-.personalize-button { box-sizing: border-box; display: grid !important; place-items: center; width: var(--vela-control-large) !important; height: var(--vela-control-large) !important; padding: 0 !important; border: 1px solid var(--vela-hairline) !important; border-radius: var(--vela-radius) !important; background: var(--vela-surface) !important; box-shadow: none !important; color: var(--vela-text) !important; transition: background-color var(--vela-fast) !important; }
-.personalize-button > label { display: none !important; }
-.personalize-button:hover { background: color-mix(in srgb, var(--vela-surface), var(--vela-text) 5%) !important; }
-.personalize-button:focus-visible { outline: var(--vela-focus-ring) !important; outline-offset: 2px; }
+.open-customization-button::part(button) { box-sizing: border-box; display: grid; place-items: center; width: var(--vela-control-large); min-width: 0; height: var(--vela-control-large); min-height: 0; padding: 0; border: 1px solid var(--vela-hairline); border-radius: var(--vela-radius); background: var(--vela-surface); box-shadow: none; color: var(--vela-text); transition: background-color var(--vela-fast); }
+.open-customization-button::part(moz-button-label) { display: none; }
+.open-customization-button:hover::part(button) { background: color-mix(in srgb, var(--vela-surface), var(--vela-text) 5%); }
+.open-customization-button:focus-visible::part(button) { outline: var(--vela-focus-ring); outline-offset: 2px; }
 
 /* ---------- New shortcut and Edit shortcut: Firefox's dialog, as a dialog of Vela's ---------- */
 .modalOverlayOuter { background: var(--vela-scrim) !important; }
@@ -422,7 +433,7 @@ main.newtab-main > .vela-resume { padding-block-start: var(--vela-space-8) !impo
 /* ---------- Smaller windows ---------- */
 @media (max-width: 760px), (max-height: 620px) {
   :root { --mark: 64px; --name-h: 46px; --byline-h: 12px; --lockup-gap: var(--vela-space-1); --tile: 88px; }
-  main.newtab-main { padding: max(var(--vela-space-6), 8vh) var(--vela-space-4) var(--vela-space-10) !important; }
+  .content-main > .content { padding: max(var(--vela-space-6), 8vh) var(--vela-space-4) var(--vela-space-10) !important; }
   .logo-and-wordmark { margin-block-end: var(--vela-space-6) !important; }
   .search-wrapper { padding-block-end: var(--vela-space-6) !important; }
 }
@@ -435,7 +446,7 @@ main.newtab-main > .vela-resume { padding-block-start: var(--vela-space-8) !impo
 
 /* The page comes in once, as one. */
 @media (prefers-reduced-motion: no-preference) {
-  main.newtab-main { animation: vela-in var(--vela-slow) var(--vela-ease); }
+  .content-main > .content { animation: vela-in var(--vela-slow) var(--vela-ease); }
 }
 @keyframes vela-in { from { opacity: 0; translate: 0 8px; } }
 @media (forced-colors: active) {

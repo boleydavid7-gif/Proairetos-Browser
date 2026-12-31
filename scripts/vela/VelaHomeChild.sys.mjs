@@ -651,7 +651,7 @@ export class VelaHomeChild extends JSWindowActorChild {
     const { document } = this;
     // Always in this order, whichever arrived first.
     const wanted = ["widgets", "resume", "device"].map(id => this.#sections.get(id)).filter(Boolean);
-    const main = document.querySelector("main.newtab-main");
+    const main = document.querySelector(".content-main > .content");
     if (main) {
       this.#drawChoices();
       this.#drawBackground();
@@ -661,7 +661,7 @@ export class VelaHomeChild extends JSWindowActorChild {
     }
     if (this.#wait) return;
     this.#wait = new this.contentWindow.MutationObserver(() => {
-      if (!document.querySelector("main.newtab-main")) return;
+      if (!document.querySelector(".content-main > .content")) return;
       this.#wait.disconnect();
       this.#wait = null;
       this.#place();

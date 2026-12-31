@@ -177,8 +177,9 @@ async function iconOf(href) {
   }
 }
 /** The newest closed tabs of the windows that are not private, one a page. */
-async function closedTabs() {
-  const tabs = lazy.SessionStore.getClosedTabData({ private: false, closedTabsFromAllWindows: true }).sort((a, b) => b.closedAt - a.closedAt);
+export async function closedTabs(window) {
+  // Firefox takes the window in front for the private or not of it, so it is told which window, and every tab is looked at too.
+  const tabs = lazy.SessionStore.getClosedTabData({ sourceWindow: window, closedTabsFromAllWindows: true }).filter(tab => !tab.state?.isPrivate).sort((a, b) => b.closedAt - a.closedAt);
   const found = new Map();
   for (const tab of tabs) {
     const page = lastPage(tab);
@@ -228,7 +229,7 @@ export class VelaHomeParent extends JSWindowActorParent {
   }
   async #what() {
     const tabs = on(CONTINUE) && !this.#private;
-    const resume = tabs ? { tabs: await closedTabs(), session: lazy.SessionStore.canRestoreLastSession } : null;
+    const resume = tabs ? { tabs: await closedTabs(this.browsingContext.topChromeWindow), session: lazy.SessionStore.canRestoreLastSession } : null;
     const wallpaper = !(on(WALLPAPER) || on(OWN)) || !picture ? null : picture.at === this.#given ? { at: picture.at } : picture;
     this.#given = wallpaper?.at ?? 0;
     const device = on(DEVICES) && !this.#private ? await deviceTabs() : null;

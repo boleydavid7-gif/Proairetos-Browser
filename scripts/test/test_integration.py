@@ -268,7 +268,7 @@ class Integration(unittest.TestCase):
     def test_the_settings_page_shows_only_what_it_read(self):
         self.vela.js(OPEN, "about:vela#security")
         text = self.vela.wait("const d = window.testTab.linkedBrowser.contentDocument; return d?.querySelector('#page h1') && !/Reading…/.test(d.body.innerText) && d.body.innerText", "the page")
-        for words in ("Security and privacy", "Firefox 160", "0 trackers blocked in the last 7 days", "Not checked", "Website permissions", "Data kept by sites"):
+        for words in ("Security and privacy", f"Firefox {(APP / 'platform.ini').read_text().split('Milestone=')[1].split()[0]}", "0 trackers blocked in the last 7 days", "Not checked", "Website permissions", "Data kept by sites"):
             self.assertIn(words, text)
         self.assertNotRegex(text, r"undefined|NaN|\[object|null")
         self.vela.can("answer", vela={"state": "available", "version": "9.9-vela1", "at": int(time.time() * 1000)})

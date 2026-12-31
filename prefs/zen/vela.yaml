@@ -228,3 +228,23 @@
 # Translation shows its mark in the address bar; its panel opens by itself only when chosen in Vela settings, Tabs and pages.
 - name: browser.translations.automaticallyPopup
   value: false
+
+# Zen 1.28's parts Vela leaves off: integrations that read Gmail, Google Calendar, Notion and Figma with the person's own
+# sign-ins, and a second toolbar over the page. Links keep the clicks they had: Alt for a glance, Shift for a new window.
+- name: zen.integrations.enabled
+  value: false
+
+- name: zen.browser-toolbar.enabled
+  value: false
+
+- name: zen.developer-mode.show-callout
+  value: false
+
+- name: zen.glance.activation-modifiers
+  value: alt
+
+- name: zen.splitView.link-activation-method
+  value: accel+alt
+
+- name: zen.little-window.link-activation-method
+  value: accel+alt+shift

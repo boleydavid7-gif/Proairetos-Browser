@@ -345,7 +345,7 @@ class Window(unittest.TestCase):
         path = json.dumps(str(Path(__file__).with_name("wallpaper.jpg")))
         try:
             self.js(f"await IOUtils.copy({path}, PathUtils.join(PathUtils.profileDir, 'vela-background.jpg')); gBrowser.selectedTab = gBrowser.addTrustedTab('about:newtab'); await sleep(1500)")
-            self.vela.page("document.querySelector('.personalize-button').click(); return 1")
+            self.vela.page("document.querySelector('.open-customization-button').click(); return 1")
             self.js("await sleep(700)")
             self.vela.page("document.querySelector('#vela-background [data-id=picture]').click(); return 1")
             self.js("await sleep(900)")
@@ -427,7 +427,7 @@ class Window(unittest.TestCase):
         out = self.js("""const b = other.gBrowser, tab = b.addTab(args[0] + '/secret-page', { triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}) });
           await sleep(900); b.removeTab(tab); await sleep(300);
           const open = async name => { other.velaFlyout.close(); await sleep(150); other.velaShow(name); await sleep(700); return other.velaFlyout.page.body.innerText; };
-          return { closed: JSON.stringify(SessionStore.getClosedTabData({ private: false, closedTabsFromAllWindows: true })), workspaces: await open('spaces'), devices: await open('devices'),
+          return { closed: JSON.stringify(await ChromeUtils.importESModule('chrome://browser/content/vela/VelaHome.sys.mjs').closedTabs(window)), workspaces: await open('spaces'), devices: await open('devices'),
             lead: other.document.getElementById('vela-tabstrip-lead').hidden, hub: other.document.getElementById('vela-hub-button').hidden };""", self.site.url)
         self.assertNotIn("secret-page", out["closed"])
         self.assertIn("Private windows", out["workspaces"])

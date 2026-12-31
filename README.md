@@ -65,7 +65,7 @@ scripts/vela-preview.sh                  # on this screen
 scripts/vela-preview.sh --shot out.png   # on a virtual screen, saving a picture
 ```
 
-The preview downloads the official Zen release Vela is based on (1.24.3b; `ZEN_VERSION` picks another) into
+The preview downloads the official Zen release Vela is based on (1.28b; `ZEN_VERSION` picks another) into
 `.vela-preview/`. It puts Vela into a copy of that release's app archive the way the build does, and starts it with
 Vela's settings in its own profile. Use it to check a change to the look in seconds; the full build is still the
 real thing.
