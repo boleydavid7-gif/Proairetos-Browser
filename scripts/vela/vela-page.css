@@ -220,3 +220,10 @@ body[data-alone] { grid-template-columns: minmax(0, 1fr); }
 #page[data-section="welcome"] > h1 { padding-block-start: var(--vela-space-10); }
 .v-key { min-width: 96px; }
 .v-key[data-listening] { border-color: var(--vela-accent); }
+
+.v-install { padding-block-end: var(--vela-space-4); }
+.v-install .v-field { flex: none; width: 100%; }
+.v-install-site, .v-install-pin { display: flex; align-items: center; gap: var(--vela-space-3); }
+.v-install-site bdi { overflow-wrap: anywhere; }
+.v-install-site .v-tile { overflow: hidden; }
+.v-install-pin { justify-content: space-between; }

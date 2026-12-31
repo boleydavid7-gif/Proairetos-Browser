@@ -50,7 +50,7 @@ class Handoff(unittest.TestCase):
         seen = []
         self.vela.can("answer")
         self.vela.js("window.dispatchEvent(new Event('activate')); await sleep(300)")
-        self.vela.can("answer", "websites")
+        self.vela.can("answer", "websites", "website-options")
         try:
             # Use a secure address without contacting a site outside the test.
             self.vela.js("""
@@ -60,9 +60,22 @@ class Handoff(unittest.TestCase):
             self.vela.wait("""return PanelUI.mainView.querySelector('[label="Install this website"]')?.getClientRects().length""", "Install this website")
             self.assertEqual(self.vela.js("""return [...PanelUI.mainView.querySelectorAll('toolbarbutton')].map(b => b.label)
               .filter(label => ['New Blank Window', 'New Little Window', 'Vela settings', 'Security and privacy', 'Settings'].includes(label))"""), ["Settings"])
+            def show_dialog():
+                self.vela.js("""PanelUI.mainView.querySelector('[label="Install this website"]').doCommand(); PanelUI.hide()""")
+                self.vela.wait("return !!velaFlyout.page?.querySelector('#site-badge')", "website editor")
+            show_dialog()
+            self.vela.js("velaFlyout.page.querySelector('.v-actions button').click(); await sleep(350)")
+            self.assertFalse(list(self.vela.shared.glob("ask-*.json")))
+            self.vela.js("await PanelUI.show(); await sleep(350)")
+            show_dialog()
             self.answer({"done": True}, seen)
-            self.vela.js("""PanelUI.mainView.querySelector('[label="Install this website"]').doCommand()""")
+            self.vela.js("""const d = velaFlyout.page;
+              d.querySelector('#site-name').value = 'Study desk';
+              d.querySelector('#site-badge').value = '📚';
+              d.querySelector('[role=switch]').click();
+              d.querySelector('button[type=submit]').click()""")
             self.vela.wait("""return gNotificationBox.getNotificationWithValue('vela-notice')?.messageText?.textContent.includes('App Center')""", "installation confirmation")
+            self.assertEqual([(item["name"], item["badge"], item["pinned"]) for item in seen], [("Study desk", "📚", False)])
             self.assertEqual([(item["what"], item["url"]) for item in seen], [("website", "https://example.org/app")])
         finally:
             self.vela.js("PanelUI.hide(); delete installBrowser.currentURI; delete window.installBrowser")

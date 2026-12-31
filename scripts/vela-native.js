@@ -646,7 +646,7 @@
 
     /* ---------- The flyout (VelaFlyout.sys.mjs) ---------- */
     const flyout = new VelaFlyout(window, { xul, cleanup: run => cleanups.push(run) });
-    const NAMES = { spaces: "Browsing spaces", hub: "ProairetOS", capture: "Capture", downloads: "Downloads", devices: "Tabs from other devices", site: "This page", reading: "Reading list and notes", commands: "Commands and tabs" };
+    const NAMES = { install: "Install website", spaces: "Browsing spaces", hub: "ProairetOS", capture: "Capture", downloads: "Downloads", devices: "Tabs from other devices", site: "This page", reading: "Reading list and notes", commands: "Commands and tabs" };
     const anchorOf = { spaces: () => spacesButton, hub: () => hubButton, capture: () => captureButton, downloads: () => downloadsButton, site: () => siteButton, reading: () => readingButton, commands: () => navBar };
     function show(name, data = null) {
       const wanted = anchorOf[name]?.();
@@ -1014,17 +1014,29 @@
       const page = webPageURL(window.gBrowser.selectedBrowser.currentURI?.spec);
       return page?.protocol === "https:" ? page : null;
     }
-    async function installWebsite() {
+    function installWebsite() {
       const page = installablePage();
       if (!page) return;
-      const name = window.gBrowser.selectedBrowser.contentTitle?.trim().slice(0, 80) || page.host;
-      say(`Installing ${name}…`);
-      try {
-        say((await VelaHandoff.website(name, page.href)) ?? `${name} is in the dock and App Center.`);
-      } catch (error) {
-        console.warn("Vela: website installation failed", error);
-        say("Couldn’t install this website. Try again.");
-      }
+      if (page.href.length > 2048) { say("This address is too long to install. Try the site’s home page."); return; }
+      const browser = window.gBrowser.selectedBrowser;
+      const name = browser.contentTitle?.trim().slice(0, 80) || page.host;
+      const submit = async (title, badge, pinned) => {
+        if (!Services.prefs.getBoolPref("vela.proairetos.websites", true)) return;
+        say(`Installing ${title}…`);
+        try {
+          const error = await VelaHandoff.website(title, page.href, { badge, pinned });
+          say(error ?? (pinned ? `${title} is in the dock and App Center.` : `${title} is in App Center.`));
+        } catch (error) {
+          console.warn("Vela: website installation failed", error);
+          say("Couldn’t install this website. Try again.");
+        }
+      };
+      // Let the application menu close first. Keep the original address through confirmation.
+      window.setTimeout(() => {
+        if (browser === window.gBrowser.selectedBrowser && installablePage()?.href === page.href) {
+          show("install", { name, host: page.host, url: page.href, options: abilities.includes("website-options"), submit });
+        }
+      }, 150);
     }
     function readMenu() {
       if (privateWindow) return;

@@ -343,7 +343,43 @@ async function latestDownloads(most, draw) {
   return () => void all.removeView(view);
 }
 
+function installWebsite() {
+  if (isPrivate || !flyout.data) return;
+  const { name, host, url, options, submit } = flyout.data;
+  const title = el("input", { class: "v-field", id: "site-name", value: name, maxlength: 80, required: true, autocomplete: "off" });
+  const badge = el("input", { class: "v-field", id: "site-badge", maxlength: 12, placeholder: "Emoji or initials", autocomplete: "off" });
+  const pin = el("input", { type: "checkbox", checked: true, role: "switch" });
+  const tile = el("span", { class: "v-tile", "aria-hidden": "true" });
+  const favicon = el("img", { src: "page-icon:" + url, width: 24, height: 24, alt: "" });
+  favicon.addEventListener("error", () => { if (tile.contains(favicon)) tile.replaceChildren(icon("page")); });
+  const install = el("button", { type: "submit", class: "v-button v-button--main" }, "Install");
+  const preview = () => {
+    const text = badge.value.trim();
+    tile.replaceChildren(text || favicon);
+    install.disabled = !title.value.trim();
+  };
+  title.addEventListener("input", preview);
+  badge.addEventListener("input", preview);
+  preview();
+  panel.append(el("form", { class: "v-form v-install", onsubmit: event => {
+    event.preventDefault();
+    if (install.disabled || !title.value.trim()) return;
+    install.disabled = true;
+    void submit(title.value.trim(), badge.value.trim(), pin.checked);
+    flyout.close();
+  } },
+    el("div", { class: "v-install-site" }, tile, el("bdi", { title: url }, host)),
+    el("label", { class: "v-label" }, "Name", title),
+    options && el("label", { class: "v-label" }, "Icon", badge, el("small", { class: "v-quiet" }, "Leave blank to use the website icon.")),
+    options && el("label", { class: "v-install-pin" }, "Pin to dock", pin),
+    !options && empty("Update ProairetOS to show saved sites in App Center and customize their icons."),
+    el("div", { class: "v-actions" }, button("Cancel", () => flyout.close()), install)));
+  title.focus();
+  title.select();
+}
+
 const PANELS = {
+  install: ["Install website", installWebsite],
   spaces: ["Browsing spaces", workspaces], downloads: ["Downloads", downloads], devices: ["Tabs from other devices", devices],
   hub: ["ProairetOS", async () => (await import("chrome://browser/content/vela/vela-hub.js")).hub(panel, { onClose, latestDownloads })],
   site: ["This page", async () => (await import("chrome://browser/content/vela/vela-site.js")).site(panel)],
