@@ -82,7 +82,7 @@ real thing.
 ## Install on ProairetOS or Ubuntu
 
 ```bash
-scripts/package-vela-deb.sh              # makes dist/vela_<zen version>+vela<n>_amd64.deb in about two minutes
+scripts/package-vela-deb.sh              # makes dist/vela_<version>_amd64.deb in about two minutes
 sudo apt install ./dist/vela_*_amd64.deb
 ```
 
@@ -92,7 +92,8 @@ settings, the Vela name in English and Vela's icons. It installs to `/opt/vela` 
 in the application menu and the system's browser choices, and has no updater of its own: a newer package brings the
 update. The code changes that only a source build carries (Settings without the mods store link, Share entries
 hidden) are covered by settings that point those services at addresses that never resolve. The **Vela package**
-workflow builds it from the Actions tab; a `vela-<version>` tag attaches it to a release.
+workflow builds it from the Actions tab; a `vela-<version>` tag attaches it to a release. Vela's own version is in
+`scripts/vela-version` (`1.0-beta1`, then `1.0`); give each release a new one.
 
 ## Build on Ubuntu
 

@@ -19,6 +19,8 @@ const moment = time => new Intl.DateTimeFormat(undefined, { dateStyle: "medium",
 const group = (title, ...rows) => el("section", { class: "v-group" }, title && el("h2", {}, title), el("div", { class: "v-card" }, ...rows));
 const row = (title, detail, ...end) => el("div", { class: "v-row" }, el("div", { class: "v-row__text" }, el("span", {}, title), detail && el("small", {}, detail)), ...end);
 const fact = (title, value) => row(title, null, el("span", { class: "v-value" }, value));
+/** Vela's package version as a person reads it: `1:1.0~beta1` is 1.0 beta, `1:1.0~beta2` 1.0 beta 2, `1:1.0` 1.0. */
+const versionWords = version => (version ?? "").replace(/^\d+:/, "").replace(/~beta1$/, " beta").replace(/~beta(\d+)$/, " beta $1");
 const NOT_READ = "Couldn’t read this.";
 
 function toggle(title, { detail, on, set, disabled }) {
@@ -225,10 +227,10 @@ function updateGroup(version, about) {
   const checked = about.vela;
   const words = !checked || typeof checked.at !== "number" ? "Not checked"
     : checked.state === "current" ? `Up to date, checked ${moment(checked.at)}`
-      : checked.state === "available" && typeof checked.version === "string" ? `${checked.version.slice(0, 60)} is available`
+      : checked.state === "available" && typeof checked.version === "string" ? `${versionWords(checked.version.slice(0, 60))} is available`
         : `Couldn’t be checked, ${moment(checked.at)}`;
   return group("Vela",
-    ...(version ? [fact("Version", version.package || `Preview of ${version.engine}`), fact("Browser engine", `Firefox ${version.firefox}`)] : [fact("Version", NOT_READ)]),
+    ...(version ? [fact("Version", versionWords(version.package) || `Preview of ${version.engine}`), fact("Browser engine", `Firefox ${version.firefox}`)] : [fact("Version", NOT_READ)]),
     row("Updates", words, VelaBridge.app && button("Open Updates", () => openPlace("/settings?system-settings=system-updates"))));
 }
 

@@ -6,8 +6,10 @@
 # own updater is turned off by policy.
 #
 #   scripts/package-vela-deb.sh [out dir]           default: dist/
-#   VELA_REVISION=2 scripts/package-vela-deb.sh      a second package of the same Zen release
 #
+# Vela's own version is in scripts/vela-version: 1.0-beta1, then 1.0, 1.0.1, 1.1. Every release needs a new one. The
+# package's version has an epoch (1:1.0~beta1), since Vela's first packages were numbered after Zen (1.28b-vela18) and
+# would sort above 1.0 for good; the file's name leaves it out, and ProairetOS's computer.cjs (velaVersion) puts it back.
 # Needs curl, unzip, zip, python3, rsvg-convert (librsvg2-bin), dpkg-deb and node.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -17,8 +19,9 @@ for tool in curl unzip zip python3 rsvg-convert dpkg-deb sha256sum node; do
   command -v "$tool" >/dev/null || { echo "Missing: $tool" >&2; exit 1; }
 done
 read -r zen sum < <(python3 -c 'import json;d=json.load(open("scripts/vela-release.json"));print(d["zen"],d["sha256"])')
-revision="${VELA_REVISION:-1}"
-version="${zen}-vela${revision}"
+own="$(cat scripts/vela-version)"
+[[ "$own" =~ ^[1-9][0-9]*\.[0-9]+(\.[0-9]+)?(-beta[1-9][0-9]*)?$ ]] || { echo "scripts/vela-version is not a version: $own" >&2; exit 1; }
+version="1:${own/-beta/~beta}"
 work="$root/.vela-package"
 stage="$work/stage"
 rm -rf "$stage"; mkdir -p "$work" "$out"
@@ -172,7 +175,7 @@ rm -rf "$work/original"; mkdir -p "$work/original"
 tar -xJf "$tarball" -C "$work/original" zen/omni.ja zen/browser/omni.ja
 python3 scripts/vela-overlay.py scripts "$work/original/zen" "$app"
 rm -rf "$work/original"
-deb="$out/vela_${version}_amd64.deb"
+deb="$out/vela_${own}_amd64.deb"
 dpkg-deb --root-owner-group -Zxz --build "$stage" "$deb" >/dev/null
 rm -rf "$stage"
 echo "Made $deb"

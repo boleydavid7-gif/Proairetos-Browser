@@ -146,7 +146,8 @@ for (const text of [installer, preview]) {
 }
 assert.ok(deb.includes('vela-overlay.py window') && deb.includes('vela-overlay.py brand') && deb.includes('DisableAppUpdate'),
   'the .deb puts Vela in like the preview, brands it and turns the release\'s updater off');
-assert.ok(deb.includes('version="${zen}-vela${revision}"'), 'package versions advance in the published -vela Debian version series');
+// ProairetOS works the package's version out from the file's name (velaVersion in its computer.cjs): change both together.
+assert.ok(deb.includes('version="1:${own/-beta/~beta}"') && deb.includes('deb="$out/vela_${own}_amd64.deb"'), 'the package\'s version has the epoch that puts it after the ones numbered after Zen');
 assert.ok(installer.includes('vela-home begin'), 'the new tab sheet is replaced, not added again, on a second run');
 assert.ok(installer.includes('vela-surfaces.css') && preview.includes('vela-surfaces.css') && installer.includes('vela-overlay.py places'), 'menus, panels and Firefox\'s own sidebar panels are styled in the build too');
 

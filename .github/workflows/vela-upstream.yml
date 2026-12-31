@@ -51,7 +51,7 @@ jobs:
           CANDIDATE: ${{ needs.check.outputs.candidate }}
         run: |
           printf '%s\n' "$CANDIDATE" > scripts/vela-release.json
-          VELA_REVISION=0 scripts/package-vela-deb.sh dist
+          scripts/package-vela-deb.sh dist
           sudo apt-get install -y -q ./dist/vela_*_amd64.deb
           echo "Built on Firefox $(python3 scripts/vela-upstream.py engine /opt/vela)." >> "$GITHUB_STEP_SUMMARY"
       - name: Try it in the real browser

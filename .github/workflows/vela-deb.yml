@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: "Release to make, e.g. vela-1.24.3b-1 (leave empty to build only)"
+        description: "Release to make, vela- and scripts/vela-version, e.g. vela-1.0-beta1 (leave empty to build only)"
         required: false
         default: ""
   push:
@@ -34,11 +34,8 @@ jobs:
           IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/vela-') || inputs.release != '' }}
         run: |
           if [ "$IS_RELEASE" = true ]; then
-            zen=$(python3 -c 'import json; print(json.load(open("scripts/vela-release.json"))["zen"])')
-            prefix="vela-$zen-"
-            case "$RELEASE_NAME" in "$prefix"*) revision=${RELEASE_NAME#"$prefix"} ;; *) echo "Release must match pinned Zen version: $prefix" >&2; exit 1 ;; esac
-            [[ "$revision" =~ ^[1-9][0-9]*$ ]] || { echo "Invalid package revision" >&2; exit 1; }
-            export VELA_REVISION="$revision"
+            own="vela-$(cat scripts/vela-version)"
+            [ "$RELEASE_NAME" = "$own" ] || { echo "The release must be named $own, after scripts/vela-version." >&2; exit 1; }
           fi
           scripts/package-vela-deb.sh dist
           dpkg-deb -f dist/*.deb Version
@@ -88,6 +85,6 @@ jobs:
             test "$(gh release view "$NAME" --json isDraft --jq .isDraft)" = true || { echo "Published releases are immutable; use a new revision." >&2; exit 1; }
             gh release upload "$NAME" "$deb" "$deb.sig"
           else
-            gh release create "$NAME" "$deb" "$deb.sig" --target "$GITHUB_SHA" --title "Vela ${NAME#vela-}" \
+            gh release create "$NAME" "$deb" "$deb.sig" --target "$GITHUB_SHA" --title "Vela $(echo "${NAME#vela-}" | sed -E 's/-beta1$/ beta/; s/-beta/ beta /')" \
               --notes "Vela for ProairetOS and Ubuntu (amd64). Install with: sudo apt install ./$(basename "$deb")"
           fi
