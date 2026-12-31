@@ -8,6 +8,7 @@ unpacked app archive (omni.ja) or on the release folder:
   vela-overlay.py places  <sidebar.css>                 Firefox's Bookmarks and History panels (window does it too)
   vela-overlay.py dialogs <zen-theme.css>               every dialog's buttons (window does it too)
   vela-overlay.py pages   <out.css>                     the browser's own pages and dialogs (window does it too)
+  vela-overlay.py sites   <omni dir>                    A window of its own for an installed website (the toolkit's archive)
   vela-overlay.py brand   <omni dir>                    English strings and brand names read Vela (keys untouched)
   vela-overlay.py prefs   <out file> [user|default]     Vela's settings as user.js or a defaults file
   vela-overlay.py icons   <release dir>                 The window icons drawn from vela.svg (needs rsvg-convert)
@@ -111,6 +112,25 @@ def window(omni: Path, home: Path) -> None:
         text = sheet.read_text()
         if "/* vela-home */" not in text:
             sheet.write_text(text + "\n/* vela-home */\n" + css)
+
+
+def sites(omni: Path) -> None:
+    """Installed websites in windows of their own: `vela --vela-site …`, taken by Firefox's handler for such windows."""
+    handler = omni / "moz-src/browser/components/taskbartabs/TaskbarTabsCmd.sys.mjs"
+    s = handler.read_text() if handler.is_file() else ""
+    if "VelaSites" in s:
+        return
+    anchor = "  handle(aCmdLine) {\n"
+    if s.count(anchor) != 1:
+        raise SystemExit("The command line of a website's own window was not found in this Zen release.")
+    handler.write_text(s.replace(anchor, anchor + """    if (
+      ChromeUtils.importESModule(
+        "chrome://browser/content/vela/VelaSites.sys.mjs"
+      ).VelaSites.handle(aCmdLine)
+    ) {
+      return;
+    }
+"""))
 
 
 def _inject_home_css(text: str, css: str) -> str:
@@ -456,6 +476,8 @@ if __name__ == "__main__":
         preferences(Path(args[0]))
     elif command == "window":
         window(Path(args[0]), Path(args[1]))
+    elif command == "sites":
+        sites(Path(args[0]))
     elif command == "dialogs":
         dialogs(Path(args[0]))
     elif command == "pages":

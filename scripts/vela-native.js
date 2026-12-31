@@ -50,6 +50,13 @@
     if (root.getAttribute("windowtype") !== "navigator:browser") return;
     // Pop-ups opened without a toolbar keep Firefox's plain window.
     if (root.getAttribute("chromehidden")?.includes("toolbar")) return;
+    // An installed website's own window has none of what follows.
+    if (root.hasAttribute("taskbartab")) {
+      ChromeUtils.importESModule(VELA + "VelaSites.sys.mjs").VelaSites.dress(window);
+      const stop = VelaPalette.follow(window);
+      window.addEventListener("unload", stop, { once: true });
+      return;
+    }
     if (document.getElementById("vela-tabstrip")) return;
     const toolbox = document.getElementById("navigator-toolbox");
     const appWrapper = document.getElementById("zen-main-app-wrapper");

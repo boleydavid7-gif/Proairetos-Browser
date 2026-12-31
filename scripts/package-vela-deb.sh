@@ -50,6 +50,8 @@ for archive in "$app/browser/omni.ja" "$app/omni.ja"; do
   (cd "$unpacked" && unzip -q "$archive" 2>/dev/null) || true
   if [ "$archive" = "$app/browser/omni.ja" ]; then
     python3 scripts/vela-overlay.py window "$unpacked" "$work/vela-home.css"
+  else
+    python3 scripts/vela-overlay.py sites "$unpacked"
   fi
   python3 scripts/vela-overlay.py brand "$unpacked"
   python3 scripts/vela-overlay.py debrand "$unpacked"
@@ -62,6 +64,8 @@ python3 scripts/vela-overlay.py icons "$app"
 # The release's own description (read by about:support and crash reports) names Vela.
 sed -i -e 's/^Vendor=.*/Vendor=ProairetOS/' -e 's/^Name=.*/Name=Vela/' -e '/^SourceRepository=/d' -e '/^\[AppUpdate\]/,$d' "$app/application.ini"
 mkdir -p "$app/browser/defaults/preferences" "$app/distribution"
+# Says that this Vela opens an installed website in a window of its own (ProairetOS's computer.cjs looks for it).
+: > "$app/site-windows"
 python3 scripts/vela-overlay.py prefs "$app/browser/defaults/preferences/vela-prefs.js" default
 # The installed version, shown in Vela settings beside the last update check.
 printf 'pref("vela.package.version", "%s");\n' "$version" >> "$app/browser/defaults/preferences/vela-prefs.js"

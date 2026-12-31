@@ -93,6 +93,11 @@ Only on the person's press, never from a private window, and only what this Proa
 | A picture or PDF | the system's default app for it, whichever that is | `VelaHandoff.defaultApp` |
 | A page | another device of the account | `VelaSync.send` |
 
+An installed website opens in a window of its own (`scripts/vela/VelaSites.sys.mjs`): the page under the desktop's title bar, with no tabs,
+toolbar or menus. ProairetOS starts it with `vela --vela-site <id> --vela-site-url <address> --vela-site-name <name>` where the package holds
+`/opt/vela/site-windows`. The window is Firefox's own for one site (`:root[taskbartab]`), so session restore, new tabs and links leave it
+alone, and its app id is `vela-site-<id>`. A page of another site shows whose it is, with Back to the app. Tests: `scripts/test/test_sites.py`.
+
 Vela keeps its own saved passwords: ProairetOS has no Passwords app to hand them to.
 
 ## Browsing spaces

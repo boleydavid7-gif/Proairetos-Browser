@@ -680,7 +680,9 @@ export class VelaHomeChild extends JSWindowActorChild {
 
   async #wallpaper(picture) {
     const { document, contentWindow: window } = this;
-    const root = document.documentElement;
+    const root = document?.documentElement;
+    // The tab went on to another page while the wallpaper was asked for.
+    if (!root) return;
     if (!picture) {
       if (this.#address) window.URL.revokeObjectURL(this.#address);
       this.#address = null;

@@ -525,3 +525,52 @@
   .vela-tab-corner { display: none !important; }
   .vela-tab:not([selected]):hover, .vela-icon-button:hover { color: HighlightText; forced-color-adjust: none; }
 }
+
+/* ---------- An installed website's window (VelaSites.sys.mjs): the page, and the desktop's title bar ---------- */
+:root[taskbartab] {
+  min-width: 320px !important;
+
+  /* Kept in the document, clipped to nothing: questions about the camera or notifications hang from its address field. */
+  & #navigator-toolbox {
+    position: fixed !important;
+    inset: 0 0 auto 0 !important;
+    width: auto !important;
+    clip-path: inset(100%) !important;
+    pointer-events: none !important;
+  }
+  & #zen-tabbox-wrapper { margin: 0 !important; }
+  & :is(#zen-sidebar-top-buttons, #zen-sidebar-foot-buttons, #zen-sidebar-splitter, #sidebar-box, #sidebar-splitter, #zen-appcontent-navbar-wrapper) {
+    display: none !important;
+  }
+}
+#taskbar-tabs-button { display: none !important; }
+#vela-site-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  box-sizing: border-box;
+  height: 36px;
+  padding-inline: 12px 6px;
+  background: var(--vela-layer);
+  color: var(--vela-text);
+  border-bottom: 1px solid var(--vela-hairline);
+
+  &[hidden] { display: none; }
+  & > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; }
+  & > button {
+    appearance: none;
+    flex: none;
+    height: 28px;
+    padding-inline: 10px;
+    border: 0;
+    border-radius: var(--vela-radius);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+
+    &:hover { background: var(--vela-hover); }
+    &:active { background: var(--vela-press); }
+    &:focus-visible { outline: 2px solid var(--vela-focus); outline-offset: -2px; }
+  }
+}

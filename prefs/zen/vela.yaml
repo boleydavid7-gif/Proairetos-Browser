@@ -259,3 +259,8 @@
 # The page a new profile is shown once (scripts/vela/VelaFirst.sys.mjs).
 - name: vela.first.done
   value: false
+
+# An installed website's own window (scripts/vela/VelaSites.sys.mjs). Session restore brings the tabs of the last window
+# back when Vela was started, or left open, only for such a window. Firefox's own button for it is hidden.
+- name: browser.taskbarTabs.enabled
+  value: true
