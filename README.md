@@ -13,7 +13,14 @@
   closed tabs. These are Firefox's real tabs: session restore, shortcuts and extensions work as before.
 - **Browsing spaces**, at the row's start: Zen's workspaces, each with its own tabs, name and icon.
 - **Toolbar**: the address bar, downloads while there are any, the ProairetOS Hub and the Vela button, whose menu has Home,
-  Bookmarks, History, Downloads, Tabs from other devices, Extensions and the settings. What they open lies over the page.
+  windows, Bookmarks, History, Downloads, Tabs from other devices, Extensions, what the page can do (Find, Translate, Print,
+  Save in this space) and the settings, each with its icon and key. What they open lies over the page.
+- **Split view**: two to four pages beside each other, from the toolbar button or by dragging a tab onto the page
+  (`VelaSplit.sys.mjs`; the view is Zen's).
+- **Sleeping tabs**: a tab not looked at for two hours (Vela settings, Tabs and pages) is unloaded until opened. Pinned tabs,
+  tabs playing sound or in a call, sites that may send notifications and pages with something typed stay loaded
+  (`VelaSleep.sys.mjs`).
+- **Address results** by kind: the best match, open tabs, bookmarks and history, search (`VelaResults.sys.mjs`).
 - **New tab page**: the logo, a search field and shortcuts. **Continue browsing** (tabs closed lately), another
   device's tabs, what is coming up and the **ProairetOS wallpaper** are off until chosen. No news, ads or sponsored shortcuts.
 - **Colors**: the system's light or dark scheme and accent; in a ProairetOS session the palette chosen there. Vela's own
@@ -39,7 +46,7 @@ Every measure, color and motion comes from one system: [docs/VELA_DESIGN_SYSTEM.
 | `scripts/vela/tokens.css` | The design system's values; the other `scripts/vela-*.css` sheets read them |
 | `scripts/test/` | Tests in the real browser: `scripts/test/run.sh <patched release>` |
 | `scripts/vela-home.css` | The new tab page; `build-vela-home.py` puts the logo and wordmark inside it |
-| `scripts/vela-logo.png`, `vela*.svg`, `vela-wordmark.svg`, `vela-icons/` | Logo (the owner's picture; `make-vela-logo.py` writes every size of it), wordmark (drawn by `make-vela-wordmark.py`), line icons |
+| `scripts/vela-logo.png`, `vela*.svg`, `vela-wordmark.svg`, `vela-icons/` | Logo (the owner's V ribbon in ProairetOS's gold, brown and cream; `make-vela-logo.py` writes every size of it), wordmark (drawn by `make-vela-wordmark.py`), line icons |
 | `scripts/fonts/` | EB Garamond for the wordmark (SIL Open Font License, `OFL-EB-Garamond.txt`) |
 | `prefs/zen/vela.yaml` | Vela's settings and the new tab shortcuts |
 | `configs/branding/` | App icons and About-window art |

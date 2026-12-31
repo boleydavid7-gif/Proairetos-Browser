@@ -23,10 +23,16 @@
   const { VelaHandoff } = ChromeUtils.importESModule(VELA + "VelaHandoff.sys.mjs");
   const { VelaSpaces, spaceLetters } = ChromeUtils.importESModule(VELA + "VelaSpaces.sys.mjs");
   const { VelaHub } = ChromeUtils.importESModule(VELA + "VelaHub.sys.mjs");
+  const { VelaSplit } = ChromeUtils.importESModule(VELA + "VelaSplit.sys.mjs");
+  const { VelaSleep } = ChromeUtils.importESModule(VELA + "VelaSleep.sys.mjs");
+  const { VelaResults } = ChromeUtils.importESModule(VELA + "VelaResults.sys.mjs");
+  const { PageThumbs } = ChromeUtils.importESModule("resource://gre/modules/PageThumbs.sys.mjs");
   const { VelaPalette, mirrorColors } = ChromeUtils.importESModule(VELA + "VelaPalette.sys.mjs");
   // Before any tab loads, so an about:vela tab left open last time comes back.
   VelaPages.register();
   VelaHome.register();
+  VelaSleep.start();
+  VelaResults.start();
 
   function webPageURL(spec) {
     if (!spec || spec.length > 8192) return null;
@@ -135,13 +141,38 @@
     const items = new Map();
     const HOME_NAME = "Vela";
 
-    // A lightweight hover card: no network fetches, page activation or screenshot capture.
-    const hoverPanel = xul("panel", { id: "vela-tab-hover", type: "arrow", noautofocus: "true", "aria-hidden": "true" });
+    // Pointing at a tab: its name, address and state, with a small picture of the page as it stands. The picture is drawn from
+    // the loaded page, kept in this window's memory only, and never made in a private window.
+    const windowIsPrivate = root.hasAttribute("privatebrowsingmode");
+    const pictures = new Map();
+    const PICTURES_KEPT = 24;
+    const canPicture = tab => !windowIsPrivate && Services.prefs.getBoolPref("vela.tabs.hoverPicture", true) && !tab.selected && /^https?:/.test(urlOf(tab));
+    /** The page's picture into the card: the last one at once, then as the page is now. */
+    async function drawPicture(tab) {
+      const page = urlOf(tab), kept = pictures.get(tab);
+      const place = canvas => { if (hoverPicture.firstChild !== canvas) hoverPicture.replaceChildren(canvas); hoverPicture.hidden = false; };
+      hoverPicture.hidden = true;
+      if (!canPicture(tab)) return;
+      if (kept?.page === page) place(kept.canvas);
+      if (!tab.linkedPanel || tab.hasAttribute("busy")) return;
+      const canvas = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+      canvas.width = 520;
+      canvas.height = 292;
+      let drawn = false;
+      try { drawn = await PageThumbs.captureTabPreviewThumbnail(tab.linkedBrowser, canvas) !== false; } catch { /* The page went away while it was drawn. */ }
+      if (!drawn || tab.closing || urlOf(tab) !== page) return;
+      pictures.delete(tab);
+      pictures.set(tab, { page, canvas });
+      if (pictures.size > PICTURES_KEPT) pictures.delete(pictures.keys().next().value);
+      if (hoveredItem && hoveredItem === items.get(tab)) place(canvas);
+    }
+    const hoverPanel = xul("panel", { id: "vela-tab-hover", type: "arrow", noautohide: "true", noautofocus: "true", "aria-hidden": "true" });
     const hoverBody = xul("vbox", { class: "vela-tab-hover-body" });
     const hoverTitle = xul("label", { class: "vela-tab-hover-title", crop: "end" });
     const hoverHost = xul("label", { class: "vela-tab-hover-host", crop: "end" });
     const hoverStatus = xul("label", { class: "vela-tab-hover-status", crop: "end" });
-    hoverBody.append(hoverTitle, hoverHost, hoverStatus);
+    const hoverPicture = xul("hbox", { class: "vela-tab-hover-picture", hidden: "true" });
+    hoverBody.append(hoverPicture, hoverTitle, hoverHost, hoverStatus);
     hoverPanel.append(hoverBody);
     (document.getElementById("mainPopupSet") || root).append(hoverPanel);
     let hoverTimer = 0;
@@ -170,6 +201,8 @@
         if (tab.hasAttribute("muted")) state.push("Muted");
         else if (tab.hasAttribute("soundplaying")) state.push("Playing audio");
         if (tab.hasAttribute("busy")) state.push("Loading");
+        if (tab.hasAttribute("pending")) state.push("Sleeping");
+        void drawPicture(tab);
         hoverStatus.setAttribute("value", state.join(" · "));
         hoverStatus.hidden = !state.length;
         hoverPanel.openPopup(item, "after_start", 0, 4);
@@ -177,7 +210,7 @@
     }
     watchPref("vela.tabs.hoverPreview", () => { dismissTabHover(); scheduleTabs(); });
     window.addEventListener("blur", dismissTabHover, { signal });
-    cleanups.push(() => { dismissTabHover(); hoverPanel.remove(); });
+    cleanups.push(() => { dismissTabHover(); pictures.clear(); hoverPanel.remove(); });
 
     function makeItem(tab) {
       const item = xul("hbox", { class: "vela-tab", role: "tab" });
@@ -229,6 +262,7 @@
       item.toggleAttribute("vela-home", home);
       item.toggleAttribute("pinned", tab.pinned);
       item.toggleAttribute("busy", tab.hasAttribute("busy"));
+      item.toggleAttribute("vela-asleep", tab.hasAttribute("pending") && !selected);
       // A container's tab carries its color, by Firefox's own class for it, and its name in what is read out.
       const container = tab.userContextId ? ContextualIdentityService.getPublicIdentityFromId(tab.userContextId) : null;
       const color = container && /^[a-z]+$/.test(container.color) ? `identity-color-${container.color}` : "";
@@ -282,7 +316,7 @@
       const wanted = new Set(tabs);
       const groups = groupsShown(tabs);
       for (const [tab, item] of items) {
-        if (!wanted.has(tab)) { items.delete(tab); leave(item); }
+        if (!wanted.has(tab)) { items.delete(tab); if (tab.closing) pictures.delete(tab); leave(item); }
       }
       let previous = null;
       const put = chip => {
@@ -298,9 +332,10 @@
         if (next !== item) tabsBox.insertBefore(item, next);
         previous = item;
         item.toggleAttribute("vela-grouped", Boolean(tab.group));
-        item.style.setProperty("--vela-group", tab.group ? groupColor(tab.group) : "");
+        item.style.setProperty("--vela-group", !tab.group ? "" : tab.group.hasAttribute("split-view-group") ? "var(--vela-accent)" : groupColor(tab.group));
       }
       for (const chip of groups.get(null) ?? []) put(chip);
+      splitButton.toggleAttribute("vela-on", Boolean(split.of(window.gBrowser.selectedTab)));
       const selected = items.get(window.gBrowser.selectedTab);
       // Background loading and audio events must not yank the strip away from the user.
       if (selected && selected !== lastSelectedItem && !dragState) selected.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -339,6 +374,15 @@
       window.addEventListener("TabSwitchDone", () => window.requestAnimationFrame(stay), { once: true, signal });
     }
 
+    /* ---------- Split view (VelaSplit.sys.mjs) ---------- */
+    const split = new VelaSplit(window, { xul, tabs: visibleTabs, isHome, icon: tab => { const image = tab.getAttribute("image") || ""; return TRUSTED_ICON.test(image) ? image : ""; } });
+    const splitButton = xul("toolbarbutton", { id: "vela-split-button", class: "toolbarbutton-1 chromeclass-toolbar-additional", type: "menu", label: "Split view", tooltiptext: "Split view", removable: "false" });
+    splitButton.append(split.menu);
+    const showSplitButton = () => { splitButton.hidden = !Services.prefs.getBoolPref("vela.tabs.splitButton", true); };
+    showSplitButton();
+    watchPref("vela.tabs.splitButton", showSplitButton);
+    cleanups.push(() => { split.putAway(); splitButton.remove(); });
+
     /* ---------- Tab groups ----------
      * Firefox's own groups, drawn in this row: a group's name before its first tab, in the group's color. A press folds the
      * group; its tabs, name and color come back with the session. Firefox's editor hangs from Zen's hidden row, so naming
@@ -363,6 +407,21 @@
       let chip = chips.get(group);
       if (!chip) {
         chip = xul("hbox", { class: "vela-group", role: "button", tabindex: "-1" });
+        // A split view is a group of its own to Firefox: its mark opens the split view's menu.
+        if (group.hasAttribute("split-view-group")) {
+          chip.classList.add("vela-group--split");
+          chip.append(xul("image", { class: "vela-group-icon" }));
+          for (const [name, text] of [["aria-label", "Split view"], ["tooltiptext", "Split view"], ["aria-haspopup", "menu"]]) chip.setAttribute(name, text);
+          const open = event => {
+            if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            if (!group.tabs.includes(window.gBrowser.selectedTab)) window.gBrowser.selectedTab = group.tabs[0];
+            split.menu.openPopup(chip, "after_start", 0, 4);
+          };
+          for (const name of ["click", "contextmenu", "keydown"]) chip.addEventListener(name, open);
+          chips.set(group, chip);
+          return chip;
+        }
         chip.append(xul("label", { class: "vela-group-name" }));
         const fold = () => { group.collapsed = !group.collapsed; scheduleTabs(); };
         chip.addEventListener("click", event => { if (event.button === 0 && !event.target.closest("input")) fold(); });
@@ -370,6 +429,7 @@
         chip.addEventListener("contextmenu", event => { event.preventDefault(); groupMenu.group = group; groupMenu.openPopupAtScreen(event.screenX, event.screenY, true, event); });
         chips.set(group, chip);
       }
+      if (chip.classList.contains("vela-group--split")) return chip;
       const count = group.tabs.length;
       chip.style.setProperty("--vela-group", groupColor(group));
       chip.firstChild.setAttribute("value", (group.label || "Group") + (group.collapsed ? ` ${count}` : ""));
@@ -443,7 +503,7 @@
       };
     }
 
-    // Drag a tab sideways to move it among the others.
+    // Drag a tab sideways to move it among the others, or down onto the page to stand beside the one shown there.
     tabsBox.addEventListener("wheel", event => {
       if (event.ctrlKey || event.metaKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY) || tabsBox.scrollWidth <= tabsBox.clientWidth) return;
       const scale = event.deltaMode === 1 ? 24 : event.deltaMode === 2 ? tabsBox.clientWidth : 1;
@@ -452,25 +512,53 @@
       if (tabsBox.scrollLeft !== before) event.preventDefault();
     }, { passive: false });
     let dragState = null;
+    /** Away from the page again: the tab is only being moved among the others. */
+    function letGo(tab) {
+      dragState.side = null;
+      dragState.item.removeAttribute("vela-held");
+      split.putAway();
+      if (!tab.closing) window.gBrowser.selectedTab = tab;
+    }
+    window.addEventListener("keydown", event => {
+      if (event.key !== "Escape" || !dragState?.side) return;
+      event.preventDefault();
+      dragState.item.releasePointerCapture(dragState.pointer);
+    }, { capture: true, signal });
     function dragging(item, tab) {
       item.addEventListener("pointerdown", event => {
         if (event.button !== 0 || event.target.closest(".vela-tab-close, .vela-tab-audio")) return;
-        dragState = { item, tab, startX: event.clientX, moved: false, pointer: event.pointerId };
+        // The page to split is the one in view before the press, which has not selected this tab yet; for the tab in view, the one looked at before it.
+        const { selectedTab } = window.gBrowser;
+        const partner = selectedTab !== tab ? selectedTab : visibleTabs().filter(each => each !== tab).sort((a, b) => b.lastAccessed - a.lastAccessed)[0] ?? null;
+        dragState = { item, tab, partner, side: null, startX: event.clientX, startY: event.clientY, moved: false, pointer: event.pointerId };
+        // From the press on: a quick hand is off the row before the first move.
+        item.setPointerCapture(event.pointerId);
       });
       const move = event => {
         if (!dragState || dragState.item !== item) return;
         const dx = event.clientX - dragState.startX;
-        if (!dragState.moved && Math.abs(dx) < 6) return;
+        if (!dragState.moved && Math.hypot(dx, event.clientY - dragState.startY) < 6) return;
         if (!dragState.moved) {
           // Where every tab rests, before any is drawn elsewhere. Pinned tabs stay among the pinned.
           const all = [...tabsBox.querySelectorAll(":scope > .vela-tab")].filter(other => !other.hasAttribute("vela-leaving") && other.hasAttribute("pinned") === item.hasAttribute("pinned"));
           Object.assign(dragState, { moved: true, all, at: all.indexOf(item), boxes: all.map(other => other.getBoundingClientRect()), to: all.indexOf(item) });
-          item.setPointerCapture(dragState.pointer);
           item.setAttribute("vela-dragging", "true");
           tabsBox.setAttribute("vela-moving", "true");
         }
         const { all, at, boxes } = dragState;
         const own = boxes[at];
+        const side = event.type === "pointermove" || dragState.side ? split.side(event, tab, dragState.partner) : null;
+        if (side) {
+          if (!dragState.side) {
+            for (const other of all) other.style.translate = "";
+            item.setAttribute("vela-held", "true");
+            window.gBrowser.selectedTab = dragState.partner;
+          }
+          Object.assign(dragState, { side, to: at });
+          split.offer(event, tab, side);
+          return;
+        }
+        if (dragState.side) letGo(tab);
         const travel = Math.max(boxes[0].left - own.left, Math.min(dx, boxes.at(-1).right - own.right));
         item.style.translate = `${travel}px`;
         const middle = own.left + travel + own.width / 2;
@@ -491,12 +579,15 @@
         // A quick hand lets go further on than the last move that was told.
         if (event.type === "pointerup" && dragState.moved) move(event);
         const state = dragState;
+        const { side } = state;
+        if (side) letGo(tab);
         dragState = null;
         if (!state.moved) return;
         // No glide on letting go: every tab is already drawn where it will be.
         tabsBox.removeAttribute("vela-moving");
         for (const other of state.all) other.style.translate = "";
         item.removeAttribute("vela-dragging");
+        if (side && event.type === "pointerup" && !tab.closing && !state.partner.closing) { split.beside(state.partner, tab, side); scheduleTabs(); return; }
         if (event.type !== "pointerup" || state.to === state.at || tab.closing || tab.hidden) return;
         const tabOf = element => [...items].find(([, each]) => each === element)?.[0];
         const other = tabOf(state.all[state.to]);
@@ -859,38 +950,60 @@
     });
     const menu = xul("menupopup", { id: "vela-menu", position: "after_end" });
     const sidebar = id => () => void window.SidebarController.toggle(id);
-    for (const [id, label, run] of [
-      ["vela-menu-home", "Home", () => window.gBrowser.selectedBrowser.fixupAndLoadURIString("about:home", { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() })],
-      ["vela-menu-bookmarks", "Bookmarks", sidebar("viewBookmarksSidebar")],
-      ["vela-menu-history", "History", sidebar("viewHistorySidebar")],
-      ["vela-menu-downloads", "Downloads", () => show("downloads")],
-      ["vela-menu-devices", "Tabs from other devices", () => show("devices")],
-      ["vela-menu-extensions", "Extensions", () => window.BrowserAddonUI.openAddonsMgr()],
+    const command = id => () => document.getElementById(id)?.doCommand();
+    /** Firefox's own translation panel: the page is translated on this device, with languages downloaded when first used. */
+    const translate = () => {
+      const { button: mark } = window.FullPageTranslationsPanel.buttonElements;
+      // Opened from the address bar's own mark when the page shows it, else from the toolbar.
+      const from = new CustomEvent(mark.hidden ? "command" : "TranslationsParent:OfferTranslation");
+      // Once the menu has gone, which would take the panel with it.
+      window.setTimeout(() => void window.FullPageTranslationsPanel.open(from), 150);
+    };
+    // Each line: id, name, icon, what it does, and the key it answers to (the key as it is set now, never typed out here).
+    for (const [id, label, icon, run, key] of [
+      ["vela-menu-home", "Home", "home", () => window.gBrowser.selectedBrowser.fixupAndLoadURIString("about:home", { triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal() })],
+      ["vela-menu-window", "New window", "window", command("cmd_newNavigator"), "key_newNavigator"],
+      ["vela-menu-private", "New private window", "private", command("Tools:PrivateBrowsing"), "key_privatebrowsing"],
       [],
-      ["vela-menu-space", "Save page in this space", async () => {
+      ["vela-menu-bookmarks", "Bookmarks", "bookmarks", sidebar("viewBookmarksSidebar"), "viewBookmarksSidebarKb"],
+      ["vela-menu-history", "History", "history", sidebar("viewHistorySidebar"), "key_gotoHistory"],
+      ["vela-menu-downloads", "Downloads", "downloads", () => show("downloads")],
+      ["vela-menu-devices", "Tabs from other devices", "devices", () => show("devices")],
+      ["vela-menu-extensions", "Extensions", "extensions", () => window.BrowserAddonUI.openAddonsMgr(), "key_openAddons"],
+      [],
+      ["vela-menu-find", "Find in page", "search", command("cmd_find"), "key_find"],
+      ["vela-menu-translate", "Translate page", "translate", translate],
+      ["vela-menu-print", "Print", "print", command("cmd_print"), "printKb"],
+      ["vela-menu-space", "Save page in this space", "workspaces", async () => {
         const browser = window.gBrowser.selectedBrowser, space = VelaSpaces.current(window), page = webPageURL(browser.currentURI?.spec);
         if (!space || !page) return;
         await VelaSpaces.add(space.uuid, "sites", { url: page.href, title: browser.contentTitle || page.host });
         say(`Saved in ${space.name}.`);
       }],
-      ["vela-menu-send", "Send page to device", null],
-      ["vela-menu-install", "Install this website", async () => {
+      ["vela-menu-send", "Send page to device", "send", null],
+      ["vela-menu-install", "Install this website", "install", async () => {
         const browser = window.gBrowser.selectedBrowser, page = webPageURL(browser.currentURI?.spec);
         if (page?.protocol !== "https:") return;
         const name = (browser.contentTitle || page.host).trim().slice(0, 80);
         say((await VelaHandoff.website(name, page.href)) ?? `${name} is in the dock and App Center.`);
       }],
       [],
-      ["vela-menu-settings", "Vela settings", () => openVela()],
-      ["vela-menu-security", "Security and privacy", () => openVela("security")],
-      ["vela-menu-browser", "Browser settings", () => window.openPreferences()],
+      ["vela-menu-settings", "Vela settings", "settings", () => openVela()],
+      ["vela-menu-security", "Security and privacy", "shield", () => openVela("security")],
+      ["vela-menu-browser", "Browser settings", "page", () => window.openPreferences()],
     ]) {
       if (!id) { menu.append(xul("menuseparator")); continue; }
       if (["vela-menu-devices", "vela-menu-space", "vela-menu-send", "vela-menu-install"].includes(id) && privateWindow) continue;
-      const item = xul(run ? "menuitem" : "menu", { id, label });
+      const item = xul(run ? "menuitem" : "menu", { id, label, class: run ? "menuitem-iconic" : "menu-iconic", image: `chrome://browser/content/vela-icons/${icon}.svg`, ...(key && document.getElementById(key) ? { key } : {}) });
       if (run) item.addEventListener("command", run); else item.append(xul("menupopup"));
       menu.append(item);
     }
+    menu.addEventListener("popupshowing", event => {
+      if (event.target !== menu) return;
+      const { TranslationsParent } = ChromeUtils.importESModule("resource://gre/actors/TranslationsParent.sys.mjs");
+      const at = webPageURL(window.gBrowser.selectedBrowser.currentURI?.spec);
+      menu.querySelector("#vela-menu-translate").disabled = !at || !Services.prefs.getBoolPref("browser.translations.enable", true) || TranslationsParent.isFullPageTranslationsRestrictedForPage(window.gBrowser);
+    }, { signal });
     menu.addEventListener("popupshowing", event => {
       if (event.target !== menu || privateWindow) return;
       void readAbilities();
@@ -908,8 +1021,6 @@
         });
         return item;
       }));
-      const line = send.previousElementSibling?.localName === "menuseparator" ? send.previousElementSibling : part("vela-menu-space").previousElementSibling;
-      line.hidden = ["vela-menu-space", "vela-menu-send", "vela-menu-install"].every(id => part(id).hidden);
     }, { signal });
     velaButton.append(menu);
 
@@ -974,7 +1085,7 @@
 
     function placeToolbarButtons() {
       const panelButton = document.getElementById("PanelUI-button");
-      const own = [downloadsButton, hubButton, velaButton];
+      const own = [splitButton, downloadsButton, hubButton, velaButton];
       if (panelButton && own.some((each, at) => each.nextSibling !== (own[at + 1] ?? panelButton))) panelButton.before(...own);
       const star = document.getElementById("star-button-box");
       if (star && captureButton.nextSibling !== star) star.before(captureButton);
@@ -1005,6 +1116,7 @@
       window.addEventListener("resize", placeUrlbar, { signal });
       placeUrlbar();
       cleanups.push(() => urlbarWatch.disconnect());
+      cleanups.push(VelaResults.follow(window));
     }
 
     /* ---------- Colors (VelaPalette.sys.mjs) ---------- */

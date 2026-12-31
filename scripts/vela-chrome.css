@@ -214,6 +214,9 @@
 }
 .vela-group:hover { background: color-mix(in srgb, var(--vela-group) 36%, var(--vela-window)); }
 .vela-group:focus-visible { outline: var(--vela-focus-ring); outline-offset: -2px; }
+.vela-group--split { width: var(--vela-control-small); padding: 0; justify-content: center; background: transparent; color: var(--vela-accent); }
+.vela-group--split:hover { background: var(--vela-hover); }
+.vela-group-icon { width: var(--vela-icon-small); height: var(--vela-icon-small); list-style-image: url("vela-icons/split.svg"); -moz-context-properties: fill; fill: currentColor; }
 .vela-group-name { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vela-group-field { width: 112px; border: 0; background: transparent; color: inherit; font: inherit; }
 .vela-group-field:focus { outline: none; }
@@ -239,6 +242,41 @@
 :root[vela]:-moz-window-inactive #vela-tabstrip { color: var(--vela-muted); }
 /* Zen's and Firefox's own caption buttons give way to these. */
 :root[vela] :is(.titlebar-buttonbox-container, #zen-sidebar-top-buttons) { display: none !important; }
+
+/* A sleeping tab: its icon steps back until it is opened. */
+.vela-tab[vela-asleep] :is(.vela-tab-icon, .vela-tab-glyph) { opacity: .5; }
+
+/* A tab held over the page: where it would go, and its name at the pointer. */
+#vela-split-zone {
+  position: fixed;
+  z-index: 20;
+  box-sizing: border-box;
+  border: 2px solid var(--vela-accent);
+  border-radius: var(--vela-radius-panel);
+  background: color-mix(in srgb, var(--vela-accent) 18%, transparent);
+  pointer-events: none;
+}
+#vela-split-held {
+  position: fixed;
+  z-index: 21;
+  max-width: 220px;
+  overflow: hidden;
+  translate: var(--vela-space-3) var(--vela-space-3);
+  padding: var(--vela-space-1) var(--vela-space-3);
+  border: 1px solid var(--vela-edge);
+  border-radius: var(--vela-radius);
+  background: var(--vela-layer);
+  color: var(--vela-text);
+  box-shadow: var(--vela-float);
+  font: var(--vela-label)/var(--vela-label-line) var(--vela-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.vela-tab[vela-held] { opacity: .5; }
+@media (prefers-reduced-motion: no-preference) {
+  #vela-split-zone { transition: left var(--vela-steady) var(--vela-ease), top var(--vela-steady) var(--vela-ease), width var(--vela-steady) var(--vela-ease), height var(--vela-steady) var(--vela-ease); }
+}
 
 .vela-tab[vela-dragging] { z-index: 4; cursor: grabbing; }
 .vela-tab[vela-dragging]:not([selected])::before { background: var(--vela-layer); }
@@ -291,6 +329,9 @@
 :root[vela] #nav-bar .toolbarbutton-1:not([disabled]):active:hover > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) { background: var(--vela-press) !important; }
 :root[vela] #nav-bar .toolbarbutton-1:focus-visible > :is(.toolbarbutton-icon, .toolbarbutton-badge-stack) { outline: var(--vela-focus-ring) !important; outline-offset: -2px; }
 #vela-menu-button { list-style-image: url("vela-logo.svg"); }
+#vela-split-button { list-style-image: url("vela-icons/split.svg"); }
+#vela-split-button[vela-on] > .toolbarbutton-icon { fill: var(--vela-accent) !important; }
+:root[vela] :is(#vela-split-button, #vela-menu-button) > .toolbarbutton-menu-dropmarker { display: none; }
 #vela-hub-button { list-style-image: url("vela-icons/proairetos.svg"); }
 #vela-hub-button > .toolbarbutton-icon { fill: var(--vela-accent) !important; }
 #vela-downloads-button { list-style-image: url("vela-icons/downloads.svg"); }

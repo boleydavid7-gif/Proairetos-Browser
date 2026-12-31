@@ -55,6 +55,15 @@
 :root[vela][vela-mod-menus="true"] menupopup > :is(menu, menuitem)[disabled="true"] { color: var(--vela-disabled) !important; }
 :root[vela][vela-mod-menus="true"] menupopup > menuseparator { margin: var(--vela-space-1) 0 !important; padding: 0 !important; border-color: var(--vela-hairline) !important; }
 
+/* Vela's own menus: an icon before each name, and its key at the end. */
+:is(#vela-menu, #vela-split-menu) { --vela-menu-icon: var(--vela-icon-small); }
+:is(#vela-menu, #vela-split-menu) :is(menuitem, menu) > :is(.menu-icon, .menu-iconic-left) { -moz-context-properties: fill; fill: currentColor; color: var(--vela-muted); }
+:is(#vela-menu, #vela-split-menu) .menu-icon { width: var(--vela-menu-icon) !important; height: var(--vela-menu-icon) !important; }
+#vela-split-menu { max-width: 320px; }
+#vela-split-menu > menuitem[vela-chosen] { background-color: var(--vela-selected); }
+#vela-split-menu > menuitem[vela-chosen] > .menu-icon { color: var(--vela-accent); }
+.vela-menu-heading { margin: 0; padding: var(--vela-space-2) var(--vela-space-4) var(--vela-space-1); color: var(--vela-muted); font: var(--vela-caption)/var(--vela-caption-line) var(--vela-font); }
+
 /* ---------- Address results ---------- */
 :root[vela][vela-mod-urlbar="true"] #urlbar .urlbarView { width: 100% !important; margin-inline: 0 !important; border: 0 !important; }
 :root[vela][vela-mod-urlbar="true"] #urlbar-results { box-sizing: border-box; width: 100% !important; margin: 0 !important; padding: var(--vela-space-1) !important; }
@@ -64,8 +73,24 @@
 :root[vela][vela-mod-urlbar="true"] .urlbarView-row:hover:not([type="tip"], [selected]) { background: var(--vela-hover) !important; }
 :root[vela][vela-mod-urlbar="true"] .urlbarView-row:is([selected], :has(> .urlbarView-row-inner[selected])) { background: var(--vela-selected) !important; }
 :root[vela][vela-mod-urlbar="true"] .urlbarView-row[selected] *, :root[vela][vela-mod-urlbar="true"] .urlbarView-row[selected] .urlbarView-title-separator::before { color: var(--vela-text) !important; }
-:root[vela][vela-mod-urlbar="true"] .urlbarView-row .urlbarView-favicon { background-color: transparent !important; }
+:root[vela][vela-mod-urlbar="true"] .urlbarView-row[type][type] .urlbarView-row-inner .urlbarView-favicon { background-color: transparent !important; fill: var(--vela-text) !important; }
 :root[vela][vela-mod-urlbar="true"] .urlbarView-row :is(.urlbarView-url, .urlbarView-action) { color: var(--vela-muted) !important; }
+
+/* As many as fit the window, by kind (VelaResults.sys.mjs), each kind's name over its first row. */
+:root[vela][vela-mod-urlbar="true"] #urlbar-results { max-height: min(560px, 64vh) !important; }
+:root[vela][vela-mod-urlbar="true"] .urlbarView-row[vela-kind] { margin-block-start: var(--vela-space-6) !important; }
+:root[vela][vela-mod-urlbar="true"] .urlbarView-row[vela-kind]::before {
+  content: attr(vela-kind);
+  position: absolute;
+  inset-block-start: calc(-1 * var(--vela-space-5));
+  inset-inline-start: var(--vela-space-3);
+  color: var(--vela-muted);
+  font: var(--vela-caption)/var(--vela-caption-line) var(--vela-font);
+  pointer-events: none;
+}
+/* The best match, what Enter opens: a step taller, its name in the strong weight. */
+:root[vela][vela-mod-urlbar="true"] .urlbarView-row[vela-best] > .urlbarView-row-inner { min-height: var(--vela-space-12) !important; }
+:root[vela][vela-mod-urlbar="true"] .urlbarView-row[vela-best] .urlbarView-title { font-size: var(--vela-body); font-weight: var(--vela-strong); }
 
 /* ---------- Find bar ---------- */
 :root[vela][vela-mod-findbar="true"] findbar:not([hidden]) {
@@ -132,6 +157,8 @@
 #vela-tab-hover { --panel-padding: 0; pointer-events: none; }
 .vela-tab-hover-body { width: 260px; max-width: 80vw; padding: var(--vela-space-2) var(--vela-space-3); color: var(--vela-text); font: var(--vela-label)/var(--vela-label-line) var(--vela-font); }
 .vela-tab-hover-body > label { margin: 0; }
+.vela-tab-hover-picture { margin: 0 0 var(--vela-space-2); border-radius: var(--vela-radius); overflow: hidden; background: var(--vela-surface); }
+.vela-tab-hover-picture > canvas { display: block; width: 100%; aspect-ratio: 16 / 9; }
 .vela-tab-hover-title { font-weight: var(--vela-strong); }
 .vela-tab-hover-host, .vela-tab-hover-status { color: var(--vela-muted); font-size: var(--vela-caption); line-height: var(--vela-caption-line); }
 

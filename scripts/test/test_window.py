@@ -131,6 +131,39 @@ class Window(unittest.TestCase):
         self.vela.drag(spots[-1][:2], (spots[0][0] - 20, spots[0][1]))
         self.assertTrue(self.js("return gBrowser.visibleTabs.filter(t => !t.closing)[0].pinned"))
 
+    def test_a_tab_let_go_on_the_page_stands_beside_it_and_the_button_ends_it(self):
+        self.size(1280)
+        self.js(ADD + "for (const each of ['a', 'b']) add(args[0] + '/' + each); await sleep(900); gBrowser.selectedTab = gBrowser.tabs.find(t => t.linkedBrowser.currentURI.spec.endsWith('/a')); await sleep(300)", self.site.url)
+        spot = self.js(AT + "return [...document.querySelectorAll('.vela-tab')].slice(-1).map(at)[0]")
+        page = self.js("const box = gBrowser.tabpanels.getBoundingClientRect(); return [mozInnerScreenX + box.right - 200, mozInnerScreenY + box.top + box.height / 2]")
+        self.vela.drag(spot[:2], page)
+        names = "gZenViewSplitter._data.map(d => [d.gridType, ...d.tabs.map(t => t.linkedBrowser.currentURI.spec.slice(-2))])"
+        self.wait(f"return {names}.length", "the split view")
+        self.assertEqual(self.js(f"return {names}"), [["vsep", "/a", "/b"]])
+        self.assertEqual(self.js("return [document.getElementById('vela-split-button').hasAttribute('vela-on'), document.querySelectorAll('.vela-group--split').length, Boolean(document.getElementById('vela-split-zone'))]"), [True, 1, False])
+        self.js("""const menu = document.getElementById('vela-split-menu'); menu.openPopup(document.getElementById('vela-split-button'), 'after_end'); await sleep(300);
+          menu.activateItem([...menu.children].find(each => each.label === 'End split view')); await sleep(500)""")
+        self.assertEqual(self.js("return [gZenViewSplitter._data.length, document.querySelectorAll('.vela-group--split').length]"), [0, 0])
+
+    def test_tabs_sleep_unless_pinned_or_with_something_typed(self):
+        self.js(ADD + "for (const each of ['a', 'b', 'c']) add(args[0] + '/' + each); await sleep(900); gBrowser.pinTab(gBrowser.tabs.find(t => t.linkedBrowser.currentURI.spec.endsWith('/c'))); await sleep(200)", self.site.url)
+        asleep = """const { VelaSleep } = ChromeUtils.importESModule('chrome://browser/content/vela/VelaSleep.sys.mjs');
+          await VelaSleep.look(Date.now() + args[0] * 60000); return gBrowser.tabs.filter(t => t.hasAttribute('pending')).length"""
+        self.assertEqual(self.js(asleep, 60), 0)
+        self.assertEqual(self.js(asleep, 130), 2)
+        self.assertEqual(self.js("return document.querySelectorAll('.vela-tab[vela-asleep]').length"), 2)
+
+    def test_address_results_stand_by_kind(self):
+        self.js(ADD + """add(args[0] + '/a'); await sleep(700);
+          const { PlacesUtils } = ChromeUtils.importESModule('resource://gre/modules/PlacesUtils.sys.mjs');
+          await PlacesUtils.history.insertMany(['one', 'two'].map(each => ({ url: `https://rigging-${each}.example/`, title: `Rigging ${each}`, visits: [{ date: new Date() }] })));
+          await PlacesUtils.history.insert({ url: args[0] + '/a', title: 'Rigging here', visits: [{ date: new Date() }] });
+          gURLBar.focus(); gURLBar.search('rigging');""", self.site.url)
+        self.wait("return document.querySelector('.urlbarView-row[vela-kind=\"Bookmarks and history\"]')", "the named results")
+        kinds = self.js("return [...document.querySelectorAll('.urlbarView-row[vela-kind]')].map(e => e.getAttribute('vela-kind'))")
+        self.assertEqual(len(kinds), len(set(kinds)))
+        self.js("gURLBar.view.close(); gURLBar.value = ''; await sleep(200)")
+
     def test_tabs_by_keyboard_and_what_assistive_technology_reads(self):
         self.js(ADD + "add(args[0] + '/a'); await sleep(700); document.querySelector('.vela-tab[selected]').focus()", self.site.url)
         self.vela.key("key", "Right")

@@ -51,7 +51,7 @@ const oneOf = (...values) => value => values.includes(value);
 /** The settings that sync: how Vela looks and is arranged. Nothing about security, privacy, sites or this device. */
 export const SETTINGS = {
   "vela.theme.colors": ["string", oneOf("vela", "system")],
-  "vela.tabs.hoverPreview": ["bool"],
+  "vela.tabs.hoverPreview": ["bool"], "vela.tabs.hoverPicture": ["bool"], "vela.tabs.splitButton": ["bool"],
   "vela.mods.findbar": ["bool"],
   "vela.mods.urlbar": ["bool"],
   "vela.mods.menus": ["bool"],

@@ -201,3 +201,22 @@
 
 - name: browser.tabs.groups.smart.userEnabled
   value: false
+
+# A small picture of the page in that card: this window's memory only, never in a private window.
+- name: vela.tabs.hoverPicture
+  value: true
+
+# Split view in the toolbar (scripts/vela/VelaSplit.sys.mjs).
+- name: vela.tabs.splitButton
+  value: true
+
+# Tabs not looked at for this long are unloaded (scripts/vela/VelaSleep.sys.mjs says which never are).
+- name: vela.tabs.sleep
+  value: true
+
+- name: vela.tabs.sleep.minutes
+  value: 120
+
+# Translation shows its mark in the address bar; its panel opens by itself only when chosen in Vela settings, Tabs and pages.
+- name: browser.translations.automaticallyPopup
+  value: false

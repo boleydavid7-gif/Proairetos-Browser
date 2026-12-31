@@ -42,10 +42,27 @@ async function appearance() {
       VelaBridge.app && fact("Transparency", can.includes("material") ? "On, from ProairetOS" : "Off"),
       row("Light or dark for websites", null, button("Change", () => openPreferences("general")))),
     group("Window",
-      prefToggle("Tab details on pointing", "vela.tabs.hoverPreview", true),
       prefToggle("Floating find bar", "vela.mods.findbar", true),
       prefToggle("Vela address bar results", "vela.mods.urlbar", true),
       prefToggle("Vela menus", "vela.mods.menus", true)),
+  ];
+}
+
+// ---------- Tabs ----------
+async function tabs() {
+  return [
+    group("Sleeping tabs",
+      prefToggle("Unload tabs not in use", "vela.tabs.sleep", true, { detail: "Pinned tabs, tabs playing sound, sites that send notifications and pages with a form filled in stay loaded." }),
+      el("label", { class: "v-row" }, el("span", { class: "v-row__text" }, "After"),
+        el("select", { class: "v-select", onchange: event => Services.prefs.setIntPref("vela.tabs.sleep.minutes", Number(event.target.value)) },
+          ...[[30, "30 minutes"], [60, "1 hour"], [120, "2 hours"], [240, "4 hours"], [480, "8 hours"]].map(([minutes, label]) => el("option", { value: String(minutes), selected: minutes === Services.prefs.getIntPref("vela.tabs.sleep.minutes", 120) }, label))))),
+    group("Pointing at a tab",
+      prefToggle("Tab details", "vela.tabs.hoverPreview", true),
+      prefToggle("Picture of the page", "vela.tabs.hoverPicture", true, { detail: "Kept in memory only, and never made in a private window." })),
+    group("Toolbar", prefToggle("Split view button", "vela.tabs.splitButton", true)),
+    group("Translation",
+      prefToggle("Translate pages", "browser.translations.enable", true, { detail: "Pages are translated on this device. A language is downloaded from Mozilla the first time it is used." }),
+      prefToggle("Offer to translate", "browser.translations.automaticallyPopup", false)),
   ];
 }
 
@@ -276,6 +293,7 @@ function siteDataGroup() {
 // ---------- The page ----------
 const SECTIONS = {
   appearance: { name: "Appearance", icon: "palette", draw: appearance },
+  tabs: { name: "Tabs and pages", icon: "split", draw: tabs },
   newtab: { name: "New tab page", icon: "new-tab", draw: newTab },
   proairetos: { name: "ProairetOS", icon: "proairetos", draw: proairetos },
   sync: { name: "Sync", icon: "sync", draw: sync },
