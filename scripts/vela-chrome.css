@@ -547,11 +547,11 @@
 #vela-site-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--vela-space-3);
   flex: none;
   box-sizing: border-box;
   height: 36px;
-  padding-inline: 12px 6px;
+  padding-inline: var(--vela-space-3) var(--vela-space-1);
   background: var(--vela-layer);
   color: var(--vela-text);
   border-bottom: 1px solid var(--vela-hairline);
@@ -562,7 +562,7 @@
     appearance: none;
     flex: none;
     height: 28px;
-    padding-inline: 10px;
+    padding-inline: var(--vela-space-2);
     border: 0;
     border-radius: var(--vela-radius);
     background: transparent;
