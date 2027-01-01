@@ -755,12 +755,13 @@
         const what = picked(), browser = gContextMenu?.browser;
         toAppList.replaceChildren(...sendable(what).map(to => {
           const entry = xul("menuitem", { label: SEND[to].label });
-          entry.addEventListener("command", () => void sendTo(to, browser, what.text));
+          entry.addEventListener("command", () => void sendTo(to, browser, what));
           return entry;
         }));
       });
       // An event is read from what the site says about the page, which selected words do not carry.
-      const sendable = what => !what || what.what === "link" ? [] : targets.filter(to => to !== "event" || what.what === "page");
+      // A link's page is not open here, so only an app that reads one for itself takes it.
+      const sendable = what => !what ? [] : what.what === "link" ? targets.filter(to => to === "recipe" && abilities.includes("send-link")) : targets.filter(to => to !== "event" || what.what === "page");
       let copy = null;
       const inApp = item("vela-open-in-app", async () => {
         if (copy) await VelaHandoff.openCopy(copy.app, copy).catch(error => { console.warn("Vela: could not open a copy", error); notice(`Couldn’t open this in ${copy.app.name}.`); });
@@ -837,8 +838,8 @@
     var abilities = [];
     var targets = [];
     async function readAbilities() { [abilities, targets] = await Promise.all([VelaHandoff.abilities(), VelaHandoff.targets()]); }
-    async function sendTo(to, browser = window.gBrowser.selectedBrowser, words = "") {
-      const why = await VelaHandoff.send(to, browser, words);
+    async function sendTo(to, browser = window.gBrowser.selectedBrowser, what = null) {
+      const why = what?.what === "link" ? await VelaHandoff.sendLink(to, browser, what.url, what.title) : await VelaHandoff.send(to, browser, what?.text);
       if (why) notice(why);
     }
     void readAbilities();

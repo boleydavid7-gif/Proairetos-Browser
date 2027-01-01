@@ -58,7 +58,12 @@ class Handoff(unittest.TestCase):
             self.assertIsNone(self.vela.js(HANDOFF + "return VelaHandoff.send('recipe', gBrowser.selectedBrowser)"))
             self.answer({"done": False, "reason": "nothing"}, seen)
             self.assertEqual(self.vela.js(HANDOFF + "return VelaHandoff.send('recipe', gBrowser.selectedBrowser, 'Only these')"), "No recipe was found here.")
-            whole, words = seen
+            self.answer({"done": True}, seen)
+            self.assertIsNone(self.vela.js(HANDOFF + "return VelaHandoff.sendLink('recipe', gBrowser.selectedBrowser, 'https://me:secret@example.org/stew', 'Stew')"))
+            self.assertTrue(self.vela.js(HANDOFF + "return VelaHandoff.sendLink('recipe', gBrowser.selectedBrowser, 'javascript:1')"))
+            self.assertTrue(self.vela.js(HANDOFF + "return VelaHandoff.sendLink('bill', gBrowser.selectedBrowser, 'https://example.org/')"))
+            whole, words, link = seen
+            self.assertEqual(link, {"format": 1, "what": "send", "to": "recipe", "url": "https://example.org/stew", "title": "Stew", "link": True})
             self.assertEqual((whole["to"], whole["title"], whole["site"], whole["selected"], whole["url"]), ("recipe", "Soup page", "Kitchen", False, self.site.url + "/recipe"))
             self.assertEqual(json.loads(whole["data"][0])["name"], "Soup")
             self.assertIn("Boil it.", whole["text"])

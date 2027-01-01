@@ -92,6 +92,16 @@ export const VelaHandoff = {
     return result === "nothing" ? SEND[to].none ?? REFUSED.unavailable : result === null ? null : REFUSED[result] ?? REFUSED.unavailable;
   },
 
+  /** Sends the address of a link, not opened here, to the app that reads it for itself: a recipe, for Soma's import. */
+  async sendLink(to, browser, address, title = "") {
+    const url = URL.parse(address);
+    if (to !== "recipe" || !["http:", "https:"].includes(url?.protocol) || !browser || browser.browsingContext?.originAttributes.privateBrowsingId) return REFUSED.unavailable;
+    url.username = url.password = "";
+    if (url.href.length > 2048) return "This link is too long to send.";
+    const result = await lazy.VelaHub.ask({ what: "send", to, url: url.href, title, link: true }, 15000);
+    return result === null ? null : REFUSED[result] ?? REFUSED.unavailable;
+  },
+
   /** Each answers null once it is done, else why not, in words. */
   async note(name, text) { return REFUSED[await lazy.VelaHub.ask({ what: "note", name, text }, 10000)] ?? null; },
   async toFiles(path) { return REFUSED[await lazy.VelaHub.ask({ what: "file", path }, 180000)] ?? null; },

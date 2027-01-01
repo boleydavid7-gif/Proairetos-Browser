@@ -144,7 +144,10 @@ class Integration(unittest.TestCase):
         return self.vela.js("""
             const rows = [...testMenu.children].filter(e => /^vela-/.test(e.id) && !e.hidden).map(e => e.getAttribute("label"));
             const item = args[0] && document.getElementById(args[0]);
-            if (item) testMenu.activateItem(item); else testMenu.hidePopup();
+            if (item?.localName === "menu") {
+              item.openMenu(true); await sleep(500);
+              rows.push(...[...item.menupopup.children].map(e => e.label)); item.menupopup.activateItem(item.menupopup.firstChild);
+            } else if (item) testMenu.activateItem(item); else testMenu.hidePopup();
             await sleep(700); return rows;""", command)
 
     # ---------- Capture and the Hub ----------
@@ -165,6 +168,27 @@ class Integration(unittest.TestCase):
     def answer(self, token, **value):
         (self.vela.shared / f"capture-{token}.json").unlink()
         (self.vela.shared / f"captured-{token}.json").write_text(json.dumps({"format": 1, **value}))
+
+    def test_a_link_goes_to_soma_where_proairetos_reads_links(self):
+        try:
+            self.vela.can(*self.KINDS, "send", send=("event", "recipe", "bill"))
+            self.vela.js("window.dispatchEvent(new Event('activate')); await sleep(400)")
+            self.assertNotIn("Send link to", self.menu("#link"))
+            self.vela.can(*self.KINDS, "send", "send-link", send=("event", "recipe", "bill"))
+            self.vela.js("window.dispatchEvent(new Event('activate')); await sleep(400)")
+            rows = self.menu("#link", "vela-send-to-app")
+            self.assertIn("Send link to", rows)
+            self.assertEqual(rows[-1], "Soma (recipe)")
+            self.assertNotIn("Oikonomia (bill)", rows)
+            asks = list(self.vela.shared.glob("ask-*.json"))
+            self.assertEqual(len(asks), 1)
+            sent = json.loads(asks[0].read_text())
+            asks[0].unlink()
+            (self.vela.shared / asks[0].name.replace("ask-", "asked-")).write_text(json.dumps({"format": 1, "done": True}))
+            self.assertEqual(sent, {"format": 1, "what": "send", "to": "recipe", "url": self.site.url + "/two", "title": "A second page", "link": True})
+        finally:
+            self.vela.can(*self.KINDS)
+            self.vela.js("window.dispatchEvent(new Event('activate')); await sleep(300)")
 
     def test_a_selection_is_looked_over_then_kept_in_capture(self):
         self.vela.can(*self.KINDS)
