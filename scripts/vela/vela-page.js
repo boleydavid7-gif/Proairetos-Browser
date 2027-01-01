@@ -109,6 +109,7 @@ async function proairetos() {
     group("Page menu",
       prefToggle("Capture", "vela.proairetos.capture", true),
       prefToggle("Save to Mneme", "vela.proairetos.mneme", true),
+      can.includes("send") && prefToggle("Send pages to apps", "vela.proairetos.send", true),
       can.includes("notepad") && prefToggle("Open selected text in Notepad", "vela.proairetos.notepad", true),
       can.includes("calendar") && prefToggle("Add invitations to Calendar", "vela.proairetos.calendar", true),
       can.includes("websites") && prefToggle("Install websites in the dock", "vela.proairetos.websites", true)),

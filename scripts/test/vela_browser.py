@@ -182,8 +182,8 @@ class Vela:
         self.pointer("mousemove", str(x), str(y))
         self.pointer(*arguments)
 
-    def can(self, *abilities: str, vela: dict | None = None) -> None:
-        (self.shared / "app.json").write_text(json.dumps({"format": 1, "can": list(abilities), "vela": vela}))
+    def can(self, *abilities: str, vela: dict | None = None, send: tuple[str, ...] = ()) -> None:
+        (self.shared / "app.json").write_text(json.dumps({"format": 1, "can": list(abilities), "vela": vela, "send": list(send)}))
 
     def mode(self, value: str) -> None:
         (self.runtime / "mode").write_text(value)
@@ -246,6 +246,7 @@ class Site:
 
     PAGES = {
         "/": "<title>Lentil soup</title><p id=words>Soak the lentils overnight.</p><a id=link href='/two'>A second page</a><a id=app href='https://proairetos.com/soma/'>Soma</a>",
+        "/recipe": "<title>Soup page</title><meta property='og:site_name' content='Kitchen'><script type='application/ld+json'>{\"@type\": \"Recipe\", \"name\": \"Soup\"}</script><p>Boil it.</p><p hidden>Not shown</p>",
         "/two": "<title>Second page</title><p>Two</p>",
         "/jump": "<title>Jump</title><script>location.href='https://proairetos.com/soma/#capture=words'</script>",
     }

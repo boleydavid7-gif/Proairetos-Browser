@@ -46,6 +46,30 @@ class Handoff(unittest.TestCase):
         self.answer({"done": False, "reason": "locked"}, seen)
         self.assertIn("locked", self.vela.js(HANDOFF + "return VelaHandoff.website('A', 'https://example.org/')"))
 
+    def test_a_page_goes_to_an_app_that_was_added_and_to_no_other(self):
+        seen = []
+        every = ("answer", "capture", "note-text", "long", "sync", "capture-kinds", "today", "notepad", "files", "calendar", "websites", "sync-now", "history")
+        self.vela.can(*every, "send", send=("event", "recipe", "shell"))
+        try:
+            self.assertEqual(self.vela.js(HANDOFF + "return VelaHandoff.targets()"), ["event", "recipe"])
+            self.vela.js("window.sent = gBrowser.addTab(args[0], { triggeringPrincipal: Services.scriptSecurityManager.createNullPrincipal({}) }); gBrowser.selectedTab = sent; await sleep(1200); window.dispatchEvent(new Event('activate')); await sleep(300)", self.site.url + "/recipe")
+            self.assertEqual(self.vela.js("return velaCommands().filter(each => each.id.startsWith('send-') && !each.disabled && !each.hidden).map(each => each.label)"), ["Send page to Calendar (event)", "Send page to Soma (recipe)"])
+            self.answer({"done": True}, seen)
+            self.assertIsNone(self.vela.js(HANDOFF + "return VelaHandoff.send('recipe', gBrowser.selectedBrowser)"))
+            self.answer({"done": False, "reason": "nothing"}, seen)
+            self.assertEqual(self.vela.js(HANDOFF + "return VelaHandoff.send('recipe', gBrowser.selectedBrowser, 'Only these')"), "No recipe was found here.")
+            whole, words = seen
+            self.assertEqual((whole["to"], whole["title"], whole["site"], whole["selected"], whole["url"]), ("recipe", "Soup page", "Kitchen", False, self.site.url + "/recipe"))
+            self.assertEqual(json.loads(whole["data"][0])["name"], "Soup")
+            self.assertIn("Boil it.", whole["text"])
+            self.assertNotIn("Not shown", whole["text"])
+            self.assertEqual((words["text"], words["data"], words["selected"]), ("Only these", [], True))
+            self.vela.js("Services.prefs.setBoolPref('vela.proairetos.send', false)")
+            self.assertEqual(self.vela.js(HANDOFF + "return VelaHandoff.targets()"), [])
+        finally:
+            self.vela.js("Services.prefs.clearUserPref('vela.proairetos.send'); gBrowser.removeTab(sent)")
+            self.vela.can(*every)
+
     def test_install_from_the_first_menu_after_desktop_start(self):
         seen = []
         self.vela.can("answer")

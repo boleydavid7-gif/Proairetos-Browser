@@ -23,6 +23,16 @@ export const REFUSED = {
   "no-answer": "ProairetOS didn’t answer. Try again.",
 };
 
+/** What a page can be sent as: the app that keeps it, and what is said when the page holds none. */
+export const SEND = {
+  event: { label: "Calendar (event)", none: "No event was found on this page." },
+  recipe: { label: "Soma (recipe)", none: "No recipe was found here." },
+  expense: { label: "Oikonomia (expense)" },
+  bill: { label: "Oikonomia (bill)" },
+  booking: { label: "Poreia (booking)" },
+  item: { label: "Ktema (belonging)" },
+};
+
 export const VelaHandoff = {
   /** The app the system opens this kind with: `{ name, open(path) }`, or null when it has none or it is Vela. */
   defaultApp({ type = "", name = "" }) {
@@ -60,6 +70,27 @@ export const VelaHandoff = {
 
   /** What this ProairetOS takes from Vela, by its own words for it; empty outside its session. */
   async abilities() { return lazy.VelaBridge.app ? (await lazy.VelaBridge.about()).can : []; },
+
+  /** What a page can be sent as now: ProairetOS names only the apps the person has added there. */
+  async targets() {
+    if (!lazy.VelaBridge.app || !Services.prefs.getBoolPref("vela.proairetos.send", true)) return [];
+    const { can, send } = await lazy.VelaBridge.about();
+    return can.includes("send") ? Object.keys(SEND).filter(each => send.includes(each)) : [];
+  },
+  /** Sends the page in `browser`, or only `words` selected on it, to the app that keeps `to`. It opens its form there. */
+  async send(to, browser, words = "") {
+    // One document from here on: its address, title and words belong together though the tab may go on to another page.
+    const shown = browser?.browsingContext?.currentWindowGlobal, url = URL.parse(shown?.documentURI?.spec ?? "");
+    if (!SEND[to] || !["http:", "https:"].includes(url?.protocol) || shown.documentPrincipal.privateBrowsingId) return REFUSED.unavailable;
+    const title = shown.documentTitle || url.host;
+    url.username = url.password = "";
+    const page = await shown.getActor("VelaArticle").sendQuery("page").catch(() => null);
+    if (!page) return "Couldn’t read this page. Try again.";
+    const { text, data, site } = page;
+    if (url.href.length > 2048) url.search = url.hash = "";
+    const result = await lazy.VelaHub.ask({ what: "send", to, url: url.href, title, site, text: words || text, data: words ? [] : data, selected: Boolean(words) }, 15000);
+    return result === "nothing" ? SEND[to].none ?? REFUSED.unavailable : result === null ? null : REFUSED[result] ?? REFUSED.unavailable;
+  },
 
   /** Each answers null once it is done, else why not, in words. */
   async note(name, text) { return REFUSED[await lazy.VelaHub.ask({ what: "note", name, text }, 10000)] ?? null; },

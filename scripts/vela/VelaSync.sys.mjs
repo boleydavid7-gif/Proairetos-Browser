@@ -59,6 +59,7 @@ export const SETTINGS = {
   "vela.proairetos.capture": ["bool"],
   "vela.proairetos.mneme": ["bool"],
   "vela.proairetos.notepad": ["bool"],
+  "vela.proairetos.send": ["bool"],
   "vela.proairetos.files": ["bool"],
   "vela.proairetos.calendar": ["bool"],
   "vela.proairetos.websites": ["bool"],

@@ -1,4 +1,4 @@
-/* Asked when the person saves a page to read later or wants it read aloud: the page's own words, by Firefox's reader, as
+/* Asked when the person saves a page to read later, sends it to an app or wants it read aloud: the page's own words, by Firefox's reader, as
  * plain text; and, in reader view, its read-aloud control pressed. Nothing is asked of a page otherwise.
  */
 const lazy = {};
@@ -10,6 +10,7 @@ export class VelaArticleChild extends JSWindowActorChild {
   async receiveMessage({ name }) {
     if (name === "words") return this.#words();
     if (name === "aloud") return this.#aloud();
+    if (name === "page") return this.#page();
     return null;
   }
   async #words() {
@@ -29,6 +30,19 @@ export class VelaArticleChild extends JSWindowActorChild {
     }
     if (!parts.length && body.textContent.trim()) parts.push({ kind: "p", text: body.textContent.replace(/\s+/g, " ").trim() });
     return { title: article.title ?? "", by: article.byline ?? "", parts };
+  }
+  /** A page sent to an app: the words in view on it and what its site says in structured data (schema.org). */
+  #page() {
+    const { document } = this;
+    if (!document?.body || !/^https?:$/.test(document.location.protocol)) return null;
+    let room = 400000;
+    const data = [];
+    for (const script of document.querySelectorAll('script[type="application/ld+json" i]')) {
+      const text = script.textContent;
+      if (data.length < 40 && text.length <= room) { data.push(text); room -= text.length; }
+    }
+    const site = document.querySelector('meta[property="og:site_name"]')?.content ?? "";
+    return { text: document.body.innerText.slice(0, 200000), data, site: site.trim().slice(0, 80) };
   }
   /** "started", "no-voices" or "not-ready". The control shows only once the device's voices are known. */
   async #aloud() {

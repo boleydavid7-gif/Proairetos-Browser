@@ -20,7 +20,7 @@
   const { VelaSync } = ChromeUtils.importESModule(VELA + "VelaSync.sys.mjs");
   const { VelaFlyout } = ChromeUtils.importESModule(VELA + "VelaFlyout.sys.mjs");
   const { VelaHome } = ChromeUtils.importESModule(VELA + "VelaHome.sys.mjs");
-  const { VelaHandoff } = ChromeUtils.importESModule(VELA + "VelaHandoff.sys.mjs");
+  const { VelaHandoff, SEND } = ChromeUtils.importESModule(VELA + "VelaHandoff.sys.mjs");
   const { VelaSpaces, spaceLetters } = ChromeUtils.importESModule(VELA + "VelaSpaces.sys.mjs");
   const { VelaHub } = ChromeUtils.importESModule(VELA + "VelaHub.sys.mjs");
   const { VelaSplit } = ChromeUtils.importESModule(VELA + "VelaSplit.sys.mjs");
@@ -746,6 +746,21 @@
         const why = await VelaHandoff.note(what.title, what.text);
         if (why) notice(why);
       });
+      // The page, or the words selected on it, to the app that keeps its kind: a submenu of the apps added in ProairetOS.
+      const toApp = xul("menu", { id: "vela-send-to-app", hidden: "true" });
+      const toAppList = xul("menupopup");
+      toApp.append(toAppList);
+      toAppList.addEventListener("popupshowing", event => {
+        event.stopPropagation();
+        const what = picked(), browser = gContextMenu?.browser;
+        toAppList.replaceChildren(...sendable(what).map(to => {
+          const entry = xul("menuitem", { label: SEND[to].label });
+          entry.addEventListener("command", () => void sendTo(to, browser, what.text));
+          return entry;
+        }));
+      });
+      // An event is read from what the site says about the page, which selected words do not carry.
+      const sendable = what => !what || what.what === "link" ? [] : targets.filter(to => to !== "event" || what.what === "page");
       let copy = null;
       const inApp = item("vela-open-in-app", async () => {
         if (copy) await VelaHandoff.openCopy(copy.app, copy).catch(error => { console.warn("Vela: could not open a copy", error); notice(`Couldn’t open this in ${copy.app.name}.`); });
@@ -779,6 +794,8 @@
         const space = VelaSpaces.current(window);
         toSpace.hidden = !space || !what?.url || what.what === "selection";
         if (space) toSpace.setAttribute("label", `Save ${name} in ${space.name}`);
+        toApp.hidden = !sendable(what).length;
+        toApp.setAttribute("label", `Send ${name} to`);
         copy = appCopy();
         inApp.hidden = !copy;
         if (copy) inApp.setAttribute("label", `Open ${copy.kind} in ${copy.app.name}`);
@@ -811,14 +828,19 @@
       linkThere.setAttribute("label", "Open link in ProairetOS");
       linkHere.setAttribute("label", "Open link in Vela");
       pageThere.setAttribute("label", "Open page in ProairetOS");
-      savePage.after(toCapture, toMneme, toNotepad, toSpace, inApp, pageThere);
+      savePage.after(toCapture, toMneme, toApp, toNotepad, toSpace, inApp, pageThere);
       (document.getElementById("context-openlinkintab") || savePage).after(linkThere, linkHere);
       pageMenu.addEventListener("popupshowing", update, { signal });
     }
 
     /** What this ProairetOS answers, read ahead since a menu cannot wait. */
     var abilities = [];
-    async function readAbilities() { abilities = await VelaHandoff.abilities(); }
+    var targets = [];
+    async function readAbilities() { [abilities, targets] = await Promise.all([VelaHandoff.abilities(), VelaHandoff.targets()]); }
+    async function sendTo(to, browser = window.gBrowser.selectedBrowser, words = "") {
+      const why = await VelaHandoff.send(to, browser, words);
+      if (why) notice(why);
+    }
     void readAbilities();
     void VelaSpaces.ready();
     window.addEventListener("activate", () => void readAbilities(), { signal });
@@ -1194,6 +1216,7 @@
         { id: "devices", label: "Tabs from other devices", icon: "devices", run: () => show("devices"), hidden: privateWindow },
         { id: "extensions", label: "Extensions", icon: "extensions", words: "add-ons", run: () => window.BrowserAddonUI.openAddonsMgr("addons://list/extension"), keys: keyed("key_openAddons") },
         { id: "capture", label: "Capture this page", icon: "capture", run: () => void capturePage(), keys: keyed("vela-key-capture"), hidden: privateWindow || !VelaBridge.app, disabled: !site },
+        ...targets.map(to => ({ id: `send-${to}`, label: `Send page to ${SEND[to].label}`, icon: "proairetos", words: "app", run: () => void sendTo(to), hidden: privateWindow, disabled: !webPageURL(browser.currentURI?.spec) })),
         { id: "hub", label: "ProairetOS Hub", icon: "proairetos", run: () => show("hub"), keys: keyed("vela-key-hub"), hidden: privateWindow || !VelaBridge.app },
         { id: "import", label: "Import from another browser", icon: "install", words: "bookmarks passwords", run: () => void VelaFirst.bringIn(window), hidden: privateWindow },
         ...[["appearance", "Appearance", "palette"], ["tabs", "Tabs and pages", "tabs"], ["newtab", "New tab page", "new-tab"], ["reading", "Reading list and notes", "read"], ["keyboard", "Keyboard shortcuts", "keyboard"], ["proairetos", "ProairetOS", "proairetos"], ["sync", "Sync", "sync"]]

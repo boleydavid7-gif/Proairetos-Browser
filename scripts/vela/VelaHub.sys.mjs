@@ -97,7 +97,7 @@ export const VelaHub = {
       const value = await lazy.VelaBridge.readShared(`asked-${token}.json`);
       if (value?.format !== 1) continue;
       await lazy.VelaBridge.removeShared(`asked-${token}.json`);
-      return value.done === true ? null : ["locked", "full", "too-large", "missing"].includes(value.reason) ? value.reason : "unavailable";
+      return value.done === true ? null : ["locked", "full", "too-large", "missing", "nothing"].includes(value.reason) ? value.reason : "unavailable";
     }
     await lazy.VelaBridge.removeShared(`ask-${token}.json`);
     return "no-answer";

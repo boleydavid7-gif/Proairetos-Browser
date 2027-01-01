@@ -127,11 +127,11 @@ export const VelaBridge = {
     }
   },
 
-  /** What the running ProairetOS says about itself: `{ can: [...], vela }`. Nothing from an older version. */
+  /** What the running ProairetOS says about itself: `{ can: [...], vela, send: [...] }`. Nothing from an older version. */
   async about() {
     const value = await this.readShared("app.json");
-    if (value?.format !== 1 || !Array.isArray(value.can)) return { can: [], vela: null };
-    return { can: value.can.filter(each => typeof each === "string"), vela: value.vela ?? null };
+    if (value?.format !== 1 || !Array.isArray(value.can)) return { can: [], vela: null, send: [] };
+    return { can: value.can.filter(each => typeof each === "string"), vela: value.vela ?? null, send: Array.isArray(value.send) ? value.send.filter(each => typeof each === "string") : [] };
   },
 
   /** Whether ProairetOS has a window or a place for this address. The same rules as its siteLink.cjs. */

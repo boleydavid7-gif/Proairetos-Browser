@@ -86,6 +86,7 @@ Only on the person's press, never from a private window, and only what this Proa
 
 | What | Where it goes | How |
 | --- | --- | --- |
+| A page, or the words selected on it | the form of the app that keeps its kind: a recipe in Soma, an expense or bill in Oikonomia, a booking in Poreia, a belonging in Ktema, a page's events in Calendar's import. Only apps added in ProairetOS (`send` in `app.json`); saved only there, by the person | `what: "send"` |
 | Selected text | Notepad, a new unsaved note | `ask-<token>.json`, `what: "note"` |
 | A finished download | Files | `what: "file"` |
 | An invitation (`.ics`) | Calendar's import, reviewed before anything is added | `what: "event"` |
